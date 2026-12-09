@@ -16,7 +16,6 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
 import type { AuthUser } from '../api/auth'
@@ -50,13 +49,12 @@ import { applyExperience } from '../utils/experience'
 import { tr } from '../i18n'
 
 type Lang = 'zh' | 'en'
-type Section = 'account' | 'privacy' | 'notifications' | 'experience' | 'data' | 'moderation' | 'monitoring' | 'about'
+type Section = 'account' | 'privacy' | 'notifications' | 'data' | 'moderation' | 'monitoring' | 'about'
 
 const SECTIONS: { key: Section; zh: string; en: string; descZh: string; descEn: string; icon: ReactNode }[] = [
   { key: 'account', zh: '账户与安全', en: 'Account & security', descZh: '密码、登录会话与开发者身份', descEn: 'Password, sessions and owner status', icon: <LockKeyhole size={17} strokeWidth={1.6} /> },
   { key: 'privacy', zh: '隐私与权限', en: 'Privacy & permissions', descZh: '谁可以关注、加好友与查看动态', descEn: 'Who can follow, add and see posts', icon: <ShieldCheck size={17} strokeWidth={1.6} /> },
   { key: 'notifications', zh: '通知与提醒', en: 'Notifications', descZh: '社区回复、好友与系统提醒', descEn: 'Replies, friends and system alerts', icon: <Bell size={17} strokeWidth={1.6} /> },
-  { key: 'experience', zh: '使用体验', en: 'Experience', descZh: '语言、主题、密度与动效', descEn: 'Language, theme, density and motion', icon: <SlidersHorizontal size={17} strokeWidth={1.6} /> },
   { key: 'data', zh: '数据与存储', en: 'Data & storage', descZh: '统计、导出与本地缓存', descEn: 'Stats, export and local cache', icon: <Database size={17} strokeWidth={1.6} /> },
   { key: 'moderation', zh: '内容治理', en: 'Moderation', descZh: '举报审核队列与处理记录', descEn: 'Reports, review queue and decisions', icon: <Flag size={17} strokeWidth={1.6} /> },
   { key: 'monitoring', zh: '运行监控', en: 'Monitoring', descZh: '前端渲染错误与运行状态', descEn: 'Client render errors and runtime status', icon: <Activity size={17} strokeWidth={1.6} /> },
@@ -111,6 +109,39 @@ function Toggle({ checked, onChange, title, desc }: { checked: boolean; onChange
       >
         <span />
       </button>
+    </div>
+  )
+}
+
+function SelectRow({
+  value, onChange, title, desc, options,
+}: {
+  value: string
+  onChange: (value: string) => void
+  title: string
+  desc: string
+  options: Array<{ value: string; label: string }>
+}) {
+  return (
+    <div className="settings-toggle-row">
+      <div style={{ minWidth: 0 }}>
+        <strong style={{ display: 'block', fontSize: 11.5, color: 'var(--text-main)' }}>{title}</strong>
+        <span style={{ display: 'block', marginTop: 3, fontSize: 10, lineHeight: 1.6, color: 'var(--text-muted)' }}>{desc}</span>
+      </div>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        style={{
+          appearance: 'none', padding: '6px 26px 6px 10px', borderRadius: 8, maxWidth: 140,
+          border: '1px solid var(--card-border)', background: 'var(--ws-surface-bg)',
+          color: 'var(--text-main)', fontSize: 11,
+          backgroundImage: 'linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%)',
+          backgroundPosition: 'calc(100% - 14px) center, calc(100% - 9px) center',
+          backgroundSize: '5px 5px, 5px 5px', backgroundRepeat: 'no-repeat',
+        }}
+      >
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
     </div>
   )
 }
@@ -449,8 +480,87 @@ export default function SettingsPage({
                 <Toggle checked={data.privacy.show_stats} onChange={(v) => privacy('show_stats', v)} title={tr(lang, '展示用户画像统计', 'Show profile stats')} desc={tr(lang, '本人始终可见自己的统计；开启后，其他用户查看你的主页时也会看到已发布作品、阅读与互动等画像分析。', 'You always see your own stats. When on, others can also see your profile analytics such as published works, reads and interactions.')} />
                 <Toggle checked={data.privacy.allow_follow} onChange={(v) => privacy('allow_follow', v)} title={tr(lang, '允许被关注', 'Allow follows')} desc={tr(lang, '关闭后，其他用户不能关注你；已有粉丝关系不受影响。', 'When off, new users cannot follow you; existing follows remain.')} />
                 <Toggle checked={data.privacy.allow_friend_requests} onChange={(v) => privacy('allow_friend_requests', v)} title={tr(lang, '允许好友申请', 'Allow friend requests')} desc={tr(lang, '关闭后，新的好友申请会被后端拒绝。', 'When off, new friend requests are rejected by the server.')} />
+                <SelectRow
+                  value={data.privacy.dm_permission}
+                  onChange={(v) => privacy('dm_permission', v as SettingsPrivacy['dm_permission'])}
+                  title={tr(lang, '私信权限', 'Direct message permission')}
+                  desc={tr(lang, '控制谁可以给你发私信：仅好友、好友与粉丝，或任何人。', 'Control who can message you: friends only, friends and followers, or anyone.')}
+                  options={[
+                    { value: 'friends', label: tr(lang, '仅好友', 'Friends only') },
+                    { value: 'followers', label: tr(lang, '好友与粉丝', 'Friends & followers') },
+                    { value: 'everyone', label: tr(lang, '任何人', 'Anyone') },
+                  ]}
+                />
+                <Toggle checked={data.privacy.allow_stranger_dm} onChange={(v) => privacy('allow_stranger_dm', v)} title={tr(lang, '陌生人首次私信', 'Stranger first message')} desc={tr(lang, '开启后，陌生用户可以给你发送第一条私信；发送之后需先成为好友才能继续。', 'When on, strangers may send you one first message; afterwards they must become friends first.')} />
                 <Toggle checked={data.privacy.allow_group_invites} onChange={(v) => privacy('allow_group_invites', v)} title={tr(lang, '允许小组邀请', 'Allow group invites')} desc={tr(lang, '为后续邀请入组功能保留的权限开关。', 'Permission reserved for group invitations.')} />
                 <Toggle checked={data.privacy.allow_ai_private_context} onChange={(v) => privacy('allow_ai_private_context', v)} title={tr(lang, '允许 AI 使用私人背景', 'Allow AI private context')} desc={tr(lang, '默认关闭。开启后仍需在具体授权中确认，不会自动共享日记或记忆。', 'Off by default. Specific grants are still required; journals and memories are not shared automatically.')} />
+
+                <div className="settings-section-title">{tr(lang, '社交资料可见性', 'Social profile visibility')}</div>
+                <div className="settings-inline-note" style={{ marginBottom: 10 }}>{tr(lang, '每个范围可独立设置为「公开（数量+名单）」「仅数量」或「完全隐藏」，数量可见与名单可见彼此分离，服务端强制校验。', 'Set each range independently to Public (count + list), Count only, or Fully hidden. Count and list visibility are separate and enforced server-side.')}</div>
+                <SelectRow
+                  value={data.privacy.follower_visibility}
+                  onChange={(v) => privacy('follower_visibility', v as SettingsPrivacy['follower_visibility'])}
+                  title={tr(lang, '粉丝名单可见性', 'Follower list visibility')}
+                  desc={tr(lang, '其他用户能否看到你的粉丝数量与粉丝名单。', 'Whether others can see your follower count and follower list.')}
+                  options={[
+                    { value: 'public', label: tr(lang, '公开（数量+名单）', 'Public (count + list)') },
+                    { value: 'count_only', label: tr(lang, '仅数量', 'Count only') },
+                    { value: 'hidden', label: tr(lang, '完全隐藏', 'Hidden') },
+                  ]}
+                />
+                <SelectRow
+                  value={data.privacy.following_visibility}
+                  onChange={(v) => privacy('following_visibility', v as SettingsPrivacy['following_visibility'])}
+                  title={tr(lang, '关注名单可见性', 'Following list visibility')}
+                  desc={tr(lang, '其他用户能否看到你的关注数量与关注名单。', 'Whether others can see your following count and following list.')}
+                  options={[
+                    { value: 'public', label: tr(lang, '公开（数量+名单）', 'Public (count + list)') },
+                    { value: 'count_only', label: tr(lang, '仅数量', 'Count only') },
+                    { value: 'hidden', label: tr(lang, '完全隐藏', 'Hidden') },
+                  ]}
+                />
+                <SelectRow
+                  value={data.privacy.friend_visibility}
+                  onChange={(v) => privacy('friend_visibility', v as SettingsPrivacy['friend_visibility'])}
+                  title={tr(lang, '好友名单可见性', 'Friend list visibility')}
+                  desc={tr(lang, '其他用户能否看到你的好友数量与好友名单。', 'Whether others can see your friend count and friend list.')}
+                  options={[
+                    { value: 'public', label: tr(lang, '公开（数量+名单）', 'Public (count + list)') },
+                    { value: 'count_only', label: tr(lang, '仅数量', 'Count only') },
+                    { value: 'hidden', label: tr(lang, '完全隐藏', 'Hidden') },
+                  ]}
+                />
+                <SelectRow
+                  value={data.privacy.post_visibility}
+                  onChange={(v) => privacy('post_visibility', v as SettingsPrivacy['post_visibility'])}
+                  title={tr(lang, '动态可见性', 'Post visibility')}
+                  desc={tr(lang, '其他用户能否看到你的动态数量与动态内容。', 'Whether others can see your post count and post content.')}
+                  options={[
+                    { value: 'public', label: tr(lang, '公开（数量+名单）', 'Public (count + list)') },
+                    { value: 'count_only', label: tr(lang, '仅数量', 'Count only') },
+                    { value: 'hidden', label: tr(lang, '完全隐藏', 'Hidden') },
+                  ]}
+                />
+                <SelectRow
+                  value={data.privacy.background_visibility}
+                  onChange={(v) => privacy('background_visibility', v as SettingsPrivacy['background_visibility'])}
+                  title={tr(lang, '个人背景可见性', 'Background visibility')}
+                  desc={tr(lang, '其他用户能否看到你的个人简介与背景。', 'Whether others can see your profile bio and background.')}
+                  options={[
+                    { value: 'public', label: tr(lang, '公开', 'Public') },
+                    { value: 'hidden', label: tr(lang, '隐藏', 'Hidden') },
+                  ]}
+                />
+                <SelectRow
+                  value={data.privacy.level_visibility}
+                  onChange={(v) => privacy('level_visibility', v as SettingsPrivacy['level_visibility'])}
+                  title={tr(lang, '等级信息可见性', 'Level info visibility')}
+                  desc={tr(lang, '其他用户能否看到你的等级称号。社交资料页不展示经验数值与升级距离。', 'Whether others can see your level titles. The social profile never shows experience values or upgrade distance.')}
+                  options={[
+                    { value: 'public', label: tr(lang, '公开称号', 'Public titles') },
+                    { value: 'hidden', label: tr(lang, '隐藏', 'Hidden') },
+                  ]}
+                />
               </div>
               <div className="settings-inline-note"><ShieldCheck size={14} /> {tr(lang, '隐私设置在服务端校验，不只依赖前端隐藏按钮。', 'Privacy is enforced server-side, not just by hiding buttons.')}</div>
             </Panel>
@@ -467,36 +577,6 @@ export default function SettingsPage({
                 <Toggle checked={data.notifications.weekly_digest} onChange={(v) => notification('weekly_digest', v)} title={tr(lang, '每周摘要', 'Weekly digest')} desc={tr(lang, '汇总本周的社区动态与创作更新。', 'A weekly summary of community and creation updates.')} />
               </div>
               <div className="settings-inline-note"><Bell size={14} /> {tr(lang, '通知会保存在站内通知中心；当前版本不发送邮件或短信。', 'Notifications are stored in the in-app center; this version does not send email or SMS.')}</div>
-            </Panel>
-          )}
-
-          {section === 'experience' && (
-            <Panel
-              title={tr(lang, '使用体验', 'Experience')}
-              subtitle={tr(lang, '全站外观现在由统一的 UI 设计工作室集中管理：一次调整，所有页面与组件同步。', 'All site appearance is managed by the unified UI design studio. One change syncs every page and component.')}
-              aside={<button type="button" style={primary} onClick={() => window.dispatchEvent(new Event('ws:open-appearance-studio'))}><SlidersHorizontal size={14} /> {tr(lang, '打开统一设计工作室', 'Open unified studio')}</button>}
-            >
-              <div className="settings-unified-card">
-                <div className="settings-unified-eyebrow">UNIFIED UI DESIGN STUDIO</div>
-                <strong>{tr(lang, '统一外观控制台', 'Unified appearance console')}</strong>
-                <p>
-                  {tr(lang, '外观、材质、字体、背景与预设只保留一个入口。无需理解组件的并列、嵌套与父子关系，调整一次即全站同步。', 'Appearance, material, typography, background and presets now share one entry point. No need to understand parallel, nested or parent-child components; one change syncs the whole site.')}
-                </p>
-                <div className="settings-unified-modules">
-                  {[
-                    [tr(lang, '外观', 'Appearance')],
-                    [tr(lang, '材质', 'Material')],
-                    [tr(lang, '字体', 'Typography')],
-                    [tr(lang, '背景', 'Background')],
-                    [tr(lang, '预设', 'Presets')],
-                  ].map(([text]) => (
-                    <span key={text}>{text}</span>
-                  ))}
-                </div>
-                <button type="button" style={primary} onClick={() => window.dispatchEvent(new Event('ws:open-appearance-studio'))}>
-                  <SlidersHorizontal size={14} /> {tr(lang, '打开统一设计工作室', 'Open unified studio')}
-                </button>
-              </div>
             </Panel>
           )}
 

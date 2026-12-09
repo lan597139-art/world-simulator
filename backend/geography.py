@@ -1,8 +1,9 @@
 """地理结构：location_types、locations 单一父节点树。"""
 
+from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 import models
@@ -18,6 +19,7 @@ from common import (
 from database import get_db
 import access
 from reference_guard import assert_not_referenced, delete_entity
+from world_inheritance import ensure_local_override, is_ancestor, native_rows
 
 router = APIRouter()
 
@@ -47,6 +49,10 @@ def _loc_dict(loc: models.Location, type_names: dict) -> dict:
         "terrain": loc.terrain or "",
         "climate": loc.climate or "",
         "nation": loc.nation or "",
+        # 多级继承（M077）：是否继承自祖先世界，以及继承来源。
+        "inherited": bool(getattr(loc, "inherited", False)),
+        "inherited_from_world_id": loc.inherited_from_world_id,
+        "override_of_id": loc.override_of_id,
     }
 
 
@@ -160,40 +166,47 @@ def create_location_type(payload: dict, request: Request, db: Session = Depends(
 # ---------------------------------------------------------------------
 
 
-def _location_query(db: Session, world_id: str):
-    return (
-        db.query(models.Location)
-        .filter(models.Location.world_id == world_id)
-        .order_by(models.Location.sort_order, models.Location.created_at)
+def _location_payload(db: Session, loc: models.Location, names: dict) -> dict:
+    """序列化一行地点（仅本世界原生地点与本地覆盖）。"""
+    return _loc_dict(loc, names)
+
+
+def _local_location_rows(db: Session, world_id: str) -> list:
+    """本世界地点资源库：仅原生地点与本地覆盖（不做祖先合并）。"""
+    rows = native_rows(
+        db, models.Location, world_id,
+        order_by=models.Location.sort_order,
     )
+    rows.sort(key=lambda loc: (loc.sort_order or 0, loc.created_at or datetime.min))
+    return rows
 
 
 @router.get("/api/worlds/{world_id}/locations")
 def list_locations(world_id: str, db: Session = Depends(get_db)):
     get_world(db, world_id)
     names = _type_names(db, world_id)
-    return [_loc_dict(loc, names) for loc in _location_query(db, world_id).all()]
+    return [_location_payload(db, loc, names) for loc in _local_location_rows(db, world_id)]
 
 
 @router.get("/api/locations")
 def list_locations_legacy(request: Request, world_id: Optional[str] = None, db: Session = Depends(get_db)):
     """兼容旧前端：GET /api/locations?world_id="""
-    query = db.query(models.Location)
     if world_id:
-        query = query.filter(models.Location.world_id == world_id)
-    else:
-        query = query.filter(models.Location.world_id.in_(access.accessible_world_ids(db, request)))
+        get_world(db, world_id)
+        names = _type_names(db, world_id)
+        return [_location_payload(db, loc, names) for loc in _local_location_rows(db, world_id)]
+    query = db.query(models.Location)
+    query = query.filter(models.Location.world_id.in_(access.accessible_world_ids(db, request)))
     rows = query.order_by(models.Location.created_at.desc()).all()
-    names = _type_names(db, world_id) if world_id else {}
-    return [_loc_dict(loc, names) for loc in rows]
+    return [_loc_dict(loc, {}) for loc in rows]
 
 
 @router.get("/api/worlds/{world_id}/locations/tree")
 def location_tree(world_id: str, db: Session = Depends(get_db)):
     get_world(db, world_id)
     names = _type_names(db, world_id)
-    rows = _location_query(db, world_id).all()
-    nodes = {loc.id: {**_loc_dict(loc, names), "children": []} for loc in rows}
+    rows = _local_location_rows(db, world_id)
+    nodes = {loc.id: {**_location_payload(db, loc, names), "children": []} for loc in rows}
     roots = []
     for loc in rows:
         item = nodes[loc.id]
@@ -251,8 +264,17 @@ def create_location(payload: dict, request: Request, db: Session = Depends(get_d
 
 @router.put("/api/locations/{location_id}")
 @router.patch("/api/locations/{location_id}")
-def update_location(location_id: str, payload: dict = Body(...), db: Session = Depends(get_db)):
+def update_location(location_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db)):
     loc = get_or_404(db, models.Location, location_id, "地点")
+
+    # 多级继承（M077）：跨世界编辑时把祖先世界的继承地点覆盖到目标世界（写时复制）。
+    payload = dict(payload)
+    target_world_id = str(payload.pop("world_id", "") or "") or (loc.world_id or "")
+    if target_world_id and target_world_id != (loc.world_id or ""):
+        if not loc.world_id or not is_ancestor(db, loc.world_id, target_world_id):
+            fail(422, "VALIDATION_ERROR", "只能修改从当前世界继承的地点，不能跨世界修改无关数据")
+        access.assert_world_access(db, target_world_id, request, write=True)
+        loc, _ = ensure_local_override(db, models.Location, loc, target_world_id)
 
     if "parent_location_id" in payload and payload["parent_location_id"] != loc.parent_location_id:
         new_parent = payload["parent_location_id"]
@@ -277,8 +299,13 @@ def update_location(location_id: str, payload: dict = Body(...), db: Session = D
 
 
 @router.post("/api/locations/{location_id}/move")
-def move_location(location_id: str, payload: dict = Body(...), db: Session = Depends(get_db)):
-    return update_location(location_id, {"parent_location_id": payload.get("parent_location_id")}, db)
+def move_location(location_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db)):
+    return update_location(
+        location_id,
+        payload={"parent_location_id": payload.get("parent_location_id")},
+        request=request,
+        db=db,
+    )
 
 
 @router.delete("/api/locations/{location_id}")

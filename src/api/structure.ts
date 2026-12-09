@@ -38,6 +38,8 @@ const del = <T,>(path: string) => request<T>(path, { method: 'DELETE' })
 export interface WorldNode {
   id: string
   world_id: string
+  /** 作品结构作用域（M075）：NULL = 世界结构；非空 = 作品独立维护的结构树。 */
+  work_id: string | null
   parent_id: string | null
   branch: string
   node_type: 'folder' | 'entity_ref' | 'note'
@@ -46,6 +48,9 @@ export interface WorldNode {
   description: string
   ref_type: string | null
   ref_id: string | null
+  inherited_from_world_id?: string | null
+  override_of_id?: string | null
+  is_override?: boolean
   children?: WorldNode[]
 }
 
@@ -221,8 +226,13 @@ export interface WorldLite {
 
 // ---------------------------------------------------------------- 目录
 
-export const listNodes = (worldId: string, branch?: string) =>
-  get<WorldNode[]>(`/worlds/${worldId}/nodes${branch ? `?branch=${branch}` : ''}`)
+export const listNodes = (worldId: string, branch?: string, workId?: string) => {
+  const params = new URLSearchParams()
+  if (branch) params.set('branch', branch)
+  if (workId) params.set('work_id', workId)
+  const qs = params.toString()
+  return get<WorldNode[]>(`/worlds/${worldId}/nodes${qs ? `?${qs}` : ''}`)
+}
 
 export const createNode = (worldId: string, body: Partial<WorldNode>) =>
   post<WorldNode>(`/worlds/${worldId}/nodes`, body)
@@ -304,6 +314,11 @@ export interface RelationshipItem {
   status: string
   description: string
   history: { time: string; old_status: unknown; new_status: unknown; reason: string }[]
+  inherited_from_world_id?: string | null
+  override_of_id?: string | null
+  is_override?: boolean
+  source_name?: string
+  target_name?: string
 }
 
 export const listRelationships = (worldId: string) =>
@@ -350,11 +365,17 @@ export const listSocieties = (worldId: string) =>
 export const createSociety = (worldId: string, body: Record<string, unknown>) =>
   post<SocietyItem>(`/worlds/${worldId}/societies`, body)
 
+export const updateSociety = (id: string, body: Record<string, unknown>) =>
+  patch<SocietyItem>(`/societies/${id}`, body)
+
 export const listSocialGroups = (worldId: string) =>
   get<SocialGroupItem[]>(`/worlds/${worldId}/social-groups`)
 
 export const createSocialGroup = (worldId: string, body: Record<string, unknown>) =>
   post<SocialGroupItem>(`/worlds/${worldId}/social-groups`, body)
+
+export const updateSocialGroup = (id: string, body: Record<string, unknown>) =>
+  patch<SocialGroupItem>(`/social-groups/${id}`, body)
 
 // ---------------------------------------------------------------- 资源
 
@@ -366,6 +387,9 @@ export const listResources = (worldId: string) =>
 
 export const createResource = (worldId: string, body: Record<string, unknown>) =>
   post<ResourceItem>(`/worlds/${worldId}/resources`, body)
+
+export const updateResource = (resourceId: string, body: Record<string, unknown>) =>
+  patch<ResourceItem>(`/resources/${resourceId}`, body)
 
 export const listHoldings = (worldId: string) =>
   get<ResourceHolding[]>(`/worlds/${worldId}/resource-holdings`)
@@ -417,7 +441,7 @@ export const listCharacters = (worldId: string) =>
 export const getWorld = (worldId: string) => get<WorldLite>(`/worlds/${worldId}`)
 
 export const getWorldSettings = (worldId: string) =>
-  get<{ selections: Record<string, string[]>; parameters: Record<string, unknown>; revision: number }>(
+  get<{ selections: Record<string, string[]>; parameters: Record<string, unknown>; revision: number; inherited?: boolean; inherited_from_world_id?: string | null }>(
     `/worlds/${worldId}/settings`,
   )
 

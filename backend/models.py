@@ -123,6 +123,10 @@ class PendingRegistration(Base):
     created_at = Column(DateTime, default=_now)
 
 
+# 世界与父世界的关系类型（M072 平行世界关系）。
+WORLD_RELATION_TYPES = ("main", "alternate", "fanfic", "derivative")
+
+
 class World(Base):
     __tablename__ = "worlds"
 
@@ -144,6 +148,19 @@ class World(Base):
     status = Column(String, default="draft")         # draft/running/archived
     time_status = Column(String, default="paused")   # paused/running
     settings = Column(JSON, default=dict)
+    # 探索题材标签（M067）：引用 genre_tags.id，仅用于探索内容发现。
+    genre_tag_ids = Column(JSON, default=list)
+
+    # 平行世界关系（M072）：父世界引用与关系类型，主世界为 NULL / main。
+    parent_world_id = Column(String)
+    relation_type = Column(String, default="main")
+
+    # 多级继承（M076）：根世界 / 层级 / 继承范围。
+    # root_world_id：根世界 ID，主世界为自身；level：主世界 0，逐级递增。
+    # inherit_scope：JSON 继承范围，NULL 表示沿用默认（全量继承可继承项）。
+    root_world_id = Column(String)
+    level = Column(Integer, default=0)
+    inherit_scope = Column(JSON)
 
     # 全局归档 / 回收站 / 官方演示世界
     archived_at = Column(DateTime)
@@ -231,6 +248,11 @@ class WorldIllustration(Base):
     created_at = Column(DateTime, default=_now)
     updated_at = Column(DateTime, default=_now)
 
+    # 多级继承（M077）：见 Character 同名字段说明。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
+
     __table_args__ = (
         Index("ix_world_illustrations_world_sort", "world_id", "sort_order"),
     )
@@ -270,6 +292,8 @@ class WorldNode(Base):
 
     id = Column(String, primary_key=True, default=_uuid)
     world_id = Column(String, ForeignKey("worlds.id", ondelete="CASCADE"), nullable=False, index=True)
+    # work_id：作品结构节点归属的作品；NULL = 世界结构。
+    work_id = Column(String, ForeignKey("creative_works.id", ondelete="CASCADE"), index=True)
     parent_id = Column(String, ForeignKey("world_nodes.id", ondelete="RESTRICT"), index=True)
     branch = Column(String, nullable=False)
     node_type = Column(String, nullable=False, default="folder")  # folder/entity_ref/note
@@ -278,6 +302,10 @@ class WorldNode(Base):
     description = Column(Text, default="")
     ref_type = Column(String)   # location/organization/character/...
     ref_id = Column(String)
+    # 显式引用（M079）：结构节点引用祖先世界节点时的来源与覆盖标记。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
     created_at = Column(DateTime, default=_now)
     updated_at = Column(DateTime, default=_now)
 
@@ -330,6 +358,11 @@ class Location(Base):
 
     created_at = Column(DateTime, default=_now)
 
+    # 多级继承（M077）：见 Character 同名字段说明。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
+
     __table_args__ = (
         Index("ix_locations_world_type", "world_id", "location_type_id"),
     )
@@ -359,6 +392,11 @@ class Organization(Base):
     updated_at = Column(DateTime, default=_now)
 
     created_at = Column(DateTime, default=_now)
+
+    # 多级继承（M077）：见 Character 同名字段说明。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
 
 
 class OrganizationUnit(Base):
@@ -434,6 +472,14 @@ class Character(Base):
     # K1：自我人物与 AI 角色同表；self 表示用户在这个世界中的化身。
     persona_type = Column(String, default="npc", index=True)
     owner_user_id = Column(String)
+    # 探索题材标签（M067）：引用 genre_tags.id，仅用于探索内容发现。
+    genre_tag_ids = Column(JSON, default=list)
+
+    # 多级继承（M077）：inherited_from_world_id 记录继承来源世界；
+    # override_of_id 指向被本世界本地覆盖的继承实体；is_override=1 表示本地覆盖副本。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
 
 
 # =====================================================================
@@ -475,6 +521,11 @@ class Relationship(Base):
 
     created_at = Column(DateTime, default=_now)
     updated_at = Column(DateTime, default=_now)
+
+    # 多级继承（M077）：见 Character 同名字段说明。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
 
     __table_args__ = (
         Index("ix_rel_world_source", "world_id", "source_type", "source_id"),
@@ -731,6 +782,11 @@ class Event(Base):
     # 多路径推演：为空 = 主时间线；有值 = 该分支独有的后续事件
     branch_id = Column(String, index=True)
 
+    # 多级继承（M077）：见 Character 同名字段说明。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
+
 
 class EventEntity(Base):
     __tablename__ = "event_entities"
@@ -868,6 +924,10 @@ class Story(Base):
     community_publication_id = Column(String)  # M6：可选公开作品关联；不自动发布
     title = Column(String, default="未命名章节")
     content = Column(String, default="")
+    # 离散页面模型：写作工作台正文按页面组织（新增/前后插入/排序/删除/页码），
+    # 元素为 {id, html}，按数组顺序即页面顺序。content 为所有页面 HTML 的拼接，
+    # 供旧版正文消费方（字数、预览等）继续使用。
+    pages = Column(JSON, default=list)
     plain_text = Column(String, default="")
     word_count = Column(Integer, default=0)
     mode = Column(String, default="architect")  # architect / explorer
@@ -1100,6 +1160,11 @@ class StoryProject(Base):
     official_key = Column(String, unique=True, nullable=True)
     created_at = Column(DateTime, default=_now)
     updated_at = Column(DateTime, default=_now)
+
+    # 多级继承（M077）：见 Character 同名字段说明。
+    inherited_from_world_id = Column(String)
+    override_of_id = Column(String)
+    is_override = Column(Boolean, default=False)
 
 
 class StorySpace(Base):
@@ -1940,6 +2005,37 @@ class UserSettings(Base):
 
 
 # =====================================================================
+# 探索题材标签体系（M067）
+# =====================================================================
+class GenreCategory(Base):
+    """一级题材分类，与广场话题（CommunityTopic）分离管理。"""
+
+    __tablename__ = "genre_categories"
+
+    id = Column(String, primary_key=True)
+    slug = Column(String, nullable=False, unique=True)
+    name_zh = Column(String, nullable=False)
+    name_en = Column(String, nullable=False)
+    sort_index = Column(Integer, default=0, nullable=False)
+    status = Column(String, default="active", nullable=False)
+
+
+class GenreTag(Base):
+    """二级题材标签，隶属某个一级分类；支持自定义与停用。"""
+
+    __tablename__ = "genre_tags"
+    __table_args__ = (UniqueConstraint("category_id", "name", name="uq_genre_tag_category_name"),)
+
+    id = Column(String, primary_key=True)
+    category_id = Column(String, nullable=False, index=True)
+    name = Column(String, nullable=False, index=True)
+    is_custom = Column(Boolean, default=False, nullable=False)
+    status = Column(String, default="active", nullable=False)
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now)
+
+
+# =====================================================================
 # PHASE-N1 M5：社区公开作品 / 版本 / 评论 / 收藏
 # =====================================================================
 class CommunityPublication(Base):
@@ -1961,11 +2057,14 @@ class CommunityPublication(Base):
     view_count = Column(Integer, default=0)
     # 点击量：作品入口点击的计数，与阅读量（view_count）口径分离。
     click_count = Column(Integer, default=0)
-    # 作者内容权限：普通体验的公开范围，以及灵果体验是否开放与消耗。
-    # experience_fruit 未配置时为 NULL，表示灵果体验尚未定价，不虚构数值。
+    # 作者内容权限：公开作品是否对外可见（普通公开范围）。
     public_visible = Column(Boolean, default=True)
-    experience_enabled = Column(Boolean, default=False)
-    experience_fruit = Column(Integer)
+    # 可选世界关联：NULL 为全站公共作品；非 NULL 归入该世界（选择性互通）。
+    world_id = Column(String, index=True)
+    # #keyword 标签：从正文自动提取，并可手动补充，最多 8 个。
+    tags = Column(JSON, default=list)
+    # 探索题材标签：引用 genre_tags.id（M067 题材标签体系），与 #keyword 标签分离。
+    genre_tag_ids = Column(JSON, default=list)
     created_at = Column(DateTime, default=_now)
     updated_at = Column(DateTime, default=_now)
 
@@ -1986,8 +2085,6 @@ class CommunityPublicationVersion(Base):
     title = Column(String, nullable=False)
     summary = Column(Text, default="")
     content_snapshot = Column(JSON, default=dict)
-    # 灵果体验的深度内容；未配置为 NULL，表示该版本没有可付费体验的深度内容。
-    experience_snapshot = Column(JSON)
     source_refs = Column(JSON, default=list)
     content_hash = Column(String, default="")
     change_summary = Column(String, default="")
@@ -2046,28 +2143,6 @@ class CommunityLike(Base):
 
     __table_args__ = (
         UniqueConstraint("publication_id", "owner_user_id", name="uq_community_like"),
-    )
-
-
-class CommunityExperienceGrant(Base):
-    """灵果体验授权：用户对某作品完成灵果扣除后获得的体验权限。
-
-    同一用户对同一作品唯一，配合唯一约束防止重复扣费。
-    """
-    __tablename__ = "community_experience_grants"
-
-    id = Column(String, primary_key=True, default=_uuid)
-    publication_id = Column(
-        String, ForeignKey("community_publications.id", ondelete="CASCADE"),
-        nullable=False, index=True,
-    )
-    user_id = Column(String, nullable=False, index=True)
-    fruit_amount = Column(Integer, nullable=False, default=0)
-    transaction_id = Column(String)
-    created_at = Column(DateTime, default=_now)
-
-    __table_args__ = (
-        UniqueConstraint("publication_id", "user_id", name="uq_community_experience_grant"),
     )
 
 
@@ -2135,6 +2210,32 @@ class DirectMessage(Base):
     image_url = Column(String)
     read_at = Column(DateTime)
     created_at = Column(DateTime, default=_now)
+
+
+# ---------------------------------------------------------------------
+# 广场话题系统（M070）：#话题独立实体，与探索题材标签分离管理
+# ---------------------------------------------------------------------
+class CommunityHashtag(Base):
+    """广场 #话题：独立于探索题材标签的话题库。
+
+    用户发布动态时从正文解析 #tag 并归入话题库；话题拥有聚合页，
+    支持重复检测、停用与合并，创建者对自有话题具备管理权限。
+    """
+
+    __tablename__ = "community_hashtags"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_community_hashtag_name"),
+        Index("ix_community_hashtags_status", "status"),
+    )
+
+    id = Column(String, primary_key=True, default=_uuid)
+    name = Column(String, nullable=False, index=True)
+    owner_user_id = Column(String, nullable=False, index=True)
+    description = Column(Text, default="")
+    status = Column(String, default="active", nullable=False)  # active/disabled
+    post_count = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now)
 
 
 class CommunityTopic(Base):
@@ -2682,18 +2783,97 @@ class CreativeWork(Base):
     title = Column(String, nullable=False)
     summary = Column(Text, default="")
     category = Column(String, default="")
+    # 作品管理分组（M068）：main 主作品 / side 副作品 / fanfic 同人文 / biography 人物传记。
+    # 显式存储，替代查询期字符串派生，使创建/编辑可真实保存并自动移动分组。
+    work_group = Column(String, default="main", index=True)
+    # 内容标签（M068）：描述作品的题材、内容与风格，自由自定义、去重。
+    tags = Column(JSON, default=list)
     status = Column(String, default="draft", nullable=False, index=True)  # draft/in_progress/completed/archived
     cover_url = Column(String, default="")
     world_ids = Column(JSON, default=list)
     character_ids = Column(JSON, default=list)
     settings = Column(JSON, default=dict)
     created_at = Column(DateTime, default=_now)
-    updated_at = Column(DateTime, default=_now)
+    # onupdate 保证作品在章节内容保存等间接编辑后，最近编辑时间仍真实更新。
+    updated_at = Column(DateTime, default=_now, onupdate=_now)
 
     __table_args__ = (
         Index("ix_creative_works_owner_scene", "owner_user_id", "scene", "updated_at"),
         Index("ix_creative_works_owner_status", "owner_user_id", "status", "updated_at"),
     )
+
+
+class WorldCharacterReference(Base):
+    """本世界人物管理对「其他世界作品人物」的显式引用。
+
+    引用只保存来源引用 ID（来源作品人物 / 来源作品 / 来源世界）与展示用名称，
+    不复制人物档案，来源世界与作品通过引用保留来源信息。记录只读，可在人物管理中解除。
+    """
+
+    __tablename__ = "world_character_references"
+
+    id = Column(String, primary_key=True, index=True, default=_uuid)
+    world_id = Column(String, nullable=False, index=True)
+    source_character_id = Column(String, nullable=False, index=True)
+    source_work_id = Column(String)
+    source_world_id = Column(String)
+    source_character_name = Column(String, default="")
+    source_work_title = Column(String, default="")
+    created_at = Column(DateTime, default=_now)
+
+    __table_args__ = (
+        Index("ix_wcr_world_source_character", "world_id", "source_character_id"),
+    )
+
+
+class WorkChapter(Base):
+    """作品（书）的章节结构。
+
+    作品本质是一本书：章节按 order_index 构成书的目录。章节可以自带标题与简介，
+    也可以关联写作章节（story_id）——写作产出的内容可以选择进入作品，作品章节
+    也能反向打开写作继续编辑，形成双向互通。删除作品时章节级联删除。
+    """
+
+    __tablename__ = "work_chapters"
+
+    id = Column(String, primary_key=True, index=True, default=_uuid)
+    work_id = Column(String, ForeignKey("creative_works.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_user_id = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=False, default="未命名章节")
+    summary = Column(Text, default="")
+    order_index = Column(Integer, default=0, nullable=False)
+    # 关联的写作章节；为空表示该章节是作品内独立内容，未与写作互通。
+    story_id = Column(String, ForeignKey("stories.id", ondelete="SET NULL"), nullable=True, index=True)
+    # manual：作品内独立章节；writing：来自写作章节。
+    source = Column(String, default="manual", nullable=False)
+    status = Column(String, default="draft", nullable=False)
+    word_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now)
+
+    __table_args__ = (
+        Index("ix_work_chapters_work_order", "work_id", "order_index"),
+    )
+
+
+class WorldCurrentWork(Base):
+    """世界当前工作作品（M069）：按世界持久化用户正在操作的作品。
+
+    同一用户在同一世界只保留一条记录；切换世界时读取对应记录，保证
+    「当前工作作品」状态可靠恢复、且与所属世界绑定，不依赖前端临时变量。
+    """
+
+    __tablename__ = "world_current_works"
+    __table_args__ = (
+        UniqueConstraint("owner_user_id", "world_id", name="uq_world_current_work"),
+        Index("ix_world_current_works_owner", "owner_user_id"),
+    )
+
+    id = Column(String, primary_key=True, default=_uuid)
+    owner_user_id = Column(String, nullable=False)
+    world_id = Column(String, nullable=False)
+    work_id = Column(String, nullable=False)
+    updated_at = Column(DateTime, default=_now)
 
 
 class ComicChapter(Base):

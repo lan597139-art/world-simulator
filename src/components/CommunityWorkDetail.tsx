@@ -2,71 +2,51 @@ import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
   BookOpen,
-  CalendarDays,
-  Check,
+  Bookmark,
+  Gift,
   Heart,
   MessageCircle,
-  MessageSquare,
   Send,
   Share2,
-  Sparkles,
   UserRound,
   X,
 } from 'lucide-react'
 import {
-  clickPublicWork,
+  cheerQuad,
   commentOnWork,
   favoriteWork,
-  getExperienceInfo,
-  grantExperience,
   likePublicWork,
   listComments,
   publicDetail,
+  recommendPublicWork,
+  tipPublicWork,
+  unrecommendPublicWork,
   unlikePublicWork,
-  type PublicationExperience,
   type PublicWork,
 } from '../api/community'
-import { giftSpiritFruit } from '../api/spiritEconomy'
-import { quadCheer } from '../api/socialCore'
+import { quadCheer, recordView, getCheerStatus, toggleCheer, type CheerActions } from '../api/socialCore'
 import type { StoryItem } from '../api/writing'
+import '../styles/community.css'
 import '../styles/community-detail.css'
 
 type Lang = 'zh' | 'en'
 
-/** 作品集统一作品详情的入口目标：作品、本地创作、世界、OC 与剧情。 */
+/** 探索统一作品详情的入口目标：本地创作、世界、OC 与社区公开作品。 */
 export type CommunityDetailTarget =
-  | { kind: 'publication'; work: PublicWork }
   | { kind: 'story'; work: StoryItem }
+  | { kind: 'public'; work: PublicWork }
   | { kind: 'world'; id: string; title: string; summary: string; meta: string }
   | { kind: 'character'; id: string; title: string; summary: string; meta: string; characterId: string; worldId: string }
-  | { kind: 'storyline'; id: string; title: string; summary: string; meta: string }
 
-type CommentRow = { id: string; body: string; created_at?: string | null }
-
-async function copyText(value: string): Promise<boolean> {
+function copyText(value: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(value)
-      return true
+      return navigator.clipboard.writeText(value).then(() => true).catch(() => false)
     }
   } catch {
     /* fall through */
   }
-  try {
-    const area = document.createElement('textarea')
-    area.value = value
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    area.style.pointerEvents = 'none'
-    document.body.appendChild(area)
-    area.select()
-    const copied = document.execCommand('copy')
-    area.remove()
-    return copied
-  } catch {
-    return false
-  }
+  return Promise.resolve(false)
 }
 
 function formatDate(value: string | null | undefined, lang: Lang) {
@@ -78,54 +58,16 @@ function formatDate(value: string | null | undefined, lang: Lang) {
 
 const COPY = {
   zh: {
-    works: '作品',
     story: '创作',
+    public: '作品',
     worlds: '世界',
     characters: 'OC',
-    storylines: '剧情',
-    by: '创作者',
-    published: '已发布',
     draft: '草稿',
     intro: '简介',
-    toc: '目录',
-    free: '免费',
-    locked: '灵果',
-    unlockedShort: '已解锁',
-    cost: '灵果消耗',
-    fruit: '灵果',
-    reads: '阅读',
-    clicks: '点击',
-    freeAll: '全部免费',
-    pricePending: '定价尚未确认',
-    afterFree: '后续需灵果',
-    freeChapters: (n: number) => `前 ${n} 章免费`,
-    confirm: '确认灵果体验',
-    confirming: '正在确认…',
-    unlocked: '已解锁后续深度内容',
-    experienceOff: '作者未开放灵果体验',
-    experienceNoPrice: '灵果体验定价尚未确认，暂不可体验。',
-    deepEmpty: '该作品暂无后续深度内容。',
-    like: '点赞',
-    liked: '已点赞',
-    favorite: '收藏',
-    favorited: '已收藏',
     share: '分享',
     shared: '链接已复制',
-    tip: '打赏',
-    tipOpen: '打赏作者',
-    tipAmount: '数量',
-    tipConfirm: '确认打赏',
-    tipSending: '发送中…',
     quad: '一键四连',
-    quadDone: '已点赞、收藏、推荐并打赏（未消耗灵果）',
-    quadTipExtra: '额外打赏',
-    comment: '评论',
-    commentPlaceholder: '写下你的评价…',
-    commentSend: '发送',
-    commentEmpty: '还没有评论',
-    author: '作者',
-    noPublicContent: '暂无公开内容',
-    openWorkbench: '在写作页打开',
+    quadFailed: '一键四连失败，请稍后重试',
     aiTitle: 'AI 互动',
     aiChat: '开始对话',
     aiRelations: '关系网络',
@@ -134,62 +76,49 @@ const COPY = {
     aiSimulation: '进入模拟',
     openWorld: '进入世界',
     openCharacters: '查看人物',
-    openStorylines: '查看剧情',
-    errorLoad: '作品内容读取失败',
-    errorExperience: '体验失败',
-    errorLike: '操作失败',
-    errorComment: '评论发送失败',
-    errorTip: '打赏失败',
+    openWorkbench: '在写作页打开',
+    read: '沉浸阅读',
+    author: '创作者',
+    stats: '互动数据',
+    view: '浏览',
+    interaction: '互动',
+    like: '点赞',
+    favorite: '收藏',
+    recommend: '推荐',
+    comment: '评论',
+    forward: '转发 · 分享',
+    soon: '即将上线',
+    freeTip: '免费打赏次数',
+    tipFruit: '实际打赏灵果',
+    content: '作品内容',
+    comments: '评论',
+    commentPlaceholder: '写下你的评论…',
+    send: '发送',
+    commentEmpty: '还没有评论，来说点什么吧。',
+    paidTip: '付费打赏',
+    paidTipHint: '消耗灵果的独立打赏，与一键四连的免费打赏相互独立、分别统计。',
+    tipFruitBalance: '账户灵果',
+    tipFruitTotal: '作品已收灵果',
+    tip: '打赏',
+    tipSuccess: '打赏成功',
+    tipAmount: '灵果',
+    tipInvalid: '请输入有效的打赏数量（1-9999）',
+    unlike: '取消点赞',
+    unfavorite: '取消收藏',
+    unrecommend: '取消推荐',
+    anonymous: '匿名创作者',
   },
   en: {
-    works: 'Work',
     story: 'Writing',
+    public: 'Work',
     worlds: 'World',
     characters: 'OC',
-    storylines: 'Storyline',
-    by: 'Creator',
-    published: 'Published',
     draft: 'Draft',
     intro: 'Intro',
-    toc: 'Contents',
-    free: 'Free',
-    locked: 'Fruit',
-    unlockedShort: 'Unlocked',
-    cost: 'Spirit fruit',
-    fruit: 'fruit',
-    reads: 'Reads',
-    clicks: 'Clicks',
-    freeAll: 'All free',
-    pricePending: 'Pricing not confirmed',
-    afterFree: 'Rest needs fruit',
-    freeChapters: (n: number) => `First ${n} chapters free`,
-    confirm: 'Confirm spirit-fruit',
-    confirming: 'Confirming…',
-    unlocked: 'Deep content unlocked',
-    experienceOff: 'Spirit-fruit experience is not open',
-    experienceNoPrice: 'Spirit-fruit pricing is not confirmed yet.',
-    deepEmpty: 'This work has no deep content.',
-    like: 'Like',
-    liked: 'Liked',
-    favorite: 'Favorite',
-    favorited: 'Favorited',
     share: 'Share',
     shared: 'Link copied',
-    tip: 'Tip',
-    tipOpen: 'Tip the author',
-    tipAmount: 'Amount',
-    tipConfirm: 'Confirm tip',
-    tipSending: 'Sending…',
     quad: 'Quad',
-    quadDone: 'Liked, saved, recommended and cheered (no fruit spent)',
-    quadTipExtra: 'Tip more',
-    comment: 'Comments',
-    commentPlaceholder: 'Write your review…',
-    commentSend: 'Send',
-    commentEmpty: 'No comments yet',
-    author: 'Author',
-    noPublicContent: 'No public content',
-    openWorkbench: 'Open in writing',
+    quadFailed: 'Quad action failed, please try again',
     aiTitle: 'AI interaction',
     aiChat: 'Start chat',
     aiRelations: 'Relationships',
@@ -198,77 +127,117 @@ const COPY = {
     aiSimulation: 'Open simulation',
     openWorld: 'Enter world',
     openCharacters: 'View characters',
-    openStorylines: 'View storylines',
-    errorLoad: 'Failed to load work content',
-    errorExperience: 'Experience failed',
-    errorLike: 'Action failed',
-    errorComment: 'Failed to post comment',
-    errorTip: 'Tip failed',
+    openWorkbench: 'Open in writing',
+    read: 'Read',
+    author: 'Creator',
+    stats: 'Activity',
+    view: 'Views',
+    interaction: 'Interaction',
+    like: 'Likes',
+    favorite: 'Saves',
+    recommend: 'Recs',
+    comment: 'Comments',
+    tip: 'Tip',
+    forward: 'Forward · Share',
+    soon: 'Coming soon',
+    freeTip: 'Free tips',
+    tipFruit: 'Fruit received',
+    content: 'Content',
+    comments: 'Comments',
+    commentPlaceholder: 'Write a comment…',
+    send: 'Send',
+    commentEmpty: 'No comments yet — say something.',
+    paidTip: 'Paid tip',
+    paidTipHint: 'A separate fruit-consuming tip, counted independently from the free quad tip.',
+    tipFruitBalance: 'Balance',
+    tipFruitTotal: 'Fruit received',
+    tipSuccess: 'Tip sent',
+    tipAmount: 'fruit',
+    tipInvalid: 'Enter a valid tip amount (1-9999)',
+    unlike: 'Unlike',
+    unfavorite: 'Unsave',
+    unrecommend: 'Unrecommend',
+    anonymous: 'Anonymous creator',
   },
 }
 
-function snapshotItems(snapshot: PublicWork['content']['snapshot']) {
-  const items = snapshot?.items
-  if (Array.isArray(items) && items.length > 0) return items
-  if (snapshot && Object.keys(snapshot).length > 0) return [{ title: '', content: JSON.stringify(snapshot) }]
-  return []
-}
-
-function renderItems(items: Array<{ title?: string; content?: string }>) {
-  return items.map((item, index) => (
-    <div key={index}>
-      {item.title ? <p className="cwd-item-title">{item.title}</p> : null}
-      <p className="cwd-prose">{item.content || ''}</p>
-    </div>
-  ))
-}
+type CommentRow = { id: string; body: string; created_at?: string }
 
 export default function CommunityWorkDetail({
   lang,
   user,
   target,
   onClose,
+  onOpenProfile,
   onOpenWorkbench,
   onOpenWorld,
   onOpenCharacters,
-  onOpenStorylines,
   onOpenChat,
   onOpenRelationships,
   onOpenEvents,
   onOpenMemories,
   onOpenSimulation,
+  onRead,
 }: {
   lang: Lang
   user: { id: string; display_name: string } | null
   target: CommunityDetailTarget
   onClose: () => void
+  onOpenProfile?: (userId: string) => void
   onOpenWorkbench: () => void
   onOpenWorld: () => void
   onOpenCharacters: () => void
-  onOpenStorylines: () => void
   onOpenChat?: (worldId: string, characterId?: string) => void
   onOpenRelationships?: () => void
   onOpenEvents?: () => void
   onOpenMemories?: () => void
   onOpenSimulation?: () => void
+  /** 打开作品沉浸式阅读器。 */
+  onRead?: () => void
 }) {
   const copy = COPY[lang]
-  const isPublication = target.kind === 'publication'
-  const publicId = isPublication ? target.work.public_id : ''
 
-  const [detail, setDetail] = useState<PublicWork | null>(null)
-  const [experience, setExperience] = useState<PublicationExperience | null>(null)
-  const [deep, setDeep] = useState<PublicWork['content']['snapshot'] | null>(null)
-  const [comments, setComments] = useState<CommentRow[]>([])
-  const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState('')
-  const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'error' | 'info' }>({ text: '', tone: 'info' })
+  const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'error' }>({ text: '', tone: 'ok' })
   const [shareState, setShareState] = useState<'idle' | 'copied'>('idle')
-  const [tipOpen, setTipOpen] = useState(false)
-  const [tipAmount, setTipAmount] = useState('30')
-  const [commentText, setCommentText] = useState('')
+  const [work, setWork] = useState<PublicWork | null>(null)
+  const [comments, setComments] = useState<CommentRow[]>([])
+  const [commentBody, setCommentBody] = useState('')
+  const [tipInput, setTipInput] = useState('')
+  const [tipResult, setTipResult] = useState<{ amount: number; balance: number; tipFruitTotal: number } | null>(null)
 
-  const idempotencyKey = `experience:${publicId}`
+  const isPublic = target.kind === 'public'
+  const publicId = isPublic ? target.work.public_id : ''
+
+  // BUG-7：非公开目标（世界 / OC / 故事线）没有专属互动表，统一走 UserCheer。
+  const [cheerActions, setCheerActions] = useState<CheerActions>({})
+  const cheerTargetType: 'character' | 'world' | 'storyline' =
+    target.kind === 'character' ? 'character' : target.kind === 'world' ? 'world' : 'storyline'
+  const cheerTargetId = target.kind === 'story' ? target.work.id : target.id
+
+  useEffect(() => {
+    if (isPublic) {
+      setCheerActions({})
+      return
+    }
+    let cancelled = false
+    getCheerStatus(cheerTargetType, cheerTargetId)
+      .then((result) => { if (!cancelled) setCheerActions(result.actions || {}) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [isPublic, cheerTargetType, cheerTargetId])
+
+  const toggleCheerAction = async (kind: 'like' | 'favorite' | 'recommend' | 'tip') => {
+    setBusy(kind)
+    try {
+      const result = await toggleCheer(cheerTargetType, cheerTargetId, kind)
+      setCheerActions((prev) => ({ ...prev, [kind]: result.active }))
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : copy[kind], tone: 'error' })
+    } finally {
+      setBusy('')
+    }
+  }
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -278,223 +247,181 @@ export default function CommunityWorkDetail({
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
 
+  // 打开详情即记录浏览历史，使个人中心「浏览历史」反映本次查看。
   useEffect(() => {
-    let cancelled = false
-    setDetail(null)
-    setExperience(null)
-    setDeep(null)
-    setComments([])
-    setLoadError('')
-    setNotice({ text: '', tone: 'info' })
+    setNotice({ text: '', tone: 'ok' })
     setShareState('idle')
-    setTipOpen(false)
-    setCommentText('')
-    if (!isPublication) return
-    setBusy('load')
-    publicDetail(publicId)
-      .then((row) => {
-        if (cancelled) return
-        setDetail(row)
-        setDeep(row.experience.granted ? row.experience.content ?? null : null)
-      })
-      .catch((error) => {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : copy.errorLoad)
-      })
-      .finally(() => {
-        if (!cancelled) setBusy('')
-      })
-    getExperienceInfo(publicId)
-      .then((info) => {
-        if (!cancelled) setExperience(info)
-      })
-      .catch(() => {
-        if (!cancelled) setExperience({ enabled: false, fruit: null, has_content: false, granted: false })
-      })
-    listComments(publicId)
-      .then((rows) => {
-        if (!cancelled) setComments(rows as CommentRow[])
-      })
-      .catch(() => undefined)
-    clickPublicWork(publicId)
-      .then((result) => {
-        if (cancelled) return
-        setDetail((prev) => (prev ? { ...prev, click_count: result.click_count } : prev))
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [isPublication, publicId, copy.errorLoad])
-
-  const typeLabel = isPublication
-    ? copy.works
-    : target.kind === 'story'
-      ? copy.story
+    setTipResult(null)
+    setTipInput('')
+    setCommentBody('')
+    const view = target.kind === 'story'
+      ? { target_type: 'storyline' as const, target_id: target.work.id }
       : target.kind === 'world'
-        ? copy.worlds
+        ? { target_type: 'world' as const, target_id: target.id }
         : target.kind === 'character'
-          ? copy.characters
-          : copy.storylines
+          ? { target_type: 'character' as const, target_id: target.characterId }
+          : { target_type: 'work' as const, target_id: target.work.public_id }
+    recordView(view.target_type, view.target_id).catch(() => undefined)
+  }, [target])
 
-  const title = isPublication
-    ? target.work.title
-    : target.kind === 'story'
-      ? target.work.title
-      : target.title
-
-  const author = isPublication
-    ? target.work.author_display
-    : user?.display_name || (lang === 'zh' ? '本地创作者' : 'Local creator')
-
-  const canTipTarget = isPublication && !!detail?.author_user_id
-
-  const runExperience = async () => {
-    if (!detail) return
-    setBusy('experience')
-    setNotice({ text: '', tone: 'info' })
-    try {
-      const result = await grantExperience(detail.public_id, idempotencyKey)
-      const next: PublicationExperience = {
-        enabled: true,
-        fruit: detail.experience.fruit,
-        has_content: true,
-        granted: true,
+  useEffect(() => {
+    if (!isPublic) { setWork(null); return }
+    let cancelled = false
+    setWork(target.work)
+    const loadDetail = async () => {
+      try {
+        const fresh = await publicDetail(target.work.public_id)
+        if (!cancelled) setWork(fresh)
+      } catch {
+        /* keep the snapshot passed in from the card */
       }
-      setExperience(next)
-      setDeep(result.experience ?? null)
-      setNotice({
-        text: `${copy.unlocked}${result.fruit_amount > 0 ? ` · ${copy.cost} ${result.fruit_amount} ${copy.fruit}` : ''}`,
-        tone: 'ok',
-      })
+    }
+    void loadDetail()
+    return () => { cancelled = true }
+  }, [isPublic, target])
+
+  useEffect(() => {
+    if (!publicId) { setComments([]); return }
+    let cancelled = false
+    listComments(publicId)
+      .then((rows) => { if (!cancelled) setComments(rows) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [publicId])
+
+  const typeLabel = target.kind === 'story' ? copy.story
+    : target.kind === 'public' ? copy.public
+      : target.kind === 'world' ? copy.worlds : copy.characters
+  const title = target.kind === 'story' ? target.work.title
+    : target.kind === 'public' ? target.work.title : target.title
+  const displayAuthor = isPublic
+    ? (target.work.author_display || (target.work.anonymous ? copy.anonymous : copy.author))
+    : user?.display_name || (lang === 'zh' ? '本地创作者' : 'Local creator')
+  const authorUserId = isPublic ? target.work.author_user_id : user?.id || null
+
+  const share = async () => {
+    // 公开作品分享卡片链接（可定位到该作品），其余分享探索页入口。
+    const url = publicId
+      ? `${window.location.origin}${window.location.pathname}?page=community-reader&work=${encodeURIComponent(publicId)}`
+      : `${window.location.origin}${window.location.pathname}?page=community`
+    const ok = await copyText(url)
+    setShareState(ok ? 'copied' : 'idle')
+  }
+
+  const runQuad = async () => {
+    setBusy('quad')
+    setNotice({ text: '', tone: 'ok' })
+    try {
+      if (isPublic) {
+        await cheerQuad(publicId)
+      } else {
+        const kind = target.kind === 'character' ? 'character' : target.kind === 'world' ? 'world' : 'storyline'
+        const targetId = target.kind === 'story' ? target.work.id : target.id
+        await quadCheer(kind, targetId)
+      }
+      // BUG-8：一键四连成功后不再弹出提示，避免文案生硬与“打赏未消耗灵果”的歧义。
+      if (isPublic) {
+        try { setWork(await publicDetail(publicId)) } catch { /* keep previous */ }
+      }
     } catch (error) {
-      setNotice({
-        text: error instanceof Error ? error.message : copy.errorExperience,
-        tone: 'error',
-      })
+      setNotice({ text: error instanceof Error ? error.message : copy.quadFailed, tone: 'error' })
     } finally {
       setBusy('')
     }
   }
 
   const toggleLike = async () => {
-    if (!detail || busy) return
+    if (!isPublic || !work) return
     setBusy('like')
     try {
-      const liked = detail.liked_by_me
-      const result = liked ? await unlikePublicWork(detail.public_id) : await likePublicWork(detail.public_id)
-      setDetail((current) =>
-        current
-          ? {
-              ...current,
-              liked_by_me: result.liked,
-              like_count: Math.max(0, current.like_count + (result.liked ? 1 : -1)),
-            }
-          : current,
-      )
-      setNotice({ text: result.liked ? copy.liked : copy.like, tone: result.liked ? 'ok' : 'info' })
+      await (work.liked_by_me ? unlikePublicWork(publicId) : likePublicWork(publicId))
+      setWork(await publicDetail(publicId))
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : copy.errorLike, tone: 'error' })
+      setNotice({ text: error instanceof Error ? error.message : copy.like, tone: 'error' })
     } finally {
       setBusy('')
     }
   }
 
   const toggleFavorite = async () => {
-    if (!detail || busy) return
+    if (!isPublic || !work) return
     setBusy('favorite')
     try {
-      const result = await favoriteWork(detail.public_id)
-      setDetail((current) =>
-        current
-          ? {
-              ...current,
-              favorited_by_me: result.favorited,
-              favorite_count: Math.max(0, current.favorite_count + (result.favorited ? 1 : -1)),
-            }
-          : current,
-      )
-      setNotice({ text: result.favorited ? copy.favorited : copy.favorite, tone: result.favorited ? 'ok' : 'info' })
+      await favoriteWork(publicId)
+      setWork(await publicDetail(publicId))
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : copy.errorLike, tone: 'error' })
+      setNotice({ text: error instanceof Error ? error.message : copy.favorite, tone: 'error' })
     } finally {
       setBusy('')
     }
   }
 
-  const share = async () => {
-    const url = `${window.location.origin}${window.location.pathname}?page=community`
-    const ok = await copyText(url)
-    setShareState(ok ? 'copied' : 'idle')
+  const toggleRecommend = async () => {
+    if (!isPublic || !work) return
+    setBusy('recommend')
+    try {
+      const recommended = !work.recommended_by_me
+      await (recommended ? recommendPublicWork(publicId) : unrecommendPublicWork(publicId))
+      setWork(await publicDetail(publicId))
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : copy.recommend, tone: 'error' })
+    } finally {
+      setBusy('')
+    }
   }
 
-  const submitComment = async () => {
-    if (!detail || !commentText.trim() || busy) return
+  const addComment = async () => {
+    if (!isPublic || !commentBody.trim()) return
     setBusy('comment')
     try {
-      const row = await commentOnWork(detail.public_id, commentText.trim())
-      setComments((current) => [...current, { id: row.id, body: row.body, created_at: undefined }])
-      setCommentText('')
-      setNotice({ text: copy.comment, tone: 'ok' })
+      await commentOnWork(publicId, commentBody.trim())
+      setCommentBody('')
+      setComments(await listComments(publicId))
+      setWork((current) => (current ? { ...current, comment_count: current.comment_count + 1 } : current))
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : copy.errorComment, tone: 'error' })
+      setNotice({ text: error instanceof Error ? error.message : copy.send, tone: 'error' })
     } finally {
       setBusy('')
     }
   }
 
-  const submitTip = async () => {
-    if (!detail || !detail.author_user_id || busy) return
-    const amount = Number(tipAmount)
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setNotice({ text: copy.errorTip, tone: 'error' })
+  const submitTip = async (amount: number) => {
+    if (!isPublic) return
+    if (!Number.isFinite(amount) || amount < 1 || amount > 9999) {
+      setNotice({ text: copy.tipInvalid, tone: 'error' })
       return
     }
     setBusy('tip')
     try {
-      await giftSpiritFruit({
-        to_user_id: detail.author_user_id,
-        amount,
-        kind: 'tip',
-        note: `打赏《${detail.title}》`,
-        ref_type: 'publication',
-        ref_id: detail.public_id,
-      })
-      setTipOpen(false)
-      setNotice({ text: copy.tip, tone: 'ok' })
+      const result = await tipPublicWork(publicId, amount)
+      setTipResult({ amount: result.amount, balance: result.balance, tipFruitTotal: result.tip_fruit_total })
+      setNotice({ text: `${copy.tipSuccess} · ${result.amount} ${copy.tipAmount}`, tone: 'ok' })
+      setWork(await publicDetail(publicId))
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : copy.errorTip, tone: 'error' })
+      setNotice({ text: error instanceof Error ? error.message : copy.tip, tone: 'error' })
     } finally {
       setBusy('')
     }
   }
 
-  const runQuad = async () => {
-    setBusy('quad')
-    setNotice({ text: '', tone: 'info' })
-    try {
-      const kind = isPublication ? 'work' : (target.kind === 'character' ? 'character' : target.kind === 'world' ? 'world' : 'storyline')
-      const targetId = isPublication ? target.work.public_id : target.kind === 'story' ? target.work.id : target.id
-      await quadCheer(kind, targetId)
-      setNotice({ text: copy.quadDone, tone: 'ok' })
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : copy.errorTip, tone: 'error' })
-    } finally {
-      setBusy('')
-    }
-  }
+  const authorNode = (
+    <span className="cwd-meta-author">
+      <UserRound size={13} aria-hidden="true" />
+      {authorUserId && onOpenProfile
+        ? (
+          <button type="button" className="cwd-author-link" onClick={() => onOpenProfile(authorUserId)}>
+            {displayAuthor}
+          </button>
+        )
+        : <span>{displayAuthor}</span>}
+    </span>
+  )
 
-  const publicItems = detail ? snapshotItems(detail.content.snapshot) : []
-  const exp = detail?.experience || experience
-  const deepItems = deep ? snapshotItems(deep) : []
-  const fruitAmount = exp?.fruit && exp.fruit > 0 ? exp.fruit : 0
-  const canExperience = Boolean(exp?.enabled && exp.fruit && exp.fruit > 0 && !exp.granted)
-  const chargeHint = !exp?.enabled
-    ? copy.freeAll
-    : fruitAmount <= 0
-      ? copy.pricePending
-      : publicItems.length > 0
-        ? `${copy.freeChapters(publicItems.length)} · ${copy.afterFree}`
-        : copy.afterFree
+  const snapshotItems = isPublic && work
+    ? (work.content.snapshot.items || [])
+        .slice()
+        .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+    : []
 
   return (
     <div className="cwd-backdrop" onClick={onClose}>
@@ -504,18 +431,20 @@ export default function CommunityWorkDetail({
             <span className="cwd-badge">{typeLabel}</span>
             <h2 className="cwd-title">{title}</h2>
             <div className="cwd-meta">
-              <span><UserRound size={13} aria-hidden="true" />{copy.by} · {author}</span>
-              {isPublication && detail?.published_at ? (
-                <span><CalendarDays size={13} aria-hidden="true" />{formatDate(detail.published_at, lang)}</span>
-              ) : null}
-              {isPublication && detail ? (
-                <span><BookOpen size={13} aria-hidden="true" />{copy.reads} {detail.view_count}</span>
-              ) : null}
-              {isPublication && detail ? (
-                <span><ArrowUpRight size={13} aria-hidden="true" />{copy.clicks} {detail.click_count}</span>
-              ) : null}
+              {authorNode}
               {target.kind === 'story' ? (
-                <span>{target.work.status === 'published' ? copy.published : copy.draft}</span>
+                <span>{target.work.status === 'published' ? (lang === 'zh' ? '已发布' : 'Published') : copy.draft}</span>
+              ) : null}
+              {isPublic && work ? (
+                <>
+                  <span>{copy.view} {work.view_count}</span>
+                  <span>{copy.like} {work.like_count}</span>
+                  <span>{copy.favorite} {work.favorite_count}</span>
+                  <span>{copy.recommend} {work.recommend_count}</span>
+                  <span>{copy.comment} {work.comment_count}</span>
+                  <span>{copy.freeTip} {work.free_tip_count}</span>
+                  <span>{copy.tipFruit} {work.tip_fruit_total}</span>
+                </>
               ) : null}
             </div>
           </div>
@@ -525,152 +454,141 @@ export default function CommunityWorkDetail({
         </header>
 
         <div className="cwd-body">
-          {loadError ? <div className="cwd-notice is-error">{loadError}</div> : null}
-
           {/* 简介 */}
           <section className="cwd-block">
             <div className="cwd-block-head"><span className="cwd-block-title">{copy.intro}</span></div>
-            {isPublication ? (
-              detail?.summary?.trim() ? (
-                <p className="cwd-prose">{detail.summary}</p>
-              ) : publicItems[0]?.content ? (
-                <p className="cwd-prose">{publicItems[0].content}</p>
-              ) : (
-                <div className="cwd-empty">{copy.noPublicContent}</div>
-              )
-            ) : target.kind === 'story' ? (
+            {target.kind === 'story' ? (
               target.work.plain_text?.trim() ? (
                 <p className="cwd-prose">{target.work.plain_text}</p>
               ) : (
-                <div className="cwd-empty">{copy.noPublicContent}</div>
+                <div className="cwd-empty">{lang === 'zh' ? '暂无内容' : 'No content yet'}</div>
               )
+            ) : isPublic ? (
+              <>
+                {work?.summary?.trim() ? (
+                  <p className="cwd-prose">{work.summary}</p>
+                ) : (
+                  <div className="cwd-empty-illustration">
+                    <BookOpen size={30} aria-hidden="true" />
+                    <span>{lang === 'zh' ? '暂无简介，内容持续完善中' : 'No summary yet'}</span>
+                  </div>
+                )}
+                {snapshotItems.length > 0 && (
+                  <div className="cwd-snapshot">
+                    {snapshotItems.map((item, index) => (
+                      <section className="cwd-snapshot-item" key={`${item.title || 'item'}-${index}`}>
+                        {item.title ? <h3 className="cwd-snapshot-title">{item.title}</h3> : null}
+                        {item.content ? <p className="cwd-prose">{item.content}</p> : <div className="cwd-empty">{lang === 'zh' ? '暂无内容' : 'No content yet'}</div>}
+                      </section>
+                    ))}
+                  </div>
+                )}
+              </>
             ) : (
-              <p className="cwd-prose">{target.summary || copy.noPublicContent}</p>
+              target.summary ? (
+                <p className="cwd-prose">{target.summary}</p>
+              ) : (
+                <div className="cwd-empty-illustration">
+                  <BookOpen size={30} aria-hidden="true" />
+                  <span>{lang === 'zh' ? '暂无简介，内容持续完善中' : 'No summary yet'}</span>
+                </div>
+              )
             )}
           </section>
 
-          {/* 目录 */}
-          {isPublication && (publicItems.length > 0 || deepItems.length > 0) ? (
-            <section className="cwd-block">
-              <div className="cwd-block-head">
-                <span className="cwd-block-title">{copy.toc}</span>
-                <span className="cwd-cost">{publicItems.length > 0 ? copy.freeChapters(publicItems.length) : copy.afterFree}</span>
-              </div>
-              <ul className="cwd-toc">
-                {publicItems.map((item, index) => (
-                  <li key={`free-${index}`} className="cwd-toc-item is-free">
-                    <span className="cwd-toc-title">{item.title || `${index + 1}`}</span>
-                    <span className="cwd-toc-tag">{copy.free}</span>
-                  </li>
-                ))}
-                {deepItems.map((item, index) => (
-                  <li key={`deep-${index}`} className={`cwd-toc-item ${exp?.granted ? 'is-unlocked' : 'is-locked'}`}>
-                    <span className="cwd-toc-title">{item.title || `${publicItems.length + index + 1}`}</span>
-                    <span className="cwd-toc-tag">{exp?.granted ? copy.unlockedShort : copy.locked}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {/* 灵果消耗 */}
-          {isPublication ? (
-            <section className="cwd-block">
-              <div className="cwd-charge">
-                <span className={`cwd-charge-value${fruitAmount === 0 ? ' is-free' : ''}`}>{copy.cost} {fruitAmount} {copy.fruit}</span>
-                <span className="cwd-charge-hint">{chargeHint}</span>
-              </div>
-              {canExperience ? (
-                <div className="cwd-actions">
-                  <button type="button" className="cwd-btn is-primary" disabled={busy === 'experience'} onClick={() => void runExperience()}>
-                    <Sparkles size={14} aria-hidden="true" />
-                    {busy === 'experience' ? copy.confirming : `${copy.confirm}（${fruitAmount} ${copy.fruit}）`}
-                  </button>
-                </div>
-              ) : null}
-              {exp?.granted ? (
-                <>
-                  <div className="cwd-unlocked"><Check size={14} aria-hidden="true" />{copy.unlocked}</div>
-                  {deepItems.length > 0 ? renderItems(deepItems) : <div className="cwd-empty">{copy.deepEmpty}</div>}
-                </>
-              ) : null}
-            </section>
-          ) : null}
-
           {notice.text ? (
-            <p className={`cwd-notice ${notice.tone === 'ok' ? 'is-ok' : notice.tone === 'error' ? 'is-error' : ''}`}>{notice.text}</p>
+            <p className={`cwd-notice ${notice.tone === 'ok' ? 'is-ok' : 'is-error'}`}>{notice.text}</p>
           ) : null}
 
-          {/* 互动 */}
-          {isPublication && detail ? (
-            <section className="cwd-interactions">
-              <button type="button" className={`cwd-btn ${detail.liked_by_me ? 'is-active' : ''}`} disabled={busy === 'like'} onClick={() => void toggleLike()}>
-                <Heart size={14} aria-hidden="true" />{copy.like} {detail.like_count}
-              </button>
-              <button type="button" className={`cwd-btn ${detail.favorited_by_me ? 'is-active' : ''}`} disabled={busy === 'favorite'} onClick={() => void toggleFavorite()}>
-                <BookOpen size={14} aria-hidden="true" />{copy.favorite} {detail.favorite_count}
-              </button>
-              <button type="button" className="cwd-btn" onClick={() => void share()}>
-                <Share2 size={14} aria-hidden="true" />{shareState === 'copied' ? copy.shared : copy.share}
-              </button>
-              <button type="button" className="cwd-btn cwd-btn--quad" disabled={busy === 'quad'} onClick={() => void runQuad()}>
-                <Send size={14} aria-hidden="true" />{copy.quad}
-              </button>
-              {canTipTarget ? (
-                tipOpen ? (
-                  <span className="cwd-actions">
-                    <input
-                      className="cwd-input"
-                      type="number"
-                      min="1"
-                      value={tipAmount}
-                      onChange={(event) => setTipAmount(event.target.value)}
-                      aria-label={copy.tipAmount}
-                    />
-                    <button type="button" className="cwd-btn is-primary" disabled={busy === 'tip'} onClick={() => void submitTip()}>
-                      <Send size={13} aria-hidden="true" />{busy === 'tip' ? copy.tipSending : copy.tipConfirm}
-                    </button>
-                    <button type="button" className="cwd-btn" onClick={() => setTipOpen(false)}>{lang === 'zh' ? '取消' : 'Cancel'}</button>
-                  </span>
-                ) : (
-                  <button type="button" className="cwd-btn" onClick={() => setTipOpen(true)}>
-                    <Send size={14} aria-hidden="true" />{copy.quadTipExtra}
+          {/* 公开作品：互动操作（完整统计已在顶部简明展示，避免重复） */}
+          {isPublic && work ? (
+            <section className="cwd-block">
+              <div className="cwd-interactions">
+                <button type="button" className={`cwd-btn ${work.liked_by_me ? 'is-active' : ''}`} disabled={busy === 'like'} onClick={() => void toggleLike()}>
+                  <Heart size={14} fill={work.liked_by_me ? 'currentColor' : 'none'} />{work.liked_by_me ? copy.unlike : copy.like}
+                </button>
+                <button type="button" className={`cwd-btn ${work.favorited_by_me ? 'is-active' : ''}`} disabled={busy === 'favorite'} onClick={() => void toggleFavorite()}>
+                  <Bookmark size={14} fill={work.favorited_by_me ? 'currentColor' : 'none'} />{work.favorited_by_me ? copy.unfavorite : copy.favorite}
+                </button>
+                <button type="button" className={`cwd-btn ${work.recommended_by_me ? 'is-active' : ''}`} disabled={busy === 'recommend'} onClick={() => void toggleRecommend()}>
+                  <Send size={14} aria-hidden="true" />{work.recommended_by_me ? copy.unrecommend : copy.recommend}
+                </button>
+                <button type="button" className="cwd-btn cwd-btn--quad" disabled={busy === 'quad'} onClick={() => void runQuad()}>
+                  <Send size={14} aria-hidden="true" />{copy.quad}
+                </button>
+                {isPublic && onRead ? (
+                  <button type="button" className="cwd-btn is-primary" onClick={onRead}>
+                    <BookOpen size={14} aria-hidden="true" />{copy.read}
                   </button>
-                )
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {/* 付费打赏：与一键四连的免费打赏分离 */}
+          {isPublic && work ? (
+            <section className="cwd-block cwd-tip-panel">
+              <div className="cwd-block-head">
+                <span className="cwd-block-title">{copy.paidTip}</span>
+                <span className="cwd-tip-total">{copy.tipFruitTotal} · {work.tip_fruit_total}</span>
+              </div>
+              <p className="cwd-tip-hint">{copy.paidTipHint}</p>
+              <div className="cwd-tip-presets">
+                {[5, 10, 50, 100].map((amount) => (
+                  <button type="button" key={amount} className="cwd-btn cwd-tip-btn" disabled={busy === 'tip'} onClick={() => void submitTip(amount)}>
+                    <Gift size={13} aria-hidden="true" />{amount}
+                  </button>
+                ))}
+              </div>
+              <div className="cwd-tip-custom">
+                <input
+                  className="cwd-input cwd-tip-input"
+                  type="number"
+                  min={1}
+                  max={9999}
+                  value={tipInput}
+                  onChange={(event) => setTipInput(event.target.value)}
+                  placeholder={lang === 'zh' ? '自定义数量' : 'Custom amount'}
+                  aria-label={copy.tipAmount}
+                />
+                <button type="button" className="cwd-btn is-primary" disabled={busy === 'tip'} onClick={() => void submitTip(Number(tipInput))}>
+                  {copy.tip}
+                </button>
+              </div>
+              {tipResult ? (
+                <p className="cwd-tip-result">
+                  {copy.tipSuccess} {tipResult.amount} {copy.tipAmount} · {copy.tipFruitBalance} {tipResult.balance} · {copy.tipFruitTotal} {tipResult.tipFruitTotal}
+                </p>
               ) : null}
             </section>
           ) : null}
 
-          {/* 评论 */}
-          {isPublication && detail ? (
-            <section className="cwd-comments">
-              <div className="cwd-mode-head">
-                <span className="cwd-mode-title"><MessageSquare size={15} aria-hidden="true" />{copy.comment} {detail.comment_count}</span>
-              </div>
-              {comments.length === 0 ? <div className="cwd-empty">{copy.commentEmpty}</div> : null}
-              {comments.map((row) => (
-                <div className="cwd-comment" key={row.id}>
-                  <span className="cwd-comment-meta">{user?.display_name || copy.author} · {formatDate(row.created_at || null, lang)}</span>
-                  {row.body}
-                </div>
-              ))}
-              <div className="cwd-comment-input">
-                <input
-                  value={commentText}
-                  onChange={(event) => setCommentText(event.target.value)}
-                  placeholder={copy.commentPlaceholder}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') void submitComment()
-                  }}
-                />
-                <button type="button" className="cwd-btn is-primary" disabled={busy === 'comment' || !commentText.trim()} onClick={() => void submitComment()}>
-                  {copy.commentSend}
+          {/* BUG-7：非公开条目（世界 / OC / 本地创作）的互动栏，接入通用 UserCheer，按钮可用。
+              评论仅公开作品支持，此处不再放置无后端支撑的死按钮。 */}
+          {!isPublic ? (
+            <section className="cwd-block">
+              <div className="cwd-block-head"><span className="cwd-block-title">{copy.interaction}</span></div>
+              <div className="cwd-interactions cwd-interactions--bar">
+                <button type="button" className={`cwd-btn ${cheerActions.like ? 'is-active' : ''}`} disabled={busy === 'like'} onClick={() => void toggleCheerAction('like')}>
+                  <Heart size={14} fill={cheerActions.like ? 'currentColor' : 'none'} />{cheerActions.like ? copy.unlike : copy.like}
+                </button>
+                <button type="button" className={`cwd-btn ${cheerActions.favorite ? 'is-active' : ''}`} disabled={busy === 'favorite'} onClick={() => void toggleCheerAction('favorite')}>
+                  <Bookmark size={14} fill={cheerActions.favorite ? 'currentColor' : 'none'} />{cheerActions.favorite ? copy.unfavorite : copy.favorite}
+                </button>
+                <button type="button" className={`cwd-btn ${cheerActions.recommend ? 'is-active' : ''}`} disabled={busy === 'recommend'} onClick={() => void toggleCheerAction('recommend')}>
+                  <Send size={14} aria-hidden="true" />{cheerActions.recommend ? copy.unrecommend : copy.recommend}
+                </button>
+                <button type="button" className={`cwd-btn ${cheerActions.tip ? 'is-active' : ''}`} disabled={busy === 'tip'} onClick={() => void toggleCheerAction('tip')}>
+                  <Gift size={14} aria-hidden="true" />{copy.tip}
+                </button>
+                <button type="button" className="cwd-btn" onClick={() => void share()}>
+                  <Share2 size={14} aria-hidden="true" />{shareState === 'copied' ? copy.shared : copy.forward}
                 </button>
               </div>
             </section>
           ) : null}
 
-          {/* OC 的 AI 互动：由作品集承载，不再单开 AI 互动中心 */}
+          {/* OC 的 AI 互动：由探索承载，不再单开 AI 互动中心 */}
           {target.kind === 'character' && (onOpenChat || onOpenRelationships || onOpenEvents || onOpenMemories || onOpenSimulation) ? (
             <section className="cwd-block">
               <div className="cwd-block-head"><span className="cwd-block-title">{copy.aiTitle}</span></div>
@@ -696,8 +614,8 @@ export default function CommunityWorkDetail({
             </section>
           ) : null}
 
-          {/* 世界 / OC / 剧情入口 */}
-          {!isPublication && target.kind !== 'story' ? (
+          {/* 世界 / OC 入口 */}
+          {target.kind !== 'story' && !isPublic ? (
             <section className="cwd-actions">
               {target.kind === 'world' ? (
                 <button type="button" className="cwd-btn is-primary" onClick={onOpenWorld}>
@@ -707,11 +625,6 @@ export default function CommunityWorkDetail({
               {target.kind === 'character' ? (
                 <button type="button" className="cwd-btn is-primary" onClick={onOpenCharacters}>
                   {copy.openCharacters} <ArrowUpRight size={13} aria-hidden="true" />
-                </button>
-              ) : null}
-              {target.kind === 'storyline' ? (
-                <button type="button" className="cwd-btn is-primary" onClick={onOpenStorylines}>
-                  {copy.openStorylines} <ArrowUpRight size={13} aria-hidden="true" />
                 </button>
               ) : null}
               <button type="button" className="cwd-btn cwd-btn--quad" disabled={busy === 'quad'} onClick={() => void runQuad()}>
@@ -731,6 +644,34 @@ export default function CommunityWorkDetail({
               <button type="button" className="cwd-btn is-primary" onClick={onOpenWorkbench}>
                 {copy.openWorkbench} <ArrowUpRight size={13} aria-hidden="true" />
               </button>
+            </section>
+          ) : null}
+
+          {/* 公开作品：评论列表 + 评论框 */}
+          {isPublic ? (
+            <section className="cwd-block">
+              <div className="cwd-block-head"><span className="cwd-block-title">{copy.comments} · {comments.length}</span></div>
+              {comments.length === 0 ? (
+                <div className="cwd-empty">{copy.commentEmpty}</div>
+              ) : (
+                <div className="cwd-comments">
+                  {comments.map((comment) => (
+                    <div className="cwd-comment" key={comment.id}>
+                      <span className="cwd-comment-meta">{comment.created_at ? formatDate(comment.created_at, lang) : ''}</span>
+                      {comment.body}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="cwd-comment-input" style={{ marginTop: 12 }}>
+                <input
+                  value={commentBody}
+                  onChange={(event) => setCommentBody(event.target.value)}
+                  placeholder={copy.commentPlaceholder}
+                  onKeyDown={(event) => { if (event.key === 'Enter') void addComment() }}
+                />
+                <button type="button" className="cwd-btn is-primary" disabled={busy === 'comment'} onClick={() => void addComment()}>{copy.send}</button>
+              </div>
             </section>
           ) : null}
         </div>

@@ -1,5 +1,5 @@
 import { API_ORIGIN } from './config'
-import type { LevelInfo } from './socialCore'
+import type { LevelTitle } from './socialCore'
 
 export type SocialUser = {
   id: string
@@ -13,9 +13,9 @@ export type SocialUser = {
   friend_request: '' | 'incoming' | 'outgoing'
   follower_count: number
   following_count: number
-  /** 创作等级与粉丝等级，由用户画像分析下发。 */
-  creator_level?: LevelInfo
-  follower_level?: LevelInfo
+  /** 创作等级与粉丝等级称号（仅用户允许公开等级时下发，不含经验数值）。 */
+  creator_level?: LevelTitle | null
+  follower_level?: LevelTitle | null
 }
 
 export type CommunityTopic = {
@@ -82,6 +82,18 @@ export type FriendRequest = {
 }
 
 export type Friend = SocialUser & { friends_since: string }
+
+/** 个人中心关系布局：关注 / 被关注 / 好友及计数。 */
+export type Relations = {
+  user_id: string
+  can_view: boolean
+  /** 可见性三态：public / count_only / hidden。 */
+  visibility?: { follower_visibility: string; following_visibility: string; friend_visibility: string }
+  counts: { followers: number | null; following: number | null; friends: number | null }
+  followers: SocialUser[]
+  following: SocialUser[]
+  friends: Friend[]
+}
 
 export type CommunityNotification = {
   id: string
@@ -150,13 +162,18 @@ export const getSocialOverview = (scope: 'following' | 'friends' | 'all' = 'foll
 export const searchSocialUsers = (q: string) =>
   request<SocialUser[]>(`/community/social/users?q=${encodeURIComponent(q)}`)
 export const getSocialUser = (id: string) => request<SocialUser & { is_self: boolean; recent_topics: CommunityTopic[] }>(`/community/social/users/${encodeURIComponent(id)}`)
-export const getFollowers = (id: string) => request<SocialUser[]>(`/community/social/users/${encodeURIComponent(id)}/followers`)
-export const getFollowing = (id: string) => request<SocialUser[]>(`/community/social/users/${encodeURIComponent(id)}/following`)
+export const getFollowers = (id: string) =>
+  request<{ can_view: boolean; items: SocialUser[] }>(`/community/social/users/${encodeURIComponent(id)}/followers`)
+export const getFollowing = (id: string) =>
+  request<{ can_view: boolean; items: SocialUser[] }>(`/community/social/users/${encodeURIComponent(id)}/following`)
+export const getRelations = (userId: string) =>
+  request<Relations>(`/community/social/users/${encodeURIComponent(userId)}/relations`)
+export const getMyRelations = () => request<Relations>('/community/social/me/relations')
 export const followUser = (id: string) => request<{ following: boolean }>(`/community/social/users/${encodeURIComponent(id)}/follow`, json('POST', {}))
 export const unfollowUser = (id: string) => request<{ following: boolean }>(`/community/social/users/${encodeURIComponent(id)}/follow`, json('DELETE'))
 
-export const listTopics = (category = 'all', q = '') =>
-  request<CommunityTopic[]>(`/community/topics?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}`)
+export const listTopics = (category = 'all', q = '', tag = '') =>
+  request<CommunityTopic[]>(`/community/topics?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}&tag=${encodeURIComponent(tag)}`)
 export const createTopic = (payload: { category: string; title: string; body: string; tags?: string[] }) =>
   request<CommunityTopic>('/community/topics', json('POST', payload))
 export const getTopic = (id: string) => request<TopicDetail>(`/community/topics/${encodeURIComponent(id)}`)

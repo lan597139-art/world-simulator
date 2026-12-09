@@ -39,7 +39,10 @@ GROUP_VISIBILITY = {"public", "private"}
 
 
 def _iso(value):
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def _clip(value, limit: int) -> str:
@@ -88,7 +91,15 @@ def _user_card(db: Session, row: models.AppUser, viewer: models.AppUser | None =
         ).first()
         if pending:
             request_status = "outgoing" if pending.requester_id == viewer.id else "incoming"
+    # 社交场景只展示用户允许公开的等级称号，不下发积分 / 阈值 / 进度等内部数值。
     levels = user_levels(db, row.id)
+    level_visible = _privacy(db, row.id).get("level_visibility", "public") != "hidden"
+
+    def level_title(info):
+        if not info or not level_visible:
+            return None
+        return {"level": info.get("level"), "label": info.get("label")}
+
     return {
         "id": row.id,
         "username": row.username,
@@ -105,8 +116,8 @@ def _user_card(db: Session, row: models.AppUser, viewer: models.AppUser | None =
         "following_count": db.query(models.CommunityFollow).filter(
             models.CommunityFollow.follower_id == row.id
         ).count(),
-        "creator_level": levels["creator_level"],
-        "follower_level": levels["follower_level"],
+        "creator_level": level_title(levels["creator_level"]),
+        "follower_level": level_title(levels["follower_level"]),
     }
 
 
@@ -133,6 +144,13 @@ def _following_ids(db: Session, user_id: str) -> set[str]:
         models.CommunityFollow.follower_id == user_id
     ).all()
     return {row.followee_id for row in rows}
+
+
+def _can_view_profile(db: Session, viewer: models.AppUser, user: models.AppUser) -> bool:
+    """列表权限：本人、好友，或对方开启公开资料时可见。"""
+    if viewer.id == user.id or _friendship(db, viewer.id, user.id):
+        return True
+    return bool(_privacy(db, user.id).get("public_profile", True))
 
 
 def _notify(
@@ -424,23 +442,135 @@ def user_profile(user_id: str, request: Request, db: Session = Depends(get_db)):
 @router.get("/api/community/social/users/{user_id}/followers")
 def followers(user_id: str, request: Request, db: Session = Depends(get_db)):
     viewer = _me(request, db)
-    _user(db, user_id)
+    target = _user(db, user_id)
+    # 未开启名单可见时，服务端直接拒绝返回名单，避免直接请求接口泄露。
+    if _privacy(db, target.id).get("follower_visibility", "public") != "public":
+        return {"can_view": False, "items": []}
     rows = db.query(models.CommunityFollow).filter(
-        models.CommunityFollow.followee_id == user_id
-    ).order_by(models.CommunityFollow.created_at.desc()).limit(100).all()
-    users = [db.query(models.AppUser).filter(models.AppUser.id == row.follower_id).first() for row in rows]
-    return [_user_card(db, item, viewer) for item in users if item]
+        models.CommunityFollow.followee_id == target.id
+    ).order_by(models.CommunityFollow.created_at.desc()).limit(200).all()
+    result = []
+    for row in rows:
+        item = db.query(models.AppUser).filter(models.AppUser.id == row.follower_id).first()
+        if item and _can_view_profile(db, viewer, item):
+            result.append(_user_card(db, item, viewer))
+    return {"can_view": True, "items": result}
 
 
 @router.get("/api/community/social/users/{user_id}/following")
 def following(user_id: str, request: Request, db: Session = Depends(get_db)):
     viewer = _me(request, db)
-    _user(db, user_id)
+    target = _user(db, user_id)
+    if _privacy(db, target.id).get("following_visibility", "public") != "public":
+        return {"can_view": False, "items": []}
     rows = db.query(models.CommunityFollow).filter(
-        models.CommunityFollow.follower_id == user_id
-    ).order_by(models.CommunityFollow.created_at.desc()).limit(100).all()
-    users = [db.query(models.AppUser).filter(models.AppUser.id == row.followee_id).first() for row in rows]
-    return [_user_card(db, item, viewer) for item in users if item]
+        models.CommunityFollow.follower_id == target.id
+    ).order_by(models.CommunityFollow.created_at.desc()).limit(200).all()
+    result = []
+    for row in rows:
+        item = db.query(models.AppUser).filter(models.AppUser.id == row.followee_id).first()
+        if item and _can_view_profile(db, viewer, item):
+            result.append(_user_card(db, item, viewer))
+    return {"can_view": True, "items": result}
+
+
+def _relations(
+    db: Session, viewer: models.AppUser, target: models.AppUser,
+    visibility_modes: dict[str, str] | None = None,
+) -> dict:
+    """关注 / 被关注 / 好友：计数与名单按对方可见性三态放行。
+
+    本人（visibility_modes 为空）恒可见全量数据；他人需好友或对方开启公开资料，
+    且粉丝 / 关注 / 好友名单分别受 follower_visibility / following_visibility /
+    friend_visibility 控制；列表中仅保留对当前查看者可见的用户卡片。
+    """
+    modes = visibility_modes or {}
+    is_self = viewer.id == target.id
+
+    def list_ok(key: str) -> bool:
+        return modes.get(key, "public") == "public"
+
+    def count_ok(key: str) -> bool:
+        return modes.get(key, "public") in ("public", "count_only")
+
+    follow_rows = db.query(models.CommunityFollow).filter(
+        models.CommunityFollow.followee_id == target.id
+    ).order_by(models.CommunityFollow.created_at.desc()).limit(200).all()
+    followers = []
+    if list_ok("follower_visibility"):
+        for row in follow_rows:
+            item = db.query(models.AppUser).filter(models.AppUser.id == row.follower_id).first()
+            if item and (is_self or _can_view_profile(db, viewer, item)):
+                followers.append(_user_card(db, item, viewer))
+
+    following_rows = db.query(models.CommunityFollow).filter(
+        models.CommunityFollow.follower_id == target.id
+    ).order_by(models.CommunityFollow.created_at.desc()).limit(200).all()
+    following = []
+    if list_ok("following_visibility"):
+        for row in following_rows:
+            item = db.query(models.AppUser).filter(models.AppUser.id == row.followee_id).first()
+            if item and (is_self or _can_view_profile(db, viewer, item)):
+                following.append(_user_card(db, item, viewer))
+
+    friendship_rows = db.query(models.CommunityFriendship).filter(
+        or_(
+            models.CommunityFriendship.user_a_id == target.id,
+            models.CommunityFriendship.user_b_id == target.id,
+        )
+    ).order_by(models.CommunityFriendship.created_at.desc()).all()
+    friends = []
+    if list_ok("friend_visibility"):
+        for row in friendship_rows:
+            other_id = row.user_b_id if row.user_a_id == target.id else row.user_a_id
+            item = db.query(models.AppUser).filter(models.AppUser.id == other_id).first()
+            if item and (is_self or _can_view_profile(db, viewer, item)):
+                friends.append({**_user_card(db, item, viewer), "friends_since": _iso(row.created_at)})
+
+    all_followers = db.query(models.CommunityFollow).filter(
+        models.CommunityFollow.followee_id == target.id,
+        models.CommunityFollow.follower_id != target.id,
+    ).count()
+    all_following = db.query(models.CommunityFollow).filter(
+        models.CommunityFollow.follower_id == target.id,
+        models.CommunityFollow.followee_id != target.id,
+    ).count()
+    return {
+        "user_id": target.id,
+        "counts": {
+            "followers": all_followers if count_ok("follower_visibility") else None,
+            "following": all_following if count_ok("following_visibility") else None,
+            "friends": len(friendship_rows) if count_ok("friend_visibility") else None,
+        },
+        "followers": followers,
+        "following": following,
+        "friends": friends,
+    }
+
+
+@router.get("/api/community/social/users/{user_id}/relations")
+def relations(user_id: str, request: Request, db: Session = Depends(get_db)):
+    """他人关系布局：非好友且对方关闭公开资料时不可见，名单受可见性三态约束。"""
+    viewer = _me(request, db)
+    target = _user(db, user_id)
+    is_self = viewer.id == target.id
+    can_view = is_self or _friendship(db, viewer.id, target.id) or bool(
+        _privacy(db, target.id).get("public_profile", True)
+    )
+    if not can_view:
+        return {"can_view": False, "user_id": target.id}
+    modes = {
+        key: _privacy(db, target.id).get(key, "public")
+        for key in ("follower_visibility", "following_visibility", "friend_visibility")
+    }
+    return {"can_view": True, "visibility": modes, **_relations(db, viewer, target, modes)}
+
+
+@router.get("/api/community/social/me/relations")
+def my_relations(request: Request, db: Session = Depends(get_db)):
+    """本人全量关系数据：本人恒可见，不受隐私开关限制。"""
+    viewer = _me(request, db)
+    return {"can_view": True, **_relations(db, viewer, viewer)}
 
 
 @router.post("/api/community/social/users/{user_id}/follow")
@@ -479,7 +609,7 @@ def unfollow(user_id: str, request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/api/community/topics")
-def list_topics(request: Request, category: str = "all", q: str = "", db: Session = Depends(get_db)):
+def list_topics(request: Request, category: str = "all", q: str = "", tag: str = "", db: Session = Depends(get_db)):
     _me(request, db)
     query = db.query(models.CommunityTopic).filter(models.CommunityTopic.status == "active")
     if category != "all":
@@ -492,8 +622,11 @@ def list_topics(request: Request, category: str = "all", q: str = "", db: Sessio
             models.CommunityTopic.title.ilike(like),
             models.CommunityTopic.body.ilike(like),
         ))
-    rows = query.order_by(models.CommunityTopic.created_at.desc()).limit(100).all()
-    return [_topic_row(db, row) for row in rows]
+    rows = query.order_by(models.CommunityTopic.created_at.desc()).limit(200).all()
+    tag = tag.strip()
+    if tag:
+        rows = [row for row in rows if tag in (row.tags if isinstance(row.tags, list) else [])]
+    return [_topic_row(db, row) for row in rows[:100]]
 
 
 @router.post("/api/community/topics")

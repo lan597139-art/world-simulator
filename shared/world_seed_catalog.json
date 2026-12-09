@@ -1,0 +1,1763 @@
+{
+  "fields": [
+    {
+      "key": "era",
+      "label_zh": "时代发展阶段",
+      "label_en": "Era stage",
+      "multi": false,
+      "options": [
+        {
+          "id": "fast_growth",
+          "name_zh": "高速增长期",
+          "name_en": "Fast Growth"
+        },
+        {
+          "id": "stable_growth",
+          "name_zh": "稳定发展期",
+          "name_en": "Stable Growth"
+        },
+        {
+          "id": "slow_growth",
+          "name_zh": "缓慢增长期",
+          "name_en": "Slow Growth"
+        },
+        {
+          "id": "stagnation",
+          "name_zh": "经济停滞期",
+          "name_en": "Stagnation"
+        },
+        {
+          "id": "decline",
+          "name_zh": "长期衰退期",
+          "name_en": "Decline"
+        },
+        {
+          "id": "doomsday",
+          "name_zh": "末法/衰败期",
+          "name_en": "Doomsday"
+        },
+        {
+          "id": "post_war",
+          "name_zh": "战后重建期",
+          "name_en": "Post War"
+        },
+        {
+          "id": "transformation",
+          "name_zh": "转型变革期",
+          "name_en": "Transformation"
+        }
+      ]
+    },
+    {
+      "key": "climate",
+      "label_zh": "常规与极端气候 (多选)",
+      "label_en": "Conventional and extreme climate (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "tropical",
+          "name_zh": "热带酷暑",
+          "name_en": "Tropical"
+        },
+        {
+          "id": "temperate",
+          "name_zh": "温带四季",
+          "name_en": "Temperate"
+        },
+        {
+          "id": "polar_climate",
+          "name_zh": "寒带极地",
+          "name_en": "Polar Climate"
+        },
+        {
+          "id": "arid",
+          "name_zh": "干旱荒漠",
+          "name_en": "Arid"
+        },
+        {
+          "id": "hurricane",
+          "name_zh": "台风飓风",
+          "name_en": "Hurricanes"
+        },
+        {
+          "id": "blizzard",
+          "name_zh": "暴雪冰雹",
+          "name_en": "Blizzards"
+        },
+        {
+          "id": "flood",
+          "name_zh": "特大洪涝",
+          "name_en": "Floods"
+        },
+        {
+          "id": "drought",
+          "name_zh": "百年大旱",
+          "name_en": "Droughts"
+        },
+        {
+          "id": "sandstorm",
+          "name_zh": "沙尘暴",
+          "name_en": "Sandstorms"
+        }
+      ]
+    },
+    {
+      "key": "terrain",
+      "label_zh": "地形与地貌 (多选)",
+      "label_en": "Terrain and landforms (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "mountains",
+          "name_zh": "崇山峻岭",
+          "name_en": "Mountains"
+        },
+        {
+          "id": "plains",
+          "name_zh": "平原草原",
+          "name_en": "Plains"
+        },
+        {
+          "id": "desert",
+          "name_zh": "广袤沙漠",
+          "name_en": "Desert"
+        },
+        {
+          "id": "rainforest",
+          "name_zh": "热带雨林",
+          "name_en": "Rainforest"
+        },
+        {
+          "id": "polar",
+          "name_zh": "极地冰原",
+          "name_en": "Polar Ice"
+        },
+        {
+          "id": "ocean",
+          "name_zh": "群岛海洋",
+          "name_en": "Oceans"
+        },
+        {
+          "id": "wetlands",
+          "name_zh": "沼泽湿地",
+          "name_en": "Wetlands"
+        },
+        {
+          "id": "volcanic",
+          "name_zh": "火山地带",
+          "name_en": "Volcanic"
+        },
+        {
+          "id": "underground",
+          "name_zh": "地下洞穴",
+          "name_en": "Underground"
+        },
+        {
+          "id": "floating",
+          "name_zh": "悬浮空岛",
+          "name_en": "Floating Islands"
+        },
+        {
+          "id": "wasteland",
+          "name_zh": "辐射废土",
+          "name_en": "Wasteland"
+        },
+        {
+          "id": "space_meteor",
+          "name_zh": "太空陨石带",
+          "name_en": "Space Asteroids"
+        },
+        {
+          "id": "magic_chaos",
+          "name_zh": "魔法紊乱区",
+          "name_en": "Magic Chaos"
+        }
+      ]
+    },
+    {
+      "key": "seasons",
+      "label_zh": "季节划分",
+      "label_en": "Season division",
+      "multi": false,
+      "options": [
+        {
+          "id": "four_seasons",
+          "name_zh": "春夏秋冬",
+          "name_en": "Four Seasons"
+        },
+        {
+          "id": "wet_dry",
+          "name_zh": "雨季/旱季",
+          "name_en": "Wet/Dry"
+        },
+        {
+          "id": "cataclysm",
+          "name_zh": "灾变期",
+          "name_en": "Cataclysm"
+        }
+      ]
+    },
+    {
+      "key": "supernatural_rules",
+      "label_zh": "魔法/超凡力量的运行规则",
+      "label_en": "Rules of magic/supernatural power operation",
+      "multi": false,
+      "options": [
+        {
+          "id": "bloodline",
+          "name_zh": "血脉觉醒 (天赋决定论)",
+          "name_en": "Bloodline Awakening"
+        },
+        {
+          "id": "learning",
+          "name_zh": "刻苦学习 (凡人皆可修仙)",
+          "name_en": "Diligent Learning"
+        },
+        {
+          "id": "divine_gift",
+          "name_zh": "神明赐福 (信仰换取力量)",
+          "name_en": "Divine Gift"
+        },
+        {
+          "id": "tech_ether",
+          "name_zh": "科技提取 (以太/魔导科技)",
+          "name_en": "Tech Ether"
+        },
+        {
+          "id": "contract",
+          "name_zh": "契约交易 (与恶魔/高维存在签约)",
+          "name_en": "Contract Dealing"
+        },
+        {
+          "id": "none",
+          "name_zh": "无超自然力量 (纯现实或硬科幻)",
+          "name_en": "No Supernatural"
+        }
+      ]
+    },
+    {
+      "key": "tech",
+      "label_zh": "技术高度",
+      "label_en": "Technology level",
+      "multi": false,
+      "options": [
+        {
+          "id": "primitive",
+          "name_zh": "原始社会",
+          "name_en": "Primitive"
+        },
+        {
+          "id": "agri",
+          "name_zh": "农业社会",
+          "name_en": "Agrarian"
+        },
+        {
+          "id": "classic",
+          "name_zh": "古典文明",
+          "name_en": "Classical"
+        },
+        {
+          "id": "steam",
+          "name_zh": "蒸汽工业",
+          "name_en": "Steam"
+        },
+        {
+          "id": "electric",
+          "name_zh": "电气工业",
+          "name_en": "Electric"
+        },
+        {
+          "id": "info",
+          "name_zh": "信息社会",
+          "name_en": "Info"
+        },
+        {
+          "id": "smart",
+          "name_zh": "智能社会",
+          "name_en": "Smart"
+        },
+        {
+          "id": "future",
+          "name_zh": "未来科技",
+          "name_en": "Future"
+        },
+        {
+          "id": "magic",
+          "name_zh": "魔法文明",
+          "name_en": "Magic"
+        },
+        {
+          "id": "hybrid",
+          "name_zh": "混合文明",
+          "name_en": "Hybrid"
+        }
+      ]
+    },
+    {
+      "key": "tech_diffusion",
+      "label_zh": "技术普及度",
+      "label_en": "Technology diffusion",
+      "multi": false,
+      "options": [
+        {
+          "id": "extreme_monopoly",
+          "name_zh": "极度垄断",
+          "name_en": "Extreme Monopoly"
+        },
+        {
+          "id": "minority",
+          "name_zh": "少数阶层普及",
+          "name_en": "Minority"
+        },
+        {
+          "id": "partial",
+          "name_zh": "部分阶层普及",
+          "name_en": "Partial"
+        },
+        {
+          "id": "widespread",
+          "name_zh": "大众普遍普及",
+          "name_en": "Widespread"
+        },
+        {
+          "id": "universal",
+          "name_zh": "全民无死角",
+          "name_en": "Universal"
+        }
+      ]
+    },
+    {
+      "key": "economy",
+      "label_zh": "经济运行方式 (多选)",
+      "label_en": "Economic operation mode (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "barter",
+          "name_zh": "物物交换",
+          "name_en": "Barter"
+        },
+        {
+          "id": "traditional_market",
+          "name_zh": "传统市场",
+          "name_en": "Traditional Market"
+        },
+        {
+          "id": "capitalism",
+          "name_zh": "资本主义",
+          "name_en": "Capitalism"
+        },
+        {
+          "id": "planned",
+          "name_zh": "计划经济",
+          "name_en": "Planned"
+        },
+        {
+          "id": "collective",
+          "name_zh": "集体经济",
+          "name_en": "Collective"
+        },
+        {
+          "id": "feudal",
+          "name_zh": "封建领主",
+          "name_en": "Feudal"
+        },
+        {
+          "id": "slavery",
+          "name_zh": "奴隶制经济",
+          "name_en": "Slavery"
+        },
+        {
+          "id": "state_monopoly",
+          "name_zh": "国家垄断",
+          "name_en": "State Monopoly"
+        },
+        {
+          "id": "mixed",
+          "name_zh": "混合经济",
+          "name_en": "Mixed"
+        },
+        {
+          "id": "interstellar",
+          "name_zh": "星际贸易",
+          "name_en": "Interstellar"
+        },
+        {
+          "id": "magic_trade",
+          "name_zh": "魔法资源交易",
+          "name_en": "Magic Trade"
+        }
+      ]
+    },
+    {
+      "key": "resources",
+      "label_zh": "核心自然资源 (多选)",
+      "label_en": "Core natural resources (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "water",
+          "name_zh": "水源(河流/绿洲)",
+          "name_en": "Water"
+        },
+        {
+          "id": "minerals",
+          "name_zh": "矿产(金/铁/煤)",
+          "name_en": "Minerals"
+        },
+        {
+          "id": "magic_crystal",
+          "name_zh": "魔法水晶",
+          "name_en": "Magic Crystal"
+        },
+        {
+          "id": "oil_gas",
+          "name_zh": "石油天然气",
+          "name_en": "Oil & Gas"
+        },
+        {
+          "id": "nuclear_fuel",
+          "name_zh": "核燃料",
+          "name_en": "Nuclear Fuel"
+        }
+      ]
+    },
+    {
+      "key": "strategic_resources",
+      "label_zh": "引发战争与冲突的战略资源",
+      "label_en": "Strategic resources that trigger war and conflict",
+      "multi": true,
+      "options": [
+        {
+          "id": "water",
+          "name_zh": "纯净水源 (末世硬通货)",
+          "name_en": "Pure Water"
+        },
+        {
+          "id": "magic_crystal",
+          "name_zh": "高纯度魔力水晶",
+          "name_en": "High-purity Magic Crystal"
+        },
+        {
+          "id": "antimatter",
+          "name_zh": "反物质/核燃料 (星际命脉)",
+          "name_en": "Antimatter/Nuclear Fuel"
+        },
+        {
+          "id": "gene_serum",
+          "name_zh": "稀有基因药剂 (永生/进化)",
+          "name_en": "Rare Gene Serum"
+        },
+        {
+          "id": "cyber_tech",
+          "name_zh": "黑市尖端义体/核心芯片",
+          "name_en": "Black-market Cyber Tech"
+        },
+        {
+          "id": "soul_stone",
+          "name_zh": "灵魂石/贤者之石",
+          "name_en": "Soul Stone"
+        }
+      ]
+    },
+    {
+      "key": "regime",
+      "label_zh": "政体形式 (单选)",
+      "label_en": "Regime form (single-select)",
+      "multi": false,
+      "options": [
+        {
+          "id": "absolute_monarchy",
+          "name_zh": "君主专制",
+          "name_en": "Absolute Monarchy"
+        },
+        {
+          "id": "constitutional_monarchy",
+          "name_zh": "君主立宪",
+          "name_en": "Constitutional Monarchy"
+        },
+        {
+          "id": "republic",
+          "name_zh": "共和制",
+          "name_en": "Republic"
+        },
+        {
+          "id": "presidential",
+          "name_zh": "总统制",
+          "name_en": "Presidential"
+        },
+        {
+          "id": "parliamentary",
+          "name_zh": "议会制",
+          "name_en": "Parliamentary"
+        },
+        {
+          "id": "semi_presidential",
+          "name_zh": "半总统制",
+          "name_en": "Semi-Presidential"
+        },
+        {
+          "id": "council",
+          "name_zh": "委员会制",
+          "name_en": "Council"
+        },
+        {
+          "id": "peoples_congress",
+          "name_zh": "人民代表大会制",
+          "name_en": "People's Congress"
+        },
+        {
+          "id": "noble_republic",
+          "name_zh": "贵族共和制",
+          "name_en": "Noble Republic"
+        },
+        {
+          "id": "oligarchy",
+          "name_zh": "寡头政治",
+          "name_en": "Oligarchy"
+        },
+        {
+          "id": "federal",
+          "name_zh": "联邦制",
+          "name_en": "Federal"
+        },
+        {
+          "id": "unitary",
+          "name_zh": "单一制",
+          "name_en": "Unitary"
+        },
+        {
+          "id": "city_state",
+          "name_zh": "城邦制",
+          "name_en": "City-State"
+        },
+        {
+          "id": "colonial",
+          "name_zh": "殖民地",
+          "name_en": "Colonial"
+        },
+        {
+          "id": "transitional",
+          "name_zh": "过渡政府",
+          "name_en": "Transitional"
+        },
+        {
+          "id": "corporate",
+          "name_zh": "企业统治",
+          "name_en": "Corporate"
+        },
+        {
+          "id": "technocracy",
+          "name_zh": "技术官僚",
+          "name_en": "Technocracy"
+        },
+        {
+          "id": "ai_rule",
+          "name_zh": "AI托管",
+          "name_en": "AI Rule"
+        },
+        {
+          "id": "direct_democracy",
+          "name_zh": "直接民主",
+          "name_en": "Direct Democracy"
+        },
+        {
+          "id": "military_junta",
+          "name_zh": "军政府",
+          "name_en": "Military Junta"
+        },
+        {
+          "id": "theocracy",
+          "name_zh": "神权政体",
+          "name_en": "Theocracy"
+        },
+        {
+          "id": "feudalism",
+          "name_zh": "封建制",
+          "name_en": "Feudalism"
+        },
+        {
+          "id": "tribal_alliance",
+          "name_zh": "部落联盟",
+          "name_en": "Tribal Alliance"
+        },
+        {
+          "id": "elder_council",
+          "name_zh": "长老议会",
+          "name_en": "Elder Council"
+        },
+        {
+          "id": "clan_system",
+          "name_zh": "氏族血统",
+          "name_en": "Clan"
+        },
+        {
+          "id": "nomadic_empire",
+          "name_zh": "游牧汗国",
+          "name_en": "Nomadic Empire"
+        },
+        {
+          "id": "totalitarian",
+          "name_zh": "极权主义",
+          "name_en": "Totalitarian"
+        },
+        {
+          "id": "anarchy",
+          "name_zh": "无政府",
+          "name_en": "Anarchy"
+        }
+      ]
+    },
+    {
+      "key": "governance_types",
+      "label_zh": "地区治法 / 地方行政制度 (多选)",
+      "label_en": "Regional governance / local administrative system (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "province",
+          "name_zh": "行省制/郡县制",
+          "name_en": "Province/County"
+        },
+        {
+          "id": "feudal_lord",
+          "name_zh": "分封制/领主采邑制",
+          "name_en": "Feudal Lord"
+        },
+        {
+          "id": "colonial_governor",
+          "name_zh": "总督制/殖民地管辖",
+          "name_en": "Colonial Governor"
+        },
+        {
+          "id": "military_rule",
+          "name_zh": "军区制/军事管制",
+          "name_en": "Military Rule"
+        },
+        {
+          "id": "direct_control",
+          "name_zh": "垂直直管区",
+          "name_en": "Direct Control"
+        },
+        {
+          "id": "federal_state",
+          "name_zh": "联邦制州权",
+          "name_en": "Federal State"
+        },
+        {
+          "id": "high_autonomy",
+          "name_zh": "高度自治特区",
+          "name_en": "High Autonomy"
+        },
+        {
+          "id": "city_state_gov",
+          "name_zh": "城邦自治",
+          "name_en": "City-State"
+        },
+        {
+          "id": "tribal_clan_gov",
+          "name_zh": "部落/宗族自治",
+          "name_en": "Tribal/Clan"
+        },
+        {
+          "id": "anarchist_community",
+          "name_zh": "无政府社区/自发秩序",
+          "name_en": "Anarchist Community"
+        },
+        {
+          "id": "corporate_zone",
+          "name_zh": "企业代管区",
+          "name_en": "Corporate Zone"
+        },
+        {
+          "id": "ai_zone",
+          "name_zh": "AI 算法辖区",
+          "name_en": "AI Zone"
+        },
+        {
+          "id": "star_sector",
+          "name_zh": "星际星区制",
+          "name_en": "Star Sector"
+        },
+        {
+          "id": "sect_territory",
+          "name_zh": "修仙宗门领地",
+          "name_en": "Sect Territory"
+        },
+        {
+          "id": "theocratic_diocese",
+          "name_zh": "神权教区",
+          "name_en": "Theocratic Diocese"
+        }
+      ]
+    },
+    {
+      "key": "ideologies",
+      "label_zh": "主流意识形态 (多选)",
+      "label_en": "Mainstream ideologies (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "liberalism",
+          "name_zh": "自由主义",
+          "name_en": "Liberalism"
+        },
+        {
+          "id": "conservatism",
+          "name_zh": "保守主义",
+          "name_en": "Conservatism"
+        },
+        {
+          "id": "nationalism",
+          "name_zh": "民族主义",
+          "name_en": "Nationalism"
+        },
+        {
+          "id": "socialism",
+          "name_zh": "社会主义",
+          "name_en": "Socialism"
+        },
+        {
+          "id": "communism",
+          "name_zh": "共产主义",
+          "name_en": "Communism"
+        },
+        {
+          "id": "capitalism",
+          "name_zh": "资本主义",
+          "name_en": "Capitalism"
+        },
+        {
+          "id": "religious",
+          "name_zh": "宗教主义",
+          "name_en": "Religious"
+        },
+        {
+          "id": "imperialism",
+          "name_zh": "帝国主义",
+          "name_en": "Imperialism"
+        },
+        {
+          "id": "collectivism",
+          "name_zh": "集体主义",
+          "name_en": "Collectivism"
+        },
+        {
+          "id": "individualism",
+          "name_zh": "个人主义",
+          "name_en": "Individualism"
+        },
+        {
+          "id": "scientism",
+          "name_zh": "科学主义",
+          "name_en": "Scientism"
+        },
+        {
+          "id": "traditionalism",
+          "name_zh": "传统主义",
+          "name_en": "Traditionalism"
+        },
+        {
+          "id": "nihilism",
+          "name_zh": "虚无主义",
+          "name_en": "Nihilism"
+        }
+      ]
+    },
+    {
+      "key": "philosophy",
+      "label_zh": "时代哲学流派",
+      "label_en": "Era philosophical schools",
+      "multi": true,
+      "options": [
+        {
+          "id": "stoicism",
+          "name_zh": "斯多葛主义 (顺应自然/克制)",
+          "name_en": "Stoicism"
+        },
+        {
+          "id": "epicureanism",
+          "name_zh": "伊壁鸠鲁主义 (隐退避世)",
+          "name_en": "Epicureanism"
+        },
+        {
+          "id": "platonism",
+          "name_zh": "柏拉图主义 (理念至上)",
+          "name_en": "Platonism"
+        },
+        {
+          "id": "cynicism",
+          "name_zh": "犬儒主义 (蔑视世俗)",
+          "name_en": "Cynicism"
+        },
+        {
+          "id": "confucianism",
+          "name_zh": "儒家 (仁义礼智信)",
+          "name_en": "Confucianism"
+        },
+        {
+          "id": "daoism",
+          "name_zh": "道家 (无为而治)",
+          "name_en": "Daoism"
+        },
+        {
+          "id": "legalism",
+          "name_zh": "法家 (严刑峻法)",
+          "name_en": "Legalism"
+        },
+        {
+          "id": "buddhism",
+          "name_zh": "释家/佛学 (因果涅槃)",
+          "name_en": "Buddhism"
+        },
+        {
+          "id": "rationalism",
+          "name_zh": "理性主义 (逻辑至上)",
+          "name_en": "Rationalism"
+        },
+        {
+          "id": "utilitarianism",
+          "name_zh": "功利主义 (最大幸福)",
+          "name_en": "Utilitarianism"
+        },
+        {
+          "id": "existentialism",
+          "name_zh": "存在主义 (自由选择)",
+          "name_en": "Existentialism"
+        },
+        {
+          "id": "nihilism",
+          "name_zh": "虚无主义 (无意义)",
+          "name_en": "Nihilism"
+        },
+        {
+          "id": "pragmatism",
+          "name_zh": "实用主义 (有用即真理)",
+          "name_en": "Pragmatism"
+        },
+        {
+          "id": "romanticism",
+          "name_zh": "浪漫主义 (情感解放)",
+          "name_en": "Romanticism"
+        },
+        {
+          "id": "transhumanism",
+          "name_zh": "超人类主义 (突破肉体)",
+          "name_en": "Transhumanism"
+        },
+        {
+          "id": "mechanism",
+          "name_zh": "机械飞升 (机械永恒)",
+          "name_en": "Mechanism Ascension"
+        },
+        {
+          "id": "cultivation",
+          "name_zh": "修仙飞升主义 (逆天求长生)",
+          "name_en": "Cultivation Ascension"
+        }
+      ]
+    },
+    {
+      "key": "thought_control",
+      "label_zh": "思想控制程度",
+      "label_en": "Degree of thought control",
+      "multi": false,
+      "options": [
+        {
+          "id": "pluralistic",
+          "name_zh": "思想多元",
+          "name_en": "Pluralistic"
+        },
+        {
+          "id": "guided",
+          "name_zh": "主流引导",
+          "name_en": "Guided"
+        },
+        {
+          "id": "orthodox",
+          "name_zh": "正统主导",
+          "name_en": "Orthodox"
+        },
+        {
+          "id": "high_pressure",
+          "name_zh": "高压统一",
+          "name_en": "High Pressure"
+        },
+        {
+          "id": "extreme_orthodox",
+          "name_zh": "极端正统",
+          "name_en": "Extreme Orthodox"
+        }
+      ]
+    },
+    {
+      "key": "legal_systems",
+      "label_zh": "法律体系类型 (允许混合共存)",
+      "label_en": "Legal system types (allow mixing/coexistence)",
+      "multi": true,
+      "options": [
+        {
+          "id": "civil_law",
+          "name_zh": "成文法/大陆法系",
+          "name_en": "Civil Law"
+        },
+        {
+          "id": "common_law",
+          "name_zh": "判例法/普通法系",
+          "name_en": "Common Law"
+        },
+        {
+          "id": "religious_law",
+          "name_zh": "宗教法体系",
+          "name_en": "Religious Law"
+        },
+        {
+          "id": "customary_law",
+          "name_zh": "习惯法体系",
+          "name_en": "Customary Law"
+        },
+        {
+          "id": "clan_law",
+          "name_zh": "宗族家法",
+          "name_en": "Clan Law"
+        },
+        {
+          "id": "military_law",
+          "name_zh": "军事法",
+          "name_en": "Military Law"
+        },
+        {
+          "id": "feudal_law",
+          "name_zh": "封建法",
+          "name_en": "Feudal Law"
+        },
+        {
+          "id": "revolutionary_law",
+          "name_zh": "革命法制",
+          "name_en": "Revolutionary Law"
+        },
+        {
+          "id": "mixed_law",
+          "name_zh": "混合法律",
+          "name_en": "Mixed Law"
+        },
+        {
+          "id": "collapsed_law",
+          "name_zh": "法律失效",
+          "name_en": "Collapsed"
+        },
+        {
+          "id": "ai_law",
+          "name_zh": "算法法/AI裁决",
+          "name_en": "AI Judgment"
+        },
+        {
+          "id": "corporate_law",
+          "name_zh": "企业私法",
+          "name_en": "Corporate Law"
+        },
+        {
+          "id": "interstellar_law",
+          "name_zh": "星际法",
+          "name_en": "Interstellar Law"
+        },
+        {
+          "id": "genetic_segregation",
+          "name_zh": "基因隔离法",
+          "name_en": "Genetic Segregation"
+        },
+        {
+          "id": "divine_judgment",
+          "name_zh": "神谕裁决",
+          "name_en": "Divine Judgment"
+        },
+        {
+          "id": "sect_rules",
+          "name_zh": "宗门戒律",
+          "name_en": "Sect Rules"
+        },
+        {
+          "id": "blood_contract",
+          "name_zh": "血统契约法",
+          "name_en": "Blood Contract"
+        },
+        {
+          "id": "jungle_law",
+          "name_zh": "丛林法则",
+          "name_en": "Jungle Law"
+        },
+        {
+          "id": "absolute_dictatorship",
+          "name_zh": "独裁法令",
+          "name_en": "Dictatorship"
+        }
+      ]
+    },
+    {
+      "key": "classes",
+      "label_zh": "阶级结构",
+      "label_en": "Class structure",
+      "multi": true,
+      "options": [
+        {
+          "id": "noble",
+          "name_zh": "贵族阶层",
+          "name_en": "Noble"
+        },
+        {
+          "id": "bureaucrat",
+          "name_zh": "官僚阶层",
+          "name_en": "Bureaucrat"
+        },
+        {
+          "id": "military_cls",
+          "name_zh": "军事阶层",
+          "name_en": "Military"
+        },
+        {
+          "id": "religious_cls",
+          "name_zh": "宗教阶层",
+          "name_en": "Religious"
+        },
+        {
+          "id": "landlord",
+          "name_zh": "地主阶层",
+          "name_en": "Landlord"
+        },
+        {
+          "id": "farmer",
+          "name_zh": "农民阶层",
+          "name_en": "Farmer"
+        },
+        {
+          "id": "worker",
+          "name_zh": "工人阶层",
+          "name_en": "Worker"
+        },
+        {
+          "id": "merchant",
+          "name_zh": "商人阶层",
+          "name_en": "Merchant"
+        },
+        {
+          "id": "slave",
+          "name_zh": "奴隶阶层",
+          "name_en": "Slave"
+        },
+        {
+          "id": "clan_grade",
+          "name_zh": "宗族等级",
+          "name_en": "Clan Grade"
+        },
+        {
+          "id": "capitalist",
+          "name_zh": "资本家阶层",
+          "name_en": "Capitalist"
+        },
+        {
+          "id": "tech_elite",
+          "name_zh": "技术精英",
+          "name_en": "Tech Elite"
+        },
+        {
+          "id": "middle_class",
+          "name_zh": "中产阶级",
+          "name_en": "Middle Class"
+        },
+        {
+          "id": "intellectual",
+          "name_zh": "知识分子",
+          "name_en": "Intellectual"
+        },
+        {
+          "id": "scholar_official",
+          "name_zh": "士大夫阶层",
+          "name_en": "Scholar-Official"
+        },
+        {
+          "id": "mage",
+          "name_zh": "施法者",
+          "name_en": "Mage"
+        },
+        {
+          "id": "cultivator",
+          "name_zh": "修仙者",
+          "name_en": "Cultivator"
+        },
+        {
+          "id": "commoner",
+          "name_zh": "平民凡人",
+          "name_en": "Commoner"
+        },
+        {
+          "id": "cyborg",
+          "name_zh": "义体人",
+          "name_en": "Cyborg"
+        },
+        {
+          "id": "clone",
+          "name_zh": "克隆人",
+          "name_en": "Clone"
+        },
+        {
+          "id": "hacker",
+          "name_zh": "黑客",
+          "name_en": "Hacker"
+        },
+        {
+          "id": "scavenger",
+          "name_zh": "拾荒者",
+          "name_en": "Scavenger"
+        },
+        {
+          "id": "caste",
+          "name_zh": "种姓阶层",
+          "name_en": "Caste"
+        },
+        {
+          "id": "untouchable",
+          "name_zh": "贱民",
+          "name_en": "Untouchable"
+        },
+        {
+          "id": "underworld",
+          "name_zh": "地下势力",
+          "name_en": "Underworld"
+        },
+        {
+          "id": "refugee",
+          "name_zh": "流民难民",
+          "name_en": "Refugee"
+        },
+        {
+          "id": "no_class",
+          "name_zh": "无阶级结构",
+          "name_en": "No Class"
+        }
+      ]
+    },
+    {
+      "key": "class_rigidity",
+      "label_zh": "阶级固化度",
+      "label_en": "Class rigidity",
+      "multi": false,
+      "options": [
+        {
+          "id": "fluid",
+          "name_zh": "流动",
+          "name_en": "Fluid"
+        },
+        {
+          "id": "partially_fixed",
+          "name_zh": "部分固化",
+          "name_en": "Partially Fixed"
+        },
+        {
+          "id": "highly_rigid",
+          "name_zh": "高度固化",
+          "name_en": "Highly Rigid"
+        }
+      ]
+    },
+    {
+      "key": "class_mobility",
+      "label_zh": "阶层跨越通道 (多选)",
+      "label_en": "Class mobility channels (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "exam",
+          "name_zh": "科举/考试 (学而优则仕)",
+          "name_en": "Examination"
+        },
+        {
+          "id": "military",
+          "name_zh": "军功 (拿命换阶级)",
+          "name_en": "Military Merit"
+        },
+        {
+          "id": "wealth",
+          "name_zh": "商业暴富 (金钱买地位)",
+          "name_en": "Wealth"
+        },
+        {
+          "id": "marriage",
+          "name_zh": "联姻 (攀高枝)",
+          "name_en": "Marriage"
+        },
+        {
+          "id": "cyber_genetic",
+          "name_zh": "基因改造/赛博飞升 (超越凡人)",
+          "name_en": "Cyber/Genetic Ascension"
+        },
+        {
+          "id": "religion",
+          "name_zh": "宗教神职 (神权特许)",
+          "name_en": "Religious Office"
+        },
+        {
+          "id": "revolution",
+          "name_zh": "暴力革命 (推翻旧秩序)",
+          "name_en": "Violent Revolution"
+        }
+      ]
+    },
+    {
+      "key": "inequality",
+      "label_zh": "贫富差距",
+      "label_en": "Wealth gap",
+      "multi": false,
+      "options": [
+        {
+          "id": "low",
+          "name_zh": "差距小",
+          "name_en": "Low"
+        },
+        {
+          "id": "medium",
+          "name_zh": "差距中",
+          "name_en": "Medium"
+        },
+        {
+          "id": "high",
+          "name_zh": "差距大",
+          "name_en": "High"
+        },
+        {
+          "id": "extreme",
+          "name_zh": "极端两极分化",
+          "name_en": "Extreme"
+        }
+      ]
+    },
+    {
+      "key": "power_concentration",
+      "label_zh": "权力集中度",
+      "label_en": "Power concentration",
+      "multi": false,
+      "options": [
+        {
+          "id": "decentralized",
+          "name_zh": "分散",
+          "name_en": "Decentralized"
+        },
+        {
+          "id": "medium",
+          "name_zh": "中等",
+          "name_en": "Medium"
+        },
+        {
+          "id": "centralized",
+          "name_zh": "高度集中",
+          "name_en": "Centralized"
+        }
+      ]
+    },
+    {
+      "key": "education",
+      "label_zh": "教育体系 (多选)",
+      "label_en": "Education system (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "family",
+          "name_zh": "家庭教育",
+          "name_en": "Family"
+        },
+        {
+          "id": "apprentice",
+          "name_zh": "师徒传承",
+          "name_en": "Apprentice"
+        },
+        {
+          "id": "private_school",
+          "name_zh": "私塾教育",
+          "name_en": "Private School"
+        },
+        {
+          "id": "religious_edu",
+          "name_zh": "宗教教育",
+          "name_en": "Religious"
+        },
+        {
+          "id": "public",
+          "name_zh": "公立教育",
+          "name_en": "Public"
+        },
+        {
+          "id": "private_edu",
+          "name_zh": "私立教育",
+          "name_en": "Private"
+        },
+        {
+          "id": "elite_edu",
+          "name_zh": "精英教育",
+          "name_en": "Elite"
+        },
+        {
+          "id": "vocational",
+          "name_zh": "职业教育",
+          "name_en": "Vocational"
+        },
+        {
+          "id": "higher_edu",
+          "name_zh": "高等教育",
+          "name_en": "Higher Edu"
+        },
+        {
+          "id": "universal_edu",
+          "name_zh": "全民教育",
+          "name_en": "Universal"
+        },
+        {
+          "id": "magic_school",
+          "name_zh": "魔法学院",
+          "name_en": "Magic School"
+        },
+        {
+          "id": "tech_school",
+          "name_zh": "科技学院",
+          "name_en": "Tech School"
+        },
+        {
+          "id": "ai_edu",
+          "name_zh": "人工智能教育",
+          "name_en": "AI Edu"
+        }
+      ]
+    },
+    {
+      "key": "edu_access",
+      "label_zh": "教育可达",
+      "label_en": "Education access",
+      "multi": false,
+      "options": [
+        {
+          "id": "ruling_only",
+          "name_zh": "仅统治阶层",
+          "name_en": "Ruling Only"
+        },
+        {
+          "id": "elite",
+          "name_zh": "少数精英",
+          "name_en": "Elites"
+        },
+        {
+          "id": "class_based",
+          "name_zh": "按阶级分配",
+          "name_en": "Class Based"
+        },
+        {
+          "id": "universal",
+          "name_zh": "普遍可达",
+          "name_en": "Universal"
+        },
+        {
+          "id": "equal",
+          "name_zh": "完全平等",
+          "name_en": "Equal"
+        }
+      ]
+    },
+    {
+      "key": "medical",
+      "label_zh": "医疗体系 (多选共存)",
+      "label_en": "Medical system (multi-select coexistence)",
+      "multi": true,
+      "options": [
+        {
+          "id": "western",
+          "name_zh": "现代西医",
+          "name_en": "Western"
+        },
+        {
+          "id": "tcm",
+          "name_zh": "中医",
+          "name_en": "TCM"
+        },
+        {
+          "id": "ethnic",
+          "name_zh": "传统民族医学",
+          "name_en": "Ethnic"
+        },
+        {
+          "id": "folk",
+          "name_zh": "民间草药",
+          "name_en": "Folk"
+        },
+        {
+          "id": "mixed_med",
+          "name_zh": "混合医疗",
+          "name_en": "Mixed"
+        },
+        {
+          "id": "shaman",
+          "name_zh": "巫医",
+          "name_en": "Shaman"
+        },
+        {
+          "id": "religious_heal",
+          "name_zh": "宗教治疗",
+          "name_en": "Religious"
+        },
+        {
+          "id": "magic_heal",
+          "name_zh": "魔法治疗",
+          "name_en": "Magic"
+        },
+        {
+          "id": "alchemy",
+          "name_zh": "炼金术治疗",
+          "name_en": "Alchemy"
+        },
+        {
+          "id": "cyber_repair",
+          "name_zh": "科技义体",
+          "name_en": "Cyber"
+        },
+        {
+          "id": "bio_eng",
+          "name_zh": "生物基因",
+          "name_en": "Bio"
+        },
+        {
+          "id": "nano",
+          "name_zh": "纳米医疗",
+          "name_en": "Nano"
+        },
+        {
+          "id": "revival",
+          "name_zh": "复活",
+          "name_en": "Revival"
+        }
+      ]
+    },
+    {
+      "key": "medical_resources",
+      "label_zh": "医疗资源状态",
+      "label_en": "Medical resource status",
+      "multi": false,
+      "options": [
+        {
+          "id": "extreme_lack",
+          "name_zh": "极度匮乏",
+          "name_en": "Extreme Lack"
+        },
+        {
+          "id": "few_access",
+          "name_zh": "少数人获得",
+          "name_en": "Few Access"
+        },
+        {
+          "id": "basic",
+          "name_zh": "基础普及",
+          "name_en": "Basic"
+        },
+        {
+          "id": "sufficient",
+          "name_zh": "较为充足",
+          "name_en": "Sufficient"
+        },
+        {
+          "id": "high_end",
+          "name_zh": "高度普及",
+          "name_en": "High-End"
+        },
+        {
+          "id": "near_immortal",
+          "name_zh": "近乎不死",
+          "name_en": "Near Immortal"
+        }
+      ]
+    },
+    {
+      "key": "social_styles",
+      "label_zh": "社会人际关系风格 (多选)",
+      "label_en": "Social interpersonal style (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "involution",
+          "name_zh": "内卷互害 (互相举报/踩踏)",
+          "name_en": "Involution"
+        },
+        {
+          "id": "guanxi",
+          "name_zh": "人情社会 (送礼/拼关系)",
+          "name_en": "Guanxi Society"
+        },
+        {
+          "id": "atomized",
+          "name_zh": "原子化冷漠 (谁也不管谁)",
+          "name_en": "Atomized Indifference"
+        },
+        {
+          "id": "street_violence",
+          "name_zh": "街头暴力 (能动手不吵吵)",
+          "name_en": "Street Violence"
+        },
+        {
+          "id": "cyberbully",
+          "name_zh": "网络审判 (网暴/开盒)",
+          "name_en": "Cyber Trial"
+        }
+      ]
+    },
+    {
+      "key": "lifestyle_habits",
+      "label_zh": "生活习惯与作息",
+      "label_en": "Lifestyle habits and daily routine",
+      "multi": true,
+      "options": [
+        {
+          "id": "agrarian_schedule",
+          "name_zh": "日出而作日落而息",
+          "name_en": "Agrarian Schedule"
+        },
+        {
+          "id": "modern_schedule",
+          "name_zh": "朝九晚五",
+          "name_en": "Modern Schedule"
+        },
+        {
+          "id": "nightlife_schedule",
+          "name_zh": "夜夜笙歌",
+          "name_en": "Nightlife Schedule"
+        },
+        {
+          "id": "monk_schedule",
+          "name_zh": "闭关打坐",
+          "name_en": "Monk Schedule"
+        },
+        {
+          "id": "no_bath",
+          "name_zh": "终生不洗澡/卫生极差",
+          "name_en": "No Bath"
+        },
+        {
+          "id": "public_bath",
+          "name_zh": "公共浴池/香汤沐浴",
+          "name_en": "Public Bath"
+        },
+        {
+          "id": "street_social",
+          "name_zh": "走街串巷/茶馆听书",
+          "name_en": "Street Social"
+        },
+        {
+          "id": "salon_social",
+          "name_zh": "沙龙/舞会",
+          "name_en": "Salon Social"
+        }
+      ]
+    },
+    {
+      "key": "consumption_habits",
+      "label_zh": "消费习惯",
+      "label_en": "Consumption habits",
+      "multi": true,
+      "options": [
+        {
+          "id": "survival_consumption",
+          "name_zh": "生存消费(只买必需品)",
+          "name_en": "Survival Consumption"
+        },
+        {
+          "id": "luxury_consumption",
+          "name_zh": "面子消费(追求品牌/奢侈品)",
+          "name_en": "Luxury Consumption"
+        },
+        {
+          "id": "virtual_consumption",
+          "name_zh": "超前/虚拟消费(信贷/打赏)",
+          "name_en": "Virtual Consumption"
+        }
+      ]
+    },
+    {
+      "key": "festivals",
+      "label_zh": "节假日体系 (多选)",
+      "label_en": "Holiday system (multi-select)",
+      "multi": true,
+      "options": [
+        {
+          "id": "natural",
+          "name_zh": "自然与农业节令",
+          "name_en": "Nature"
+        },
+        {
+          "id": "religious",
+          "name_zh": "宗教与信仰节日",
+          "name_en": "Religious"
+        },
+        {
+          "id": "political",
+          "name_zh": "政治与国家纪念日",
+          "name_en": "Political"
+        },
+        {
+          "id": "traditional",
+          "name_zh": "传统与民族节日",
+          "name_en": "Traditional"
+        },
+        {
+          "id": "class_prof",
+          "name_zh": "阶层职业专属节",
+          "name_en": "Class"
+        },
+        {
+          "id": "scifi_fantasy",
+          "name_zh": "科幻奇幻特色节",
+          "name_en": "Sci-Fi"
+        }
+      ]
+    },
+    {
+      "key": "aesthetics_style",
+      "label_zh": "美学与艺术流派",
+      "label_en": "Aesthetic and art schools",
+      "multi": true,
+      "options": [
+        {
+          "id": "classical",
+          "name_zh": "古典/巴洛克 (奢华/神性)",
+          "name_en": "Classical/Baroque"
+        },
+        {
+          "id": "wasteland",
+          "name_zh": "废土/拼凑主义 (实用/废铁)",
+          "name_en": "Wasteland/Patchwork"
+        },
+        {
+          "id": "minimalist",
+          "name_zh": "极简/实用主义 (高效/白墙)",
+          "name_en": "Minimalist/Pragmatic"
+        },
+        {
+          "id": "cyber",
+          "name_zh": "赛博/全息复古 (霓虹/虚幻)",
+          "name_en": "Cyber/Holographic Retro"
+        },
+        {
+          "id": "xianxia",
+          "name_zh": "仙侠/飘逸主义 (古风/自然)",
+          "name_en": "Xianxia/Flowing"
+        },
+        {
+          "id": "gothic",
+          "name_zh": "暗黑/哥特式 (阴森/恐怖)",
+          "name_en": "Dark/Gothic"
+        }
+      ]
+    },
+    {
+      "key": "crisis",
+      "label_zh": "宏观事件类型",
+      "label_en": "Macro event types",
+      "multi": true,
+      "options": [
+        {
+          "id": "revolution",
+          "name_zh": "革命",
+          "name_en": "Revolution"
+        },
+        {
+          "id": "purge",
+          "name_zh": "政治清洗",
+          "name_en": "Purge"
+        },
+        {
+          "id": "plague",
+          "name_zh": "瘟疫",
+          "name_en": "Plague"
+        },
+        {
+          "id": "war_crisis",
+          "name_zh": "战争",
+          "name_en": "War"
+        },
+        {
+          "id": "crash",
+          "name_zh": "经济崩盘",
+          "name_en": "Economic Crash"
+        }
+      ]
+    },
+    {
+      "key": "violence",
+      "label_zh": "社会暴力环境",
+      "label_en": "Social violence environment",
+      "multi": false,
+      "options": [
+        {
+          "id": "peace",
+          "name_zh": "极度和平",
+          "name_en": "Peaceful"
+        },
+        {
+          "id": "low",
+          "name_zh": "低暴力",
+          "name_en": "Low"
+        },
+        {
+          "id": "normal",
+          "name_zh": "普通治安",
+          "name_en": "Normal"
+        },
+        {
+          "id": "frequent",
+          "name_zh": "冲突频发",
+          "name_en": "Frequent"
+        },
+        {
+          "id": "gang_control",
+          "name_zh": "黑帮控制",
+          "name_en": "Gang Control"
+        },
+        {
+          "id": "war",
+          "name_zh": "战争社会",
+          "name_en": "War"
+        },
+        {
+          "id": "collapse",
+          "name_zh": "文明崩溃",
+          "name_en": "Collapse"
+        }
+      ]
+    },
+    {
+      "key": "war_intensity",
+      "label_zh": "战争烈度",
+      "label_en": "War intensity",
+      "multi": false,
+      "options": [
+        {
+          "id": "none",
+          "name_zh": "无战争",
+          "name_en": "None"
+        },
+        {
+          "id": "localized",
+          "name_zh": "局部冲突",
+          "name_en": "Localized"
+        },
+        {
+          "id": "regional",
+          "name_zh": "区域战争",
+          "name_en": "Regional"
+        },
+        {
+          "id": "global",
+          "name_zh": "世界大战",
+          "name_en": "Global"
+        },
+        {
+          "id": "total",
+          "name_zh": "末日战争",
+          "name_en": "Total"
+        }
+      ]
+    }
+  ]
+}

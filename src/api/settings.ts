@@ -10,6 +10,9 @@ export type SettingsPreferences = {
   auto_save: boolean
 }
 
+/** 社交资料可见性三态：数量与名单分离。 */
+export type VisibilityLevel = 'public' | 'count_only' | 'hidden'
+
 export type SettingsPrivacy = {
   public_profile: boolean
   show_activity: boolean
@@ -18,6 +21,17 @@ export type SettingsPrivacy = {
   allow_friend_requests: boolean
   allow_group_invites: boolean
   allow_ai_private_context: boolean
+  /** 私信权限：friends 仅好友；followers 好友与粉丝；everyone 任何人。 */
+  dm_permission: 'friends' | 'followers' | 'everyone'
+  /** 陌生人首次私信：开启后陌生用户可发送第一条私信。 */
+  allow_stranger_dm: boolean
+  /** 社交资料可见性：数量与名单分离，分别控制粉丝/关注/好友/动态/个人背景/等级。 */
+  follower_visibility: VisibilityLevel
+  following_visibility: VisibilityLevel
+  friend_visibility: VisibilityLevel
+  post_visibility: VisibilityLevel
+  background_visibility: VisibilityLevel
+  level_visibility: VisibilityLevel
 }
 
 export type SettingsNotifications = {

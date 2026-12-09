@@ -11,6 +11,6 @@ def apply(conn):
     add_column(conn, "app_users", "password_hash", "TEXT")
     add_column(conn, "app_users", "is_active", "INTEGER DEFAULT 1")
     add_column(conn, "app_users", "updated_at", "DATETIME")
-    conn.execute(text("UPDATE app_users SET is_active = 1 WHERE is_active IS NULL"))
+    conn.execute(text("UPDATE app_users SET is_active = TRUE WHERE is_active IS NULL"))
     create_index(conn, "ix_auth_sessions_user_id", "auth_sessions", "user_id")
     create_index(conn, "ix_auth_sessions_token_hash", "auth_sessions", "token_hash")

@@ -11,7 +11,7 @@ import models
 import schemas
 from ai_engine import reset_request_ai_config, set_request_ai_config
 from database import IS_SQLITE, SessionLocal, engine, get_db
-from access import world_role
+from access import world_readable, world_role
 from migrations.runner import run_migrations
 
 # 领域路由
@@ -22,15 +22,15 @@ from story_threads import router as story_threads_router
 from story_tree import router as story_tree_router
 from axis_objects import router as axis_objects_router, seed_official_axis_objects
 from personas import router as personas_router
-from yunbao import router as yunbao_router, ensure_yunbao
+from yunbao import ensure_yunbao_workspace, router as yunbao_router, ensure_yunbao
 from event_sandbox import router as event_sandbox_router
 from diary import router as diary_router
 from journal import router as journal_router
 from ai_grants import router as ai_grants_router
-from community import router as community_router
+from community import router as community_router, _resolve_genre_tag_ids
 from community_social import router as community_social_router
 from creative_works import router as creative_works_router
-from spirit_economy import router as spirit_economy_router, ensure_spirit_catalog, ensure_reward_rules, consume_for_creation
+from spirit_economy import router as spirit_economy_router, ensure_spirit_catalog, ensure_reward_rules, assert_world_creation_allowed, consume_for_creation, refund_for_creation
 from comic_works import router as comic_works_router
 from social_core import router as social_core_router
 from i18n_errors import localized_http_exception_handler
@@ -54,6 +54,7 @@ from relationship_types import router as relationship_types_router
 from event_causality import router as event_causality_router
 from timeline import router as timeline_router
 from characters import router as character_router
+from world_character_references import router as world_character_references_router
 from simulation import router as simulation_router
 from multipath import router as multipath_router
 from assistant import router as assistant_router
@@ -61,6 +62,7 @@ from writing import router as writing_router
 from writing_volumes import router as writing_volumes_router
 from writing_foreshadows import router as writing_foreshadows_router
 from writing_compliance import router as writing_compliance_router
+from world_extract import router as world_extract_router
 from archive import router as archive_router
 from trash import router as trash_router
 from snapshots import router as snapshots_router
@@ -82,8 +84,16 @@ from portability import router as portability_router
 from collaboration import router as collaboration_router
 from world_creation import router as world_creation_router
 from world_reset import router as world_reset_router
+from world_progress import router as world_progress_router
+from genre_catalog import ensure_genre_catalog
+from world_inheritance import (
+    compute_root_level,
+    refresh_hierarchy,
+    router as world_inheritance_router,
+)
 
-# SQLite 保留增量迁移；PostgreSQL 新库直接由模型建表，避免执行 SQLite 专用 DDL。
+# SQLite 保留增量迁移；PostgreSQL 新库直接由模型建表（迁移是历史增量，
+# 在 PG 上重放会与当前模型冲突），种子数据由启动时的 seed 逻辑补齐。
 models.Base.metadata.create_all(bind=engine)
 if IS_SQLITE:
     run_migrations()
@@ -136,7 +146,9 @@ app.middleware("http")(auth_middleware)
 
 
 for router in (
+    world_inheritance_router,
     character_router,
+    world_character_references_router,
     relationship_router,
     event_router,
     event_links_router,
@@ -160,6 +172,7 @@ for router in (
     writing_volumes_router,
     writing_foreshadows_router,
     writing_compliance_router,
+    world_extract_router,
     nodes_router,
     geography_router,
     orgs_router,
@@ -189,6 +202,7 @@ for router in (
     social_core_router,
     world_creation_router,
     world_reset_router,
+    world_progress_router,
 ):
     app.include_router(router)
 app.include_router(platform_tools_router)
@@ -202,6 +216,7 @@ app.include_router(backups_router)
 # 官方演示世界：首次启动自动内置；已存在则仅锁定，不覆盖用户当前数据。
 try:
     with SessionLocal() as db:
+        ensure_genre_catalog(db)
         ensure_official_world(db)
         ensure_spirit_catalog(db)
         ensure_reward_rules(db)
@@ -217,6 +232,7 @@ try:
     with SessionLocal() as db:
         ensure_local_user(db)
         ensure_yunbao(db)
+        ensure_yunbao_workspace(db)
 except Exception as exc:
     print(f"云宝初始化跳过: {exc}")
 
@@ -231,10 +247,49 @@ def _current_user_id(request: Request) -> str:
 
 
 def _owned(world: models.World, request: Request, db: Session | None = None):
-    if world.is_official:
-        return
-    if world_role(world, _current_user_id(request), db) == "none":
+    # 读取口径与 access.world_readable 一致：官方演示世界与云宝工作台对所有人可读，
+    # 其余世界仅归属者/协作者可读（写操作由后续角色检查单独约束）。
+    if not world_readable(world, _current_user_id(request), db):
         raise HTTPException(status_code=404, detail="World not found")
+
+
+def _resolve_world_relation(db: Session, user_id: str, parent_world_id, relation_type, self_id: str = None) -> tuple:
+    """校验并归一化平行世界关系，返回 (parent_world_id, relation_type)。
+
+    - main 主世界：不设父世界。
+    - 其余关系必须指定一个自己拥有（或官方）的、未归档未删除的父世界。
+    - 阻止自引用与父链成环。
+    """
+    relation_type = (relation_type or "main").strip() or "main"
+    if relation_type not in models.WORLD_RELATION_TYPES:
+        raise HTTPException(
+            status_code=422,
+            detail="relation_type 只能是 main/alternate/fanfic/derivative",
+        )
+    if relation_type == "main":
+        if parent_world_id:
+            raise HTTPException(status_code=422, detail="主世界不能指定父世界，请选择平行/同人/衍生关系")
+        return None, "main"
+    if not parent_world_id:
+        raise HTTPException(status_code=422, detail="非主世界必须指定 parent_world_id")
+    if self_id and parent_world_id == self_id:
+        raise HTTPException(status_code=422, detail="不能把世界自身设为父世界")
+    parent = db.query(models.World).filter(models.World.id == parent_world_id).first()
+    if not parent or parent.deleted_at is not None or parent.archived_at is not None:
+        raise HTTPException(status_code=422, detail="父世界不存在或已归档/删除")
+    if parent.owner_id != user_id and not parent.is_official:
+        raise HTTPException(status_code=422, detail="父世界必须是自己拥有或官方世界")
+    # 环检测：沿父链向上，不能回到自身。
+    seen = set()
+    cur = parent
+    while cur is not None:
+        if cur.id in seen:
+            break
+        seen.add(cur.id)
+        if self_id and cur.id == self_id:
+            raise HTTPException(status_code=422, detail="世界父子关系不能形成环")
+        cur = db.query(models.World).filter(models.World.id == cur.parent_world_id).first() if cur.parent_world_id else None
+    return parent_world_id, relation_type
 
 
 @app.get("/api/worlds", response_model=List[schemas.WorldResponse])
@@ -283,6 +338,11 @@ def create_world(world: schemas.WorldCreate, request: Request, db: Session = Dep
     if product_scene in {"companion", "diary"}:
         raise HTTPException(status_code=403, detail="AI 伴侣/日记与传记不开放世界管理，不能创建普通世界")
     user = current_user(request, db)
+    parent_world_id, relation_type = _resolve_world_relation(
+        db, _current_user_id(request), world.parent_world_id, world.relation_type
+    )
+    # 资源限制：世界数量上限先于灵植消耗校验，普通用户超限直接拒绝。
+    assert_world_creation_allowed(db, user)
     charge = consume_for_creation(
         db, user, action="world_create", plant_key="world_seed",
         idempotency_key=request.headers.get("idempotency-key") or request.headers.get("x-idempotency-key"),
@@ -301,9 +361,15 @@ def create_world(world: schemas.WorldCreate, request: Request, db: Session = Dep
         settings={},
         owner_id=_current_user_id(request),
         product_scene=product_scene,
+        genre_tag_ids=_resolve_genre_tag_ids(db, world.genre_tag_ids),
+        parent_world_id=parent_world_id,
+        relation_type=relation_type,
+        inherit_scope=world.inherit_scope,
     )
     db.add(db_world)
     db.flush()
+    # 多级继承（M076）：计算根世界与层级，子世界自动贯通父链。
+    db_world.root_world_id, db_world.level = compute_root_level(db, db_world.id)
     charged = db.query(models.SpiritTransaction).filter(models.SpiritTransaction.id == charge["transaction_id"]).first()
     if charged:
         charged.ref_id = db_world.id
@@ -331,8 +397,22 @@ def update_world(world_id: str, world: schemas.WorldUpdate, request: Request, db
         raise HTTPException(status_code=403, detail="AI 伴侣/日记与传记不开放世界管理，不能把普通世界改为该产品")
     if db_world.is_product_workspace and new_scene and new_scene != db_world.product_scene:
         raise HTTPException(status_code=403, detail="产品自动工作空间不能切换产品归属")
+    if "genre_tag_ids" in changes:
+        changes["genre_tag_ids"] = _resolve_genre_tag_ids(db, changes["genre_tag_ids"])
+    if "relation_type" in changes or "parent_world_id" in changes:
+        changes["parent_world_id"], changes["relation_type"] = _resolve_world_relation(
+            db,
+            _current_user_id(request),
+            changes.get("parent_world_id", db_world.parent_world_id),
+            changes.get("relation_type", db_world.relation_type),
+            world_id,
+        )
     for key, value in changes.items():
         setattr(db_world, key, value)
+
+    # 多级继承（M076）：父链或继承范围变化后，重算自身与所有后代的层级。
+    if "relation_type" in changes or "parent_world_id" in changes or "inherit_scope" in changes:
+        refresh_hierarchy(db, world_id)
 
     db_world.updatedAt = datetime.utcnow().isoformat()
     db.commit()
@@ -349,7 +429,12 @@ def delete_world(world_id: str, request: Request, db: Session = Depends(get_db))
         raise HTTPException(status_code=403, detail="只有世界创建者可以删除世界")
     if db_world.is_official:
         raise HTTPException(status_code=409, detail="官方演示世界已锁定，不能删除；可使用“重置演示世界”。")
+    # 删除世界返还建界灵植，恢复创建机会；从回收站恢复时会重新消耗。
+    refund_for_creation(
+        db, current_user(request, db), action="world_create",
+        plant_key="world_seed", ref_id=db_world.id,
+    )
     from trash_service import trash_world
 
-    entry = trash_world(db, db_world)
+    entry = trash_world(db, db_world, refunded=True)
     return {"status": "ok", "trashed": True, "trash_id": entry.id}

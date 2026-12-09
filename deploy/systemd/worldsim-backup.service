@@ -1,0 +1,12 @@
+[Unit]
+Description=World Simulator 每日备份（SQLite + uploads -> R2）
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/worldsim/deploy
+ExecStart=/opt/worldsim/deploy/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+TimeoutStartSec=30min

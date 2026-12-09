@@ -134,9 +134,9 @@ export default function WorldDataPage({ worldId }: { worldId?: string }) {
     loadData();
   };
 
-  const handleDeleteOrg = async (id: string) => {
+  const handleDeleteOrg = async (org: any) => {
     if (!window.confirm("确定删除该组织吗？")) return;
-    await fetch(`${API_ORIGIN}/api/organizations/${id}`, { method: 'DELETE' });
+    await fetch(`${API_ORIGIN}/api/organizations/${org.id}`, { method: 'DELETE' });
     loadData();
   };
 
@@ -412,7 +412,9 @@ export default function WorldDataPage({ worldId }: { worldId?: string }) {
                   <div key={loc.id} className="glass-card" onClick={() => handleEditLoc(loc)} style={{ flexShrink: 0, padding: '10px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontSize: '16px' }}>{pin.icon}</span>
                     <div>
-                      <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '13px' }}>{loc.name}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {loc.name}
+                      </div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{loc.geo_type} · {loc.nation}</div>
                     </div>
                   </div>
@@ -455,7 +457,7 @@ export default function WorldDataPage({ worldId }: { worldId?: string }) {
 
         {activeTab === 'org' && (
           <div className="world-data-orgs">
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', alignItems: 'center' }}>
               <input type="text" placeholder="组织名称" value={orgForm.name} onChange={e => setOrgForm({...orgForm, name: e.target.value})} style={{ flex: 1, padding: '10px', borderRadius: '6px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)' }} />
               <input type="text" placeholder="组织描述" value={orgForm.description} onChange={e => setOrgForm({...orgForm, description: e.target.value})} style={{ flex: 2, padding: '10px', borderRadius: '6px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)' }} />
               <button onClick={handleAddOrg} style={{ padding: '0 20px', background: 'var(--primary-color)', color: 'var(--primary-text)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>添加</button>
@@ -465,10 +467,12 @@ export default function WorldDataPage({ worldId }: { worldId?: string }) {
               {organizations.map(org => (
                 <div key={org.id} className="ws-glass-surface" style={{ padding: '16px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
-                    <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '15px' }}>{org.name}</div>
+                    <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      {org.name}
+                    </div>
                     <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.5 }}>{org.description || '暂无描述'}</div>
                   </div>
-                  <button onClick={() => handleDeleteOrg(org.id)} style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)', cursor: 'pointer', fontSize: '12px' }}>删除</button>
+                  <button onClick={() => void handleDeleteOrg(org)} style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)', cursor: 'pointer', fontSize: '12px' }}>删除</button>
                 </div>
               ))}
             </div>

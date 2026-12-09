@@ -9,6 +9,10 @@ export type LocalDraft = {
   kind: string
   title: string
   payload: unknown
+  /** 版本号：每次保存自增，用于冲突检测。 */
+  revision: number
+  /** payload 的确定性校验和，用于判断是否发生冲突。 */
+  checksum: string
   createdAt: string
   updatedAt: string
 }
@@ -18,6 +22,10 @@ export type LocalBackup = {
   userId: string
   label: string
   payload: unknown
+  /** 备份版本：同一账号内自增。 */
+  version: number
+  /** payload 的确定性校验和。 */
+  checksum: string
   createdAt: string
 }
 
@@ -28,6 +36,8 @@ export type LocalMediaRecord = {
   name: string
   mime: string
   size: number
+  /** 元数据校验和，用于导入时的冲突检测。 */
+  checksum: string
   blob?: Blob
   remoteUrl?: string
   createdAt: string

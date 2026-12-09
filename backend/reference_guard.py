@@ -142,6 +142,17 @@ def _characters_extra(db: Session, world_id: str, entity_id: str):
     )
     if perceptions:
         refs.append({"kind": "事件认知", "name": str(perceptions), "detail": f"{perceptions} 条事件认知"})
+    cross_world = (
+        db.query(models.WorldCharacterReference)
+        .filter(models.WorldCharacterReference.source_character_id == entity_id)
+        .all()
+    )
+    if cross_world:
+        ref_worlds = sorted({row.world_id for row in cross_world if row.world_id})
+        detail = f"{len(cross_world)} 个其他世界在人物管理中引用了该作品人物"
+        if ref_worlds:
+            detail += f"（世界：{'、'.join(ref_worlds[:3])}）"
+        refs.append({"kind": "跨世界作品人物引用", "name": str(len(cross_world)), "detail": detail})
     return refs
 
 

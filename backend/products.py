@@ -20,11 +20,12 @@ def _owner(request: Request) -> str:
 
 
 def _require_yunbao_owner(product: str, request: Request, db: Session) -> None:
-    if product != "yunbao":
-        return
-    user = db.query(models.AppUser).filter(models.AppUser.id == _owner(request)).first()
-    if not user or not user.is_owner:
-        raise HTTPException(status_code=403, detail="云宝工作台仅限开发者访问")
+    """云宝工作台对普通用户开放只读访问；写入由世界写权限（owner / editor）限制。
+
+    保留该钩子以维持既有调用点，但不再因非开发者身份直接拒绝，
+    使普通用户也能查看云宝人格与云宝世界。
+    """
+    return
 
 
 def _world_row(world: models.World) -> dict:

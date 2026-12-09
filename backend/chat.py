@@ -37,7 +37,10 @@ MAX_THREAD_MEMORIES = 200
 # 序列化
 # ---------------------------------------------------------------------
 def _iso(value):
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def _world(db: Session, world_id: str) -> models.World:

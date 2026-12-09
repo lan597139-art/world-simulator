@@ -26,11 +26,17 @@ const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: 'P
 const patch = <T,>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body ?? {}) })
 const del = <T,>(path: string) => request<T>(path, { method: 'DELETE' })
 
+export interface StoryPage {
+  id: string
+  html: string
+}
+
 export interface StoryItem {
   id: string
   world_id: string | null
   title: string
   content: string
+  pages?: StoryPage[]
   plain_text: string
   word_count: number
   mode: 'architect' | 'explorer'
@@ -133,6 +139,7 @@ export const createStory = (body: {
   world_id?: string
   title?: string
   content?: string
+  pages?: StoryPage[]
   plain_text?: string
   mode?: 'architect' | 'explorer'
   status?: 'draft' | 'published'
@@ -146,7 +153,7 @@ export const createStory = (body: {
 
 export const updateStory = (
   id: string,
-  body: Partial<Pick<StoryItem, 'title' | 'content' | 'plain_text' | 'mode' | 'status' | 'source_event_ids' | 'volume_id' | 'sort_order' | 'summary' | 'outline_goal' | 'target_words'>>
+  body: Partial<Pick<StoryItem, 'title' | 'content' | 'pages' | 'plain_text' | 'mode' | 'status' | 'source_event_ids' | 'volume_id' | 'sort_order' | 'summary' | 'outline_goal' | 'target_words'>>
 ) => patch<StoryItem>(`/writings/${id}`, body)
 
 export const deleteStory = (id: string) => del<{ status: string }>(`/writings/${id}`)

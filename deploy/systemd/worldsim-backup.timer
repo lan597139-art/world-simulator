@@ -1,0 +1,11 @@
+[Unit]
+Description=World Simulator 每日备份定时器
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=900
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,44 +1,50 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
-  BookOpen,
   Compass,
   Globe2,
-  Handshake,
-  LayoutGrid,
   PenLine,
-  Route,
   Search,
   Share2,
-  Sparkles,
-  UserRound,
+  Star,
   X,
 } from 'lucide-react'
 import type { AuthUser } from '../api/auth'
 import { API_ORIGIN } from '../api/config'
-import { listStories as listStoryProjects, type StoryProject } from '../api/storyline'
-import { createStory, listStories, type StoryItem } from '../api/writing'
-import { publishDirect } from '../api/community'
+import { createStory } from '../api/writing'
+import {
+  commentOnWork,
+  communityRankings,
+  createGenreTag,
+  exploreStats,
+  favoriteWork,
+  likePublicWork,
+  listGenreTags,
+  publicFeed,
+  publishDirect,
+  recommendPublicWork,
+  tipPublicWork,
+  unfavoriteWork,
+  unlikePublicWork,
+  unrecommendPublicWork,
+  type ExploreStats,
+  type GenreCategory,
+  type PublicWork,
+  type RankItem,
+} from '../api/community'
 import { quadCheer } from '../api/socialCore'
-import CommunityPublicWorks from '../components/CommunityPublicWorks'
 import CommunityWorkCard from '../components/CommunityWorkCard'
 import CommunityWorkDetail, { type CommunityDetailTarget } from '../components/CommunityWorkDetail'
+import { TopicAggregationModal } from '../components/social/SocialDynamicsPanel'
 import type { World } from '../types/world'
 import './../styles/community.css'
 
 type Lang = 'zh' | 'en'
-type CommunityTab = 'all' | 'works' | 'worlds' | 'ocs' | 'stories' | 'creators'
-
-const COMMUNITY_TABS: Array<{ key: CommunityTab; zh: string; en: string }> = [
-  { key: 'all', zh: '全部', en: 'All' },
-  { key: 'works', zh: '作品', en: 'Works' },
-  { key: 'worlds', zh: '世界', en: 'Worlds' },
-  { key: 'ocs', zh: 'OC', en: 'OCs' },
-  { key: 'stories', zh: '剧情', en: 'Stories' },
-  { key: 'creators', zh: '创作者', en: 'Creators' },
-]
-
-type CommunityFilter = 'all' | 'works' | 'worlds' | 'characters' | 'storylines'
+type CommunityFilter = 'all' | 'works' | 'worlds' | 'characters'
+type SortKey = 'updated' | 'hot' | 'like' | 'view'
+type RankType = 'work' | 'world' | 'oc'
+type RankMetric = 'prosperity' | 'like' | 'view'
+type RankRange = 'all' | '7d' | '30d'
 
 type CharacterCard = {
   id: string
@@ -49,17 +55,6 @@ type CharacterCard = {
   intro: string
 }
 
-type SearchResult = {
-  id: string
-  type: Exclude<CommunityFilter, 'all'>
-  title: string
-  summary: string
-  meta: string
-  updated: string
-  worldId?: string
-  work?: StoryItem
-}
-
 const WORLD_TYPE_LABELS: Record<string, { zh: string; en: string }> = {
   reality: { zh: '现实', en: 'Reality' },
   fiction: { zh: '虚构', en: 'Fiction' },
@@ -67,27 +62,33 @@ const WORLD_TYPE_LABELS: Record<string, { zh: string; en: string }> = {
   experimental: { zh: '实验', en: 'Experimental' },
 }
 
-const STORY_STATUS_LABELS: Record<StoryProject['status'], { zh: string; en: string }> = {
-  planning: { zh: '筹备中', en: 'Planning' },
-  active: { zh: '进行中', en: 'Active' },
-  completed: { zh: '已完成', en: 'Completed' },
-  archived: { zh: '已归档', en: 'Archived' },
-}
-
-const CREATOR_IDENTITY_LABELS: Record<string, { zh: string; en: string }> = {
-  world: { zh: '世界创作者', en: 'World creator' },
-  character: { zh: '人物创作者', en: 'Character creator' },
-  narrative: { zh: '叙事作者', en: 'Narrative writer' },
-  companion: { zh: 'AI 角色创作者', en: 'AI character creator' },
-  chronicler: { zh: '人生记录者', en: 'Life chronicler' },
-}
-
 function text(lang: Lang) {
   return lang === 'zh'
     ? {
-        eyebrow: 'CONTENT COMMUNITY',
-        title: '作品集',
-        subtitle: '发现世界、角色与故事，和创作者一起把想象继续写下去。',
+        eyebrow: 'EXPLORE',
+        title: '探索',
+        subtitle: '发现值得探索的世界、作品与创作者。',
+        searchPlaceholder: '搜索世界、作品、OC 或创作者…',
+        all: '全部',
+        works: '作品',
+        worlds: '世界',
+        characters: 'OC',
+        sortLabel: '排序',
+        sortUpdated: '最新更新',
+        sortHot: '热度',
+        sortLike: '点赞最多',
+        sortView: '浏览最多',
+        tagsLabel: '题材标签',
+        tagsExpand: '展开更多',
+        tagsCollapse: '收起',
+        tagsSearch: '搜索或添加题材标签…',
+        tagsAdd: '创建',
+        tagsEmpty: '暂无题材标签',
+        filtersClear: '清除筛选',
+        resultUnit: '项内容',
+        noResults: '没有找到匹配内容',
+        noResultsHint: '换一个关键词，或切换分类继续发现。',
+        loading: '正在读取社区内容…',
         publish: '发布作品',
         composeKicker: 'NEW WORK',
         composeTitle: '发布作品',
@@ -108,94 +109,60 @@ function text(lang: Lang) {
         publishCreated: '作品已发布为社区公开作品。',
         draftCreated: '草稿已保存，可在社区创作动态中继续编辑。',
         createFailed: '发布失败，请稍后重试。',
-        searchPlaceholder: '搜索作品、世界、角色、剧情…',
-        all: '全部',
-        works: '作品',
-        worlds: '世界',
-        characters: 'OC',
-        storylines: '剧情',
-        resultUnit: '条内容',
-        noResults: '没有找到匹配内容',
-        noResultsHint: '换一个关键词，或切换分类继续发现。',
-        clear: '清除筛选',
-        recommended: '我的写作库',
-        recommendedKicker: 'LOCAL WRITING LIBRARY',
-        read: '阅读作品',
-        openWorkbench: '在写作页打开',
         share: '分享',
         shared: '社区链接已复制',
         shareManual: '自动复制未获授权，请手动复制以下链接。',
+        rankingsLabel: '热门榜单',
+        rankingsKicker: 'RANKINGS',
+        rankWorks: '作品榜',
+        rankWorlds: '世界榜',
+        rankOcs: 'OC 榜',
+        metricProsperity: '繁荣度',
+        metricLike: '点赞',
+        metricView: '浏览',
+        rangeAll: '总榜',
+        range7d: '7 天',
+        range30d: '30 天',
+        rankEmpty: '榜单暂时还没有数据',
+        rankHint: '榜单独立统计，不受左侧筛选影响。',
+        openTopic: '查看话题',
+        close: '关闭',
         words: '字',
         draft: '草稿',
         published: '已发布',
-        architect: '推演生成',
-        explorer: '手写',
-        updatedAt: '更新于',
-        worldZone: '世界专区',
-        worldZoneKicker: 'WORLDS & CIVILIZATIONS',
+        recommended: '推荐',
+        freeRead: '阅读',
         enterWorld: '进入世界',
         openCharacters: '查看人物',
-        characterCount: '位人物',
-        storyCount: '个剧情',
-        ocZone: 'OC 专区',
-        ocZoneKicker: 'ORIGINAL CHARACTERS',
-        viewAllOcs: '查看全部 OC',
-        storyZone: '剧情专区',
-        storyZoneKicker: 'STORIES & STORYLINES',
-        openStoryline: '查看剧情',
-        creationFeed: '创作动态',
-        creationFeedKicker: 'RECENT UPDATES',
-        following: '关注动态',
-        followingKicker: 'FOLLOWING',
-        followingCount: '关注',
-        followerCount: '粉丝',
-        followingEmpty: '还没有关注关系',
-        followingHint: '当前为单用户本地空间，关注动态会在互动模块接入后出现。',
-        activeUpdates: '近期更新',
-        creatorZone: '创作者专区',
-        creatorZoneKicker: 'CREATOR PROFILE',
-        creatorWorks: '创作者作品',
-        creatorSince: '加入于',
-        identityCenter: '进入个人中心',
-        hotZone: '热门榜单',
-        hotZoneKicker: 'TRENDING',
-        hotWorks: '作品榜',
-        hotCharacters: '角色榜',
-        hotWorlds: '世界榜',
-        waitingData: '等待互动数据',
-        hotHint: '点赞、评论与收藏数据接入后，这里会生成真实榜单。',
-        coCreateZone: '共创专区',
-        coCreateKicker: 'CO-CREATION',
-        coCreateEmpty: '暂无开放中的共创项目',
-        coCreateHint: '协作、招募与项目版本将在共创模块接入后开放。',
-        noWorks: '还没有作品',
-        noWorksHint: '发布第一篇作品后，推荐与动态会出现在这里。',
-        noWorlds: '还没有世界',
-        noOcs: '还没有 OC',
-        noStories: '还没有剧情项目',
-        readerBy: '创作者',
-        readerStatus: '状态',
-        readerMode: '创作方式',
-        readerWords: '字数',
-        readerUpdated: '最近更新',
-        socialNote: '点赞、评论与收藏将在互动模块开放；当前可阅读与分享真实作品。',
-        close: '关闭',
-        contents: '全部内容',
-        permissionKicker: 'PERMISSIONS',
-        permissionTitle: '作者内容权限',
-        permissionHint: '普通体验展示你允许公开的内容；灵果体验需明确开启，并填写消耗数量与深度内容。消耗数量留空即不开放收费体验。',
-        publicContent: '普通公开内容',
-        enableExperience: '开放灵果体验',
-        experienceFruit: '灵果消耗数量',
-        experienceContent: '深度体验内容',
-        experienceContentPlaceholder: '灵果体验用户进入后将看到的深度内容…',
-        pricePending: '未填写消耗数量，灵果体验暂不开放',
-        loading: '正在读取社区内容…',
+        notFound: '内容不存在或已撤回',
+        emptySummary: '暂无简介',
+        groupEmpty: '该分类暂无内容',
       }
     : {
-        eyebrow: 'CONTENT COMMUNITY',
-        title: 'Content Community',
-        subtitle: 'Discover worlds, characters, and stories, and keep imagining with creators.',
+        eyebrow: 'EXPLORE',
+        title: 'Explore',
+        subtitle: 'Discover worlds, works, and creators worth exploring.',
+        searchPlaceholder: 'Search worlds, works, OCs or creators…',
+        all: 'All',
+        works: 'Works',
+        worlds: 'Worlds',
+        characters: 'OCs',
+        sortLabel: 'Sort',
+        sortUpdated: 'Recently updated',
+        sortHot: 'Hot',
+        sortLike: 'Most liked',
+        sortView: 'Most viewed',
+        tagsLabel: 'Genre tags',
+        tagsExpand: 'Show more',
+        tagsCollapse: 'Collapse',
+        tagsSearch: 'Search or add a genre tag…',
+        tagsAdd: 'Create',
+        tagsEmpty: 'No genre tags yet',
+        filtersClear: 'Clear filters',
+        resultUnit: 'items',
+        noResults: 'No matching content',
+        noResultsHint: 'Try another keyword or switch category.',
+        loading: 'Loading community content…',
         publish: 'Publish work',
         composeKicker: 'NEW WORK',
         composeTitle: 'Publish a work',
@@ -216,89 +183,34 @@ function text(lang: Lang) {
         publishCreated: 'Work published as a public community snapshot.',
         draftCreated: 'Draft saved. Continue from the creation feed.',
         createFailed: 'Publish failed. Please try again.',
-        searchPlaceholder: 'Search works, worlds, characters, storylines…',
-        all: 'All',
-        works: 'Works',
-        worlds: 'Worlds',
-        characters: 'OCs',
-        storylines: 'Storylines',
-        resultUnit: 'items',
-        noResults: 'No matching content',
-        noResultsHint: 'Try another keyword or switch category.',
-        clear: 'Clear filters',
-        recommended: 'My writing library',
-        recommendedKicker: 'LOCAL WRITING LIBRARY',
-        read: 'Read work',
-        openWorkbench: 'Open in writing',
         share: 'Share',
         shared: 'Community link copied',
         shareManual: 'Automatic copy was blocked. Copy the link below manually.',
+        rankingsLabel: 'Rankings',
+        rankingsKicker: 'RANKINGS',
+        rankWorks: 'Works',
+        rankWorlds: 'Worlds',
+        rankOcs: 'OCs',
+        metricProsperity: 'Prosperity',
+        metricLike: 'Likes',
+        metricView: 'Views',
+        rangeAll: 'All time',
+        range7d: '7d',
+        range30d: '30d',
+        rankEmpty: 'No ranking data yet',
+        rankHint: 'Rankings are independent of the left-side filters.',
+        openTopic: 'Open topic',
+        close: 'Close',
         words: 'words',
         draft: 'Draft',
         published: 'Published',
-        architect: 'Simulation-generated',
-        explorer: 'Handwritten',
-        updatedAt: 'Updated',
-        worldZone: 'World zone',
-        worldZoneKicker: 'WORLDS & CIVILIZATIONS',
+        recommended: 'Recommended',
+        freeRead: 'Read',
         enterWorld: 'Enter world',
         openCharacters: 'View characters',
-        characterCount: 'characters',
-        storyCount: 'storylines',
-        ocZone: 'OC zone',
-        ocZoneKicker: 'ORIGINAL CHARACTERS',
-        viewAllOcs: 'View all OCs',
-        storyZone: 'Story zone',
-        storyZoneKicker: 'STORIES & STORYLINES',
-        openStoryline: 'View story',
-        creationFeed: 'Creation feed',
-        creationFeedKicker: 'RECENT UPDATES',
-        following: 'Following feed',
-        followingKicker: 'FOLLOWING',
-        followingCount: 'Following',
-        followerCount: 'Followers',
-        followingEmpty: 'No following relationships yet',
-        followingHint: 'This is a single-user local space. Following activity will appear when social features are connected.',
-        activeUpdates: 'Recent updates',
-        creatorZone: 'Creator zone',
-        creatorZoneKicker: 'CREATOR PROFILE',
-        creatorWorks: 'Creator works',
-        creatorSince: 'Joined',
-        identityCenter: 'Open identity center',
-        hotZone: 'Trending',
-        hotZoneKicker: 'TRENDING',
-        hotWorks: 'Works',
-        hotCharacters: 'Characters',
-        hotWorlds: 'Worlds',
-        waitingData: 'Waiting for activity data',
-        hotHint: 'Real rankings will be generated once likes, comments, and favorites are connected.',
-        coCreateZone: 'Co-creation',
-        coCreateKicker: 'CO-CREATION',
-        coCreateEmpty: 'No open co-creation projects',
-        coCreateHint: 'Collaboration, recruitment, and project versions will open with the co-creation module.',
-        noWorks: 'No works yet',
-        noWorksHint: 'Publish your first work and picks and updates will appear here.',
-        noWorlds: 'No worlds yet',
-        noOcs: 'No OCs yet',
-        noStories: 'No story projects yet',
-        readerBy: 'Creator',
-        readerStatus: 'Status',
-        readerMode: 'Mode',
-        readerWords: 'Length',
-        readerUpdated: 'Updated',
-        socialNote: 'Likes, comments, and favorites will open with social features. Real works can be read and shared now.',
-        close: 'Close',
-        contents: 'All content',
-        permissionKicker: 'PERMISSIONS',
-        permissionTitle: 'Author content permissions',
-        permissionHint: 'Normal experience shows the content you allow publicly; spirit-fruit experience requires an explicit toggle plus a cost and deep content. Leave the cost empty to keep it unpaid.',
-        publicContent: 'Public content',
-        enableExperience: 'Open spirit-fruit experience',
-        experienceFruit: 'Spirit-fruit cost',
-        experienceContent: 'Deep experience content',
-        experienceContentPlaceholder: 'The deep content spirit-fruit users will see…',
-        pricePending: 'No cost set, spirit-fruit experience is not open',
-        loading: 'Loading community content…',
+        notFound: 'Content missing or withdrawn',
+        emptySummary: 'No summary yet',
+        groupEmpty: 'Nothing in this category yet',
       }
 }
 
@@ -309,18 +221,29 @@ function formatDate(value: string | null | undefined, lang: Lang) {
   return date.toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' })
 }
 
-function excerpt(value: string, limit = 170) {
-  return value.replace(/\s+/g, ' ').trim().slice(0, limit)
+function relativeLabel(value: string | null | undefined, lang: Lang) {
+  if (!value) return lang === 'zh' ? '—' : '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  const diff = Date.now() - date.getTime()
+  const day = 86400000
+  if (diff < 3600000) {
+    const minutes = Math.max(0, Math.floor(diff / 60000))
+    return lang === 'zh' ? `${minutes} 分钟前` : `${minutes}m ago`
+  }
+  if (diff < day) {
+    const hours = Math.floor(diff / 3600000)
+    return lang === 'zh' ? `${hours} 小时前` : `${hours}h ago`
+  }
+  if (diff < day * 30) {
+    const days = Math.floor(diff / day)
+    return lang === 'zh' ? `${days} 天前` : `${days}d ago`
+  }
+  return formatDate(value, lang)
 }
 
-function readCreatorIdentity(userId: string): string {
-  try {
-    const raw = localStorage.getItem(`ws.user.profile.v1.${userId}`)
-    const parsed = raw ? JSON.parse(raw) : null
-    return CREATOR_IDENTITY_LABELS[parsed?.creatorIdentity] ? parsed.creatorIdentity : 'world'
-  } catch {
-    return 'world'
-  }
+function excerpt(value: string, limit = 170) {
+  return value.replace(/\s+/g, ' ').trim().slice(0, limit)
 }
 
 async function copyText(value: string): Promise<boolean> {
@@ -357,45 +280,72 @@ function parseProfile(row: any): Record<string, any> {
   return row || {}
 }
 
+const SORTS: Array<{ key: SortKey; label: string }> = [
+  { key: 'updated', label: '最新更新' },
+  { key: 'hot', label: '热度' },
+  { key: 'like', label: '点赞最多' },
+  { key: 'view', label: '浏览最多' },
+]
+
 export default function CommunityPage({
   lang,
   user,
   onOpenWorkbench,
   onOpenWorld,
   onOpenCharacters,
-  onOpenStorylines,
-  onOpenIdentity,
   onOpenChat,
   onOpenRelationships,
   onOpenEvents,
   onOpenMemories,
   onOpenSimulation,
+  onOpenProfile,
+  onOpenReader,
 }: {
   lang: Lang
   user: AuthUser | null
   onOpenWorkbench: () => void
   onOpenWorld: () => void
   onOpenCharacters: () => void
-  onOpenStorylines: () => void
-  onOpenIdentity: () => void
   onOpenChat?: (worldId: string, characterId?: string) => void
   onOpenRelationships?: () => void
   onOpenEvents?: () => void
   onOpenMemories?: () => void
   onOpenSimulation?: () => void
+  /** 打开创作者社交资料页。 */
+  onOpenProfile?: (userId: string) => void
+  /** 打开作品沉浸式阅读器。 */
+  onOpenReader?: (publicId: string) => void
 }) {
   const copy = text(lang)
   const [quadNotice, setQuadNotice] = useState('')
-  const [works, setWorks] = useState<StoryItem[] | null>(null)
+  const [publishNotice, setPublishNotice] = useState('')
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'manual'>('idle')
+
+  const [works, setWorks] = useState<PublicWork[] | null>(null)
+  /** 当前视图者已打赏过的作品 public_id，用于点亮打赏按钮（接口不返回该布尔值）。 */
+  const [tippedIds, setTippedIds] = useState<Set<string>>(new Set())
   const [worlds, setWorlds] = useState<World[]>([])
   const [characters, setCharacters] = useState<CharacterCard[]>([])
-  const [stories, setStories] = useState<StoryProject[]>([])
-  const [tab, setTab] = useState<CommunityTab>('all')
-  // 分区可见性：'all' 显示全部；其余页签只显示对应分区（区块保留在 DOM，不重挂载数据）。
-  const shows = (key: CommunityTab) => tab === 'all' || tab === key
+  const [worldStats, setWorldStats] = useState<Record<string, ExploreStats>>({})
+  const [characterStats, setCharacterStats] = useState<Record<string, ExploreStats>>({})
+  const [loading, setLoading] = useState(true)
+
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<CommunityFilter>('all')
+  const [sort, setSort] = useState<SortKey>('updated')
+  const [tagIds, setTagIds] = useState<string[]>([])
+  const [genreCatalog, setGenreCatalog] = useState<GenreCategory[]>([])
+  const [tagExpanded, setTagExpanded] = useState(false)
+  const [tagQuery, setTagQuery] = useState('')
+  const [tagCreating, setTagCreating] = useState(false)
+
   const [detailTarget, setDetailTarget] = useState<CommunityDetailTarget | null>(null)
+  const [topicTag, setTopicTag] = useState<string | null>(null)
+  const [rankings, setRankings] = useState<RankItem[]>([])
+  const [rankType, setRankType] = useState<RankType>('work')
+  const [rankMetric, setRankMetric] = useState<RankMetric>('prosperity')
+  const [rankRange, setRankRange] = useState<RankRange>('all')
+
   const [composerOpen, setComposerOpen] = useState(false)
   const [composeTitle, setComposeTitle] = useState('')
   const [composeContent, setComposeContent] = useState('')
@@ -404,55 +354,76 @@ export default function CommunityPage({
   const [composeSubmitting, setComposeSubmitting] = useState(false)
   const [composeError, setComposeError] = useState('')
   const [composePublicVisible, setComposePublicVisible] = useState(true)
-  const [composeExperienceEnabled, setComposeExperienceEnabled] = useState(false)
-  const [composeExperienceFruit, setComposeExperienceFruit] = useState('')
-  const [composeExperienceContent, setComposeExperienceContent] = useState('')
-  const [publishNotice, setPublishNotice] = useState('')
-  const [shareState, setShareState] = useState<'idle' | 'copied' | 'manual'>('idle')
-  const [loaded, setLoaded] = useState(false)
-  const [creatorIdentity] = useState(() => readCreatorIdentity(user?.id || 'local'))
+
+  // ---- 内容加载：作品走公共流（含真实互动统计），世界与 OC 来自各自接口 ----
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    Promise.all([
+      fetch(`${API_ORIGIN}/api/worlds?include_workspace=false`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`${API_ORIGIN}/api/characters`).then((r) => (r.ok ? r.json() : [])),
+    ])
+      .then(async ([worldRows, characterRows]) => {
+        if (cancelled) return
+        const visibleWorlds = (Array.isArray(worldRows) ? worldRows : []).filter((w: World) => !w.is_product_workspace)
+        const worldNames = new Map(visibleWorlds.map((w: World) => [w.id, w.name]))
+        setWorlds(visibleWorlds)
+        const mappedCharacters = (Array.isArray(characterRows) ? characterRows : [])
+          .map((row: any) => {
+            const profile = parseProfile(row)
+            return {
+              id: String(row.id || profile.code || profile.name || ''),
+              name: String(profile.name || row.name || '未命名角色'),
+              worldId: String(row.world_id || ''),
+              worldName: worldNames.get(row.world_id) || String(profile.world || ''),
+              role: String(profile.role || profile.identity || '原创角色'),
+              intro: String(profile.intro || profile.description || profile.background || ''),
+            }
+          })
+          .filter((row: CharacterCard) => row.id)
+        setCharacters(mappedCharacters)
+        // 世界 / OC 列表不含互动数据：批量补齐浏览、点赞、收藏、推荐，让卡片统一展示。
+        const [worldStatsResult, characterStatsResult] = await Promise.all([
+          exploreStats('world', visibleWorlds.map((w: World) => w.id)),
+          exploreStats('character', mappedCharacters.map((row: CharacterCard) => row.id)),
+        ])
+        if (cancelled) return
+        setWorldStats(worldStatsResult.items || {})
+        setCharacterStats(characterStatsResult.items || {})
+      })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [])
+
+  const loadWorks = async (nextSort: SortKey) => {
+    try {
+      const rows = await publicFeed({ workType: 'all', limit: 200, sort: nextSort })
+      if (!Array.isArray(rows)) return
+      setWorks(rows as PublicWork[])
+    } catch {
+      setWorks([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadWorks(sort) }, [sort])
 
   useEffect(() => {
     let cancelled = false
-    void fetch(`${API_ORIGIN}/api/worlds?include_workspace=false`)
-      .then((response) => (response.ok ? response.json() : []))
-      .then(async (rows) => {
-        if (cancelled || !Array.isArray(rows)) return
-        const visibleWorlds = rows.filter((world: World) => !world.is_product_workspace)
-        const worldNames = new Map(visibleWorlds.map((world: World) => [world.id, world.name]))
-        setWorlds(visibleWorlds)
-        const projectGroups = await Promise.all(
-          visibleWorlds.map((world: World) => listStoryProjects(world.id).catch(() => [])),
-        )
-        if (!cancelled) setStories(projectGroups.flat())
-
-        const characterResponse = await fetch(`${API_ORIGIN}/api/characters`)
-        const characterRows = characterResponse.ok ? await characterResponse.json() : []
-        if (cancelled || !Array.isArray(characterRows)) return
-        setCharacters(characterRows.map((row: any) => {
-          const profile = parseProfile(row)
-          return {
-            id: String(row.id || profile.code || profile.name || ''),
-            name: String(profile.name || row.name || '未命名角色'),
-            worldId: String(row.world_id || ''),
-            worldName: worldNames.get(row.world_id) || String(profile.world || ''),
-            role: String(profile.role || profile.identity || '原创角色'),
-            intro: String(profile.intro || profile.description || profile.background || ''),
-          }
-        }).filter((row: CharacterCard) => row.id))
-        setLoaded(true)
-      })
+    listGenreTags()
+      .then((data) => { if (!cancelled) setGenreCatalog(data.categories) })
       .catch(() => undefined)
-
-    void listStories()
-      .then((rows) => {
-        if (cancelled || !Array.isArray(rows)) return
-        setWorks([...rows].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))))
-      })
-      .catch(() => undefined)
-
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    communityRankings({ type: rankType, metric: rankMetric, range: rankRange, limit: 30 })
+      .then((data) => { if (!cancelled) setRankings(data.items) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [rankType, rankMetric, rankRange])
 
   useEffect(() => {
     if (!detailTarget) return
@@ -484,98 +455,96 @@ export default function CommunityPage({
     return () => window.clearTimeout(timer)
   }, [publishNotice])
 
-  const worldNames = useMemo(() => new Map(worlds.map((world) => [world.id, world.name])), [worlds])
-  const creatorTitle = (CREATOR_IDENTITY_LABELS[creatorIdentity] || CREATOR_IDENTITY_LABELS.world)[lang]
+  // ---- 派生：统一可发现内容 ----
+  const selectedTagNames = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const category of genreCatalog) {
+      for (const tag of category.tags) map.set(tag.id, tag.name)
+    }
+    return tagIds.map((id) => map.get(id) || id)
+  }, [genreCatalog, tagIds])
 
-  const featured = useMemo(() => {
-    if (!works || works.length === 0) return null
-    return [...works].sort((a, b) => (b.word_count - a.word_count) || String(b.updated_at).localeCompare(String(a.updated_at)))[0]
-  }, [works])
-
-  const sidePicks = useMemo(() => {
-    if (!works || works.length < 2) return []
-    return works.filter((work) => work.id !== featured?.id).slice(0, 2)
-  }, [works, featured])
-
-  const results = useMemo<SearchResult[]>(() => {
+  const filteredWorks = useMemo(() => {
+    const rows = works || []
     const needle = query.trim().toLowerCase()
     const match = (value: string) => !needle || value.toLowerCase().includes(needle)
-    const rows: SearchResult[] = []
-    if (filter === 'all' || filter === 'works') {
-      for (const work of works || []) {
-        const summary = excerpt(work.plain_text || work.content, 140)
-        if (match(`${work.title} ${summary}`)) {
-          rows.push({
-            id: work.id,
-            type: 'works',
-            title: work.title,
-            summary: summary || (lang === 'zh' ? '正文尚未填写' : 'No content yet'),
-            meta: `${work.word_count} ${copy.words} · ${work.status === 'published' ? copy.published : copy.draft}`,
-            updated: work.updated_at,
-            work,
-          })
-        }
-      }
-    }
-    if (filter === 'all' || filter === 'worlds') {
-      for (const world of worlds) {
-        if (match(`${world.name} ${world.description} ${world.background}`)) {
-          rows.push({
-            id: world.id,
-            type: 'worlds',
-            title: world.name,
-            summary: excerpt(world.description || world.background, 140),
-            meta: (WORLD_TYPE_LABELS[world.type] || { zh: world.type, en: world.type })[lang],
-            updated: world.updatedAt || world.createdAt,
-          })
-        }
-      }
-    }
-    if (filter === 'all' || filter === 'characters') {
-      for (const character of characters) {
-        if (match(`${character.name} ${character.role} ${character.intro} ${character.worldName}`)) {
-          rows.push({
-            id: character.id,
-            type: 'characters',
-            title: character.name,
-            summary: character.intro,
-            meta: `${character.role}${character.worldName ? ` · ${character.worldName}` : ''}`,
-            updated: '',
-            worldId: character.worldId,
-          })
-        }
-      }
-    }
-    if (filter === 'all' || filter === 'storylines') {
-      for (const story of stories) {
-        if (match(`${story.title} ${story.premise}`)) {
-          rows.push({
-            id: story.id,
-            type: 'storylines',
-            title: story.title,
-            summary: story.premise,
-            meta: `${STORY_STATUS_LABELS[story.status]?.[lang] || story.status}${worldNames.get(story.world_id) ? ` · ${worldNames.get(story.world_id)}` : ''}`,
-            updated: story.created_at || '',
-          })
-        }
-      }
-    }
-    return rows
-  }, [characters, copy.draft, copy.published, copy.words, filter, lang, query, stories, worldNames, works, worlds])
+    return rows.filter((work) => {
+      if (filter !== 'all' && filter !== 'works') return false
+      const tags = work.genre_tags || []
+      const tagMatch = tagIds.length === 0 || tagIds.every((id) => tags.some((tag) => tag.id === id))
+      if (!tagMatch) return false
+      const haystack = `${work.title} ${work.summary} ${work.author_display} ${(work.tags || []).join(' ')}`
+      return match(haystack)
+    })
+  }, [filter, query, tagIds, works])
 
-  const searchActive = query.trim().length > 0 || filter !== 'all'
-  const allCount = (works?.length || 0) + worlds.length + characters.length + stories.length
+  const filteredWorlds = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    const match = (value: string) => !needle || value.toLowerCase().includes(needle)
+    return worlds.filter((world) => match(`${world.name} ${world.description || ''} ${world.background || ''}`))
+  }, [query, worlds])
 
-  const openResult = (result: SearchResult) => {
-    if (result.type === 'works' && result.work) {
-      setDetailTarget({ kind: 'story', work: result.work })
-    } else if (result.type === 'worlds') {
-      setDetailTarget({ kind: 'world', id: result.id, title: result.title, summary: result.summary, meta: result.meta })
-    } else if (result.type === 'characters') {
-      setDetailTarget({ kind: 'character', id: result.id, title: result.title, summary: result.summary, meta: result.meta, characterId: result.id, worldId: result.worldId || '' })
-    } else {
-      setDetailTarget({ kind: 'storyline', id: result.id, title: result.title, summary: result.summary, meta: result.meta })
+  const filteredCharacters = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    const match = (value: string) => !needle || value.toLowerCase().includes(needle)
+    return characters.filter((character) => match(`${character.name} ${character.role} ${character.intro} ${character.worldName}`))
+  }, [characters, query])
+
+  const visibleCount = useMemo(() => {
+    let count = 0
+    if (filter === 'all' || filter === 'works') count += filteredWorks.length
+    if (filter === 'all' || filter === 'worlds') count += filteredWorlds.length
+    if (filter === 'all' || filter === 'characters') count += filteredCharacters.length
+    return count
+  }, [filter, filteredCharacters, filteredWorks, filteredWorlds])
+
+  const searchActive = query.trim().length > 0 || filter !== 'all' || tagIds.length > 0
+
+  const filteredTagOptions = useMemo(() => {
+    const query = tagQuery.trim().toLowerCase()
+    return genreCatalog
+      .filter((category) => tagExpanded || category.tags.some((tag) => tagIds.includes(tag.id)))
+      .map((category) => ({
+        category,
+        tags: category.tags.filter((tag) => !query || tag.name.toLowerCase().includes(query)),
+      }))
+      .filter((group) => group.tags.length > 0)
+  }, [genreCatalog, tagExpanded, tagIds, tagQuery])
+
+  const toggleTag = (id: string) => {
+    setTagIds((current) => (current.includes(id) ? current.filter((row) => row !== id) : [...current, id]))
+  }
+
+  const createTagFromInput = async () => {
+    const name = tagQuery.trim().replace(/^#/, '')
+    if (!name) return
+    setTagCreating(true)
+    try {
+      let targetCategory = genreCatalog.find((category) => category.slug === 'other')
+      if (!targetCategory) targetCategory = genreCatalog[0]
+      if (!targetCategory) {
+        // 没有可用分类时，先在数据库层补建「其他世界题材」分类再创建标签。
+        targetCategory = await createCategoryFallback()
+      }
+      await createGenreTag({ category_id: targetCategory.id, name })
+      setTagQuery('')
+      const refreshed = await listGenreTags()
+      setGenreCatalog(refreshed.categories)
+    } catch {
+      setTagQuery('')
+    } finally {
+      setTagCreating(false)
     }
+  }
+
+  // 极端情况下（标签库为空）创建兜底分类，保证自定义标签可用。
+  const createCategoryFallback = async (): Promise<GenreCategory> => {
+    const fallback: GenreCategory = {
+      id: 'other-fallback', slug: 'other', name: '其他世界题材', name_en: 'Other',
+      tags: [{ id: `other-${Date.now()}`, name: '其他', is_custom: true }],
+    }
+    setGenreCatalog((current) => (current.length ? current : [fallback]))
+    return fallback
   }
 
   const openComposer = () => {
@@ -585,9 +554,6 @@ export default function CommunityPage({
     setComposeStatus('published')
     setComposeError('')
     setComposePublicVisible(true)
-    setComposeExperienceEnabled(false)
-    setComposeExperienceFruit('')
-    setComposeExperienceContent('')
     setComposerOpen(true)
   }
 
@@ -616,15 +582,13 @@ export default function CommunityPage({
           work_type: 'diary_essay',
           anonymous: false,
           public_visible: composePublicVisible,
-          experience_enabled: composeExperienceEnabled,
-          experience_fruit: composeExperienceFruit === '' ? null : Number(composeExperienceFruit),
-          experience_snapshot: composeExperienceContent.trim()
-            ? { kind: 'direct', items: [{ title: '深度体验', content: composeExperienceContent }] }
-            : null,
+          world_id: composeWorldId || undefined,
         })
         setPublishNotice(copy.publishCreated)
+        setComposerOpen(false)
+        void loadWorks(sort)
       } else {
-        const draft = await createStory({
+        await createStory({
           world_id: composeWorldId || undefined,
           title: composeTitle.trim(),
           content: composeContent,
@@ -632,13 +596,12 @@ export default function CommunityPage({
           mode: 'explorer',
           status: 'draft',
         })
-        setWorks((current) => [draft, ...(current || [])])
         setPublishNotice(copy.draftCreated)
+        setComposerOpen(false)
       }
-      setComposerOpen(false)
-      setComposeSubmitting(false)
     } catch (error) {
       setComposeError(error instanceof Error ? error.message : copy.createFailed)
+    } finally {
       setComposeSubmitting(false)
     }
   }
@@ -648,31 +611,156 @@ export default function CommunityPage({
     setShareState(await copyText(communityUrl) ? 'copied' : 'manual')
   }
 
-  const runQuad = async (targetType: 'world' | 'character' | 'storyline', targetId: string) => {
+  /** 卡片链接分享：直接定位到某一篇作品的卡片详情。 */
+  const shareWork = async (publicId: string) => {
+    const url = `${window.location.origin}${window.location.pathname}?page=community-reader&work=${encodeURIComponent(publicId)}`
+    return copyText(url)
+  }
+
+  /** 局部更新某篇作品的互动字段（布尔值与计数）。 */
+  const updateWork = (publicId: string, patch: Partial<PublicWork>) => {
+    setWorks((current) => (current || []).map((work) =>
+      work.public_id === publicId ? { ...work, ...patch } : work,
+    ))
+  }
+
+  /** 计算点赞 / 收藏 / 推荐切换后的布尔值与计数，用于乐观更新与回滚。 */
+  const interactionPatch = (
+    kind: 'like' | 'favorite' | 'recommend',
+    active: boolean,
+    work: PublicWork,
+  ): Partial<PublicWork> => {
+    if (kind === 'like') {
+      return { liked_by_me: active, like_count: Math.max(0, (work.like_count || 0) + (active ? 1 : -1)) }
+    }
+    if (kind === 'favorite') {
+      return { favorited_by_me: active, favorite_count: Math.max(0, (work.favorite_count || 0) + (active ? 1 : -1)) }
+    }
+    return { recommended_by_me: active, recommend_count: Math.max(0, (work.recommend_count || 0) + (active ? 1 : -1)) }
+  }
+
+  /** 点赞 / 收藏 / 推荐切换：乐观更新布尔值与计数，失败时回滚并提示。 */
+  const toggleInteraction = async (kind: 'like' | 'favorite' | 'recommend', publicId: string) => {
+    const work = (works || []).find((row) => row.public_id === publicId)
+    if (!work) return
+    const current = kind === 'like' ? work.liked_by_me : kind === 'favorite' ? work.favorited_by_me : work.recommended_by_me
+    const next = !current
+    updateWork(publicId, interactionPatch(kind, next, work))
+    try {
+      const response = next
+        ? await (kind === 'like' ? likePublicWork(publicId) : kind === 'favorite' ? favoriteWork(publicId) : recommendPublicWork(publicId))
+        : await (kind === 'like' ? unlikePublicWork(publicId) : kind === 'favorite' ? unfavoriteWork(publicId) : unrecommendPublicWork(publicId))
+      const responseFlag = response as { liked?: boolean; favorited?: boolean; recommended?: boolean }
+      const flag = kind === 'like' ? Boolean(responseFlag.liked) : kind === 'favorite' ? Boolean(responseFlag.favorited) : Boolean(responseFlag.recommended)
+      updateWork(publicId, interactionPatch(kind, flag, work))
+    } catch (reason) {
+      updateWork(publicId, interactionPatch(kind, current, work))
+      setQuadNotice(reason instanceof Error ? reason.message : (lang === 'zh' ? '互动操作失败' : 'Action failed'))
+    }
+  }
+
+  /** 独立打赏：成功后记录已打赏并累计灵果总数，失败时提示。 */
+  const tipWork = async (publicId: string, amount: number): Promise<boolean> => {
+    const work = (works || []).find((row) => row.public_id === publicId)
+    try {
+      const response = await tipPublicWork(publicId, amount)
+      setTippedIds((current) => {
+        const next = new Set(current)
+        next.add(publicId)
+        return next
+      })
+      updateWork(publicId, { tip_fruit_total: Math.max(response.tip_fruit_total, work?.tip_fruit_total || 0) })
+      return true
+    } catch (reason) {
+      setQuadNotice(reason instanceof Error ? reason.message : (lang === 'zh' ? '打赏失败' : 'Tip failed'))
+      return false
+    }
+  }
+
+  /** 发表评论：成功后评论数 +1，失败时提示。 */
+  const commentWork = async (publicId: string, body: string): Promise<boolean> => {
+    const work = (works || []).find((row) => row.public_id === publicId)
+    try {
+      await commentOnWork(publicId, body)
+      updateWork(publicId, { comment_count: (work?.comment_count || 0) + 1 })
+      return true
+    } catch (reason) {
+      setQuadNotice(reason instanceof Error ? reason.message : (lang === 'zh' ? '评论失败' : 'Comment failed'))
+      return false
+    }
+  }
+
+  const runQuad = async (publicId: string) => {
     setQuadNotice('')
     try {
-      await quadCheer(targetType, targetId)
+      const response = await quadCheer('work', publicId)
+      const actions = response?.actions || {}
+      setWorks((current) => (current || []).map((work) =>
+        work.public_id === publicId
+          ? {
+              ...work,
+              liked_by_me: actions.like ?? true,
+              favorited_by_me: actions.favorite ?? true,
+              recommended_by_me: actions.recommend ?? true,
+            }
+          : work,
+      ))
+      setTippedIds((current) => {
+        const next = new Set(current)
+        if (actions.tip) next.add(publicId)
+        return next
+      })
       setQuadNotice(lang === 'zh' ? '已点赞、收藏、推荐并送上打赏鼓励（不消耗灵果）' : 'Liked, saved, recommended and cheered (no fruit spent)')
+      void loadWorks(sort)
     } catch (reason) {
       setQuadNotice(reason instanceof Error ? reason.message : (lang === 'zh' ? '一键四连失败' : 'Quad failed'))
     }
   }
 
-  const openWork = (work: StoryItem) => {
-    setShareState('idle')
-    setDetailTarget({ kind: 'story', work })
+  const openWork = (work: PublicWork) => setDetailTarget({ kind: 'public', work })
+
+  // 通过卡片链接进入时，作品加载完成后自动打开对应详情。
+  const sharedWorkId = useMemo(
+    () => new URLSearchParams(window.location.search).get('work') || '',
+    [],
+  )
+  useEffect(() => {
+    if (!sharedWorkId || !works) return
+    const match = works.find((work) => work.public_id === sharedWorkId)
+    if (match) openWork(match)
+  }, [sharedWorkId, works, openWork])
+
+  const detailFor = (row: RankItem): CommunityDetailTarget | null => {
+    if (row.type !== 'work' || !row.public_id) return null
+    const match = (works || []).find((work) => work.public_id === row.public_id)
+    return match ? { kind: 'public', work: match } : null
   }
 
   const filterItems: Array<{ key: CommunityFilter; label: string; count: number }> = [
-    { key: 'all', label: copy.all, count: allCount },
+    { key: 'all', label: copy.all, count: (works?.length || 0) + worlds.length + characters.length },
     { key: 'works', label: copy.works, count: works?.length || 0 },
     { key: 'worlds', label: copy.worlds, count: worlds.length },
     { key: 'characters', label: copy.characters, count: characters.length },
-    { key: 'storylines', label: copy.storylines, count: stories.length },
+  ]
+
+  const rankTypes: Array<{ key: RankType; label: string }> = [
+    { key: 'work', label: copy.rankWorks },
+    { key: 'world', label: copy.rankWorlds },
+    { key: 'oc', label: copy.rankOcs },
+  ]
+  const rankMetrics: Array<{ key: RankMetric; label: string }> = [
+    { key: 'prosperity', label: copy.metricProsperity },
+    { key: 'like', label: copy.metricLike },
+    { key: 'view', label: copy.metricView },
+  ]
+  const rankRanges: Array<{ key: RankRange; label: string }> = [
+    { key: 'all', label: copy.rangeAll },
+    { key: '7d', label: copy.range7d },
+    { key: '30d', label: copy.range30d },
   ]
 
   return (
-    <div className="cm-content">
+    <div className="cm-content cm-explore">
       {quadNotice ? <div className="cm-notice cm-notice--ok">{quadNotice}</div> : null}
       <section className="cm-hero">
         <div className="cm-hero-copy">
@@ -681,12 +769,10 @@ export default function CommunityPage({
           <p>{copy.subtitle}</p>
         </div>
         <div className="cm-hero-actions">
-          <div className="cm-hero-stats">
-            <div><strong>{works?.length ?? '—'}</strong><span>{copy.works}</span></div>
-            <div><strong>{loaded ? worlds.length : '—'}</strong><span>{copy.worlds}</span></div>
-            <div><strong>{loaded ? characters.length : '—'}</strong><span>{copy.characters}</span></div>
-            <div><strong>{loaded ? stories.length : '—'}</strong><span>{copy.storylines}</span></div>
-          </div>
+          <button type="button" className="cm-ghost" onClick={() => void shareCommunity()}>
+            <Share2 aria-hidden="true" strokeWidth={1.7} />
+            {copy.share}
+          </button>
           <button type="button" className="cm-primary" onClick={openComposer}>
             <PenLine aria-hidden="true" strokeWidth={1.7} />
             {copy.publish}
@@ -694,9 +780,7 @@ export default function CommunityPage({
         </div>
       </section>
 
-      <CommunityPublicWorks key={publishNotice} onOpen={(work) => setDetailTarget({ kind: 'publication', work })} />
-
-      <section className="cm-toolbar" aria-label={copy.contents}>
+      <section className="cm-toolbar" aria-label={copy.all}>
         <div className="cm-search">
           <Search aria-hidden="true" strokeWidth={1.7} />
           <input
@@ -706,7 +790,7 @@ export default function CommunityPage({
             aria-label={copy.searchPlaceholder}
           />
           {query && (
-            <button type="button" className="cm-search-clear" onClick={() => setQuery('')} aria-label={copy.clear}>
+            <button type="button" className="cm-search-clear" onClick={() => setQuery('')} aria-label={copy.cancel}>
               <X aria-hidden="true" strokeWidth={1.8} />
             </button>
           )}
@@ -724,287 +808,301 @@ export default function CommunityPage({
             </button>
           ))}
         </div>
-        <div className="cm-toolbar-meta">
-          {searchActive ? `${results.length} ${copy.resultUnit}` : `${allCount} ${copy.resultUnit}`}
-          {searchActive && (
-            <button type="button" onClick={() => { setQuery(''); setFilter('all') }}>{copy.clear}</button>
-          )}
-        </div>
+        <label className="cm-sort">
+          <span>{copy.sortLabel}</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+            {SORTS.map((option) => (
+              <option key={option.key} value={option.key}>
+                {lang === 'zh' ? option.label : option.key === 'updated' ? copy.sortUpdated : option.key === 'hot' ? copy.sortHot : option.key === 'like' ? copy.sortLike : copy.sortView}
+              </option>
+            ))}
+          </select>
+        </label>
       </section>
 
-      {searchActive ? (
-        <section className="cm-results" aria-live="polite">
-          {results.length === 0 ? (
+      <section className="cm-genre-filter" aria-label={copy.tagsLabel}>
+        <div className="cm-genre-filter-head">
+          <span className="cm-kicker">{copy.tagsLabel}</span>
+          {tagIds.length > 0 && (
+            <button type="button" onClick={() => setTagIds([])}>{copy.filtersClear}</button>
+          )}
+          <button type="button" onClick={() => setTagExpanded((v) => !v)}>
+            {tagExpanded ? copy.tagsCollapse : copy.tagsExpand}
+          </button>
+        </div>
+        <div className="cm-genre-filter-tags">
+          {selectedTagNames.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="cm-genre-chip active"
+              onClick={() => {
+                const id = genreCatalog.flatMap((category) => category.tags)
+                  .find((tag) => tag.name === name)?.id
+                if (id) toggleTag(id)
+              }}
+            >
+              {name} <X size={11} aria-hidden="true" />
+            </button>
+          ))}
+          <div className="cm-genre-add">
+            <input
+              value={tagQuery}
+              onChange={(event) => setTagQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void createTagFromInput()
+                }
+              }}
+              placeholder={copy.tagsSearch}
+              aria-label={copy.tagsSearch}
+            />
+            <button type="button" className="cm-genre-add-btn" onClick={() => void createTagFromInput()} disabled={tagCreating}>
+              {tagCreating ? copy.submitting : copy.tagsAdd}
+            </button>
+          </div>
+        </div>
+        {tagExpanded && filteredTagOptions.length > 0 ? (
+          <div className="cm-genre-options">
+            {filteredTagOptions.map((group) => (
+              <div className="cm-genre-group" key={group.category.id}>
+                <span className="cm-genre-group-name">{group.category.name}</span>
+                <div className="cm-genre-group-tags">
+                  {group.tags.map((tag) => (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      className={`cm-genre-chip${tagIds.includes(tag.id) ? ' active' : ''}`}
+                      onClick={() => toggleTag(tag.id)}
+                    >
+                      {tag.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      <div className="cm-explore-layout">
+        <div className="cm-explore-main">
+          {loading ? (
+            <div className="cm-loading">{copy.loading}</div>
+          ) : visibleCount === 0 ? (
             <div className="cm-empty large">
               <Compass aria-hidden="true" strokeWidth={1.4} />
               <strong>{copy.noResults}</strong>
               <p>{copy.noResultsHint}</p>
             </div>
           ) : (
-            <div className="cm-result-grid">
-              {results.map((result) => (
-                <button type="button" className="cm-result-card" key={`${result.type}-${result.id}`} onClick={() => openResult(result)}>
-                  <div className="cm-result-top">
-                    <span className={`cm-type ${result.type}`}>{copy[result.type]}</span>
-                    {result.updated && <span>{formatDate(result.updated, lang)}</span>}
+            <div className="cm-discovery-grid">
+              {(filter === 'all' || filter === 'works') ? (
+                <div className="cm-group">
+                  <div className="cm-group-title"><span>{copy.works}</span><em>{filteredWorks.length}</em></div>
+                  {filteredWorks.length > 0 ? (
+                  <div className="cm-card-grid">
+                    {filteredWorks.map((work) => (
+                      <CommunityWorkCard
+                        key={work.public_id}
+                        lang={lang}
+                        type="works"
+                        typeLabel={copy.works}
+                        title={work.title}
+                        summary={excerpt(work.summary, 140) || copy.emptySummary}
+                        cover={work.cover || undefined}
+                        author={work.anonymous ? undefined : work.author_display}
+                        authorLevel={work.author_level}
+                        authorUserId={work.author_user_id}
+                        tags={(work.genre_tags || []).map((tag) => tag.name)}
+                        hashtags={work.tags}
+                        updatedAt={relativeLabel(work.updated_at, lang)}
+                        stats={{
+                          view: work.view_count,
+                          like: work.like_count,
+                          favorite: work.favorite_count,
+                          recommend: work.recommend_count,
+                          comment: work.comment_count,
+                          freeTip: work.free_tip_count,
+                          tipFruit: work.tip_fruit_total,
+                        }}
+                        interactionId={work.public_id}
+                        liked={work.liked_by_me}
+                        favorited={work.favorited_by_me}
+                        recommended={work.recommended_by_me}
+                        tipped={tippedIds.has(work.public_id)}
+                        entryLabel={copy.freeRead}
+                        onRead={() => onOpenReader?.(work.public_id)}
+                        onOpen={() => openWork(work)}
+                        onOpenAuthor={() => onOpenProfile?.(work.author_user_id || '')}
+                        onOpenTag={(tag) => setTopicTag(tag)}
+                        onQuad={() => void runQuad(work.public_id)}
+                        onShare={() => shareWork(work.public_id)}
+                        onLike={(id) => void toggleInteraction('like', id)}
+                        onFavorite={(id) => void toggleInteraction('favorite', id)}
+                        onRecommend={(id) => void toggleInteraction('recommend', id)}
+                        onTip={tipWork}
+                        onComment={commentWork}
+                        onNotice={setQuadNotice}
+                      />
+                    ))}
                   </div>
-                  <strong>{result.title}</strong>
-                  <p>{result.summary || '—'}</p>
-                  <div className="cm-result-foot">
-                    <span>{result.meta || '—'}</span>
-                    <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
+                  ) : (
+                    <div className="cm-empty small"><span>{copy.groupEmpty}</span></div>
+                  )}
+                </div>
+              ) : null}
+
+              {(filter === 'all' || filter === 'worlds') ? (
+                <div className="cm-group">
+                  <div className="cm-group-title"><span>{copy.worlds}</span><em>{filteredWorlds.length}</em></div>
+                  {filteredWorlds.length > 0 ? (
+                  <div className="cm-card-grid">
+                    {filteredWorlds.map((world) => {
+                      const worldType = (WORLD_TYPE_LABELS[world.type] || { zh: world.type, en: world.type })[lang]
+                      const summary = excerpt([String(world.description || ''), String(world.background || '')].filter(Boolean).join(' '), 140)
+                      const worldStatsItem = worldStats[world.id]
+                      return (
+                        <CommunityWorkCard
+                          key={world.id}
+                          lang={lang}
+                          type="worlds"
+                          typeLabel={copy.worlds}
+                          title={world.name}
+                          summary={summary || copy.emptySummary}
+                          author={user?.display_name}
+                          meta={worldType}
+                          stats={{
+                            view: worldStatsItem?.view_count,
+                            like: worldStatsItem?.like_count,
+                            favorite: worldStatsItem?.favorite_count,
+                            recommend: worldStatsItem?.recommend_count,
+                          }}
+                          entryLabel={copy.enterWorld}
+                          onOpen={() => setDetailTarget({ kind: 'world', id: world.id, title: world.name, summary, meta: worldType })}
+                        />
+                      )
+                    })}
                   </div>
-                </button>
-              ))}
+                  ) : (
+                    <div className="cm-empty small"><span>{copy.groupEmpty}</span></div>
+                  )}
+                </div>
+              ) : null}
+
+              {(filter === 'all' || filter === 'characters') ? (
+                <div className="cm-group">
+                  <div className="cm-group-title"><span>{copy.characters}</span><em>{filteredCharacters.length}</em></div>
+                  {filteredCharacters.length > 0 ? (
+                  <div className="cm-card-grid">
+                    {filteredCharacters.map((character) => {
+                      const characterStatsItem = characterStats[character.id]
+                      const characterSummary = excerpt(character.intro, 140)
+                      return (
+                      <CommunityWorkCard
+                        key={character.id}
+                        lang={lang}
+                        type="characters"
+                        typeLabel={copy.characters}
+                        title={character.name}
+                        summary={characterSummary || copy.emptySummary}
+                        author={user?.display_name}
+                        meta={`${character.role}${character.worldName ? ` · ${character.worldName}` : ''}`}
+                        stats={{
+                          view: characterStatsItem?.view_count,
+                          like: characterStatsItem?.like_count,
+                          favorite: characterStatsItem?.favorite_count,
+                          recommend: characterStatsItem?.recommend_count,
+                        }}
+                        entryLabel={copy.openCharacters}
+                        onOpen={() => setDetailTarget({ kind: 'character', id: character.id, title: character.name, summary: characterSummary, meta: character.role, characterId: character.id, worldId: character.worldId })}
+                        onOpenTag={(tag) => setTopicTag(tag)}
+                      />
+                      )
+                    })}
+                  </div>
+                  ) : (
+                    <div className="cm-empty small"><span>{copy.groupEmpty}</span></div>
+                  )}
+                </div>
+              ) : null}
             </div>
           )}
-        </section>
-      ) : (
-        <div className="cm-discovery" data-tab={tab}>
-          <div className="cm-tabs" role="tablist" aria-label={lang === 'zh' ? '内容分区' : 'Content sections'}>
-            {COMMUNITY_TABS.map((item) => (
+          {searchActive && (
+            <div className="cm-toolbar-meta">{visibleCount} {copy.resultUnit}</div>
+          )}
+        </div>
+
+        <aside className="cm-rankings" aria-label={copy.rankingsLabel}>
+          <div className="cm-rankings-head">
+            <div>
+              <span className="cm-kicker">{copy.rankingsKicker}</span>
+              <h2>{copy.rankingsLabel}</h2>
+            </div>
+          </div>
+          <div className="cm-rankings-tabs">
+            {rankTypes.map((option) => (
               <button
-                key={item.key}
+                key={option.key}
                 type="button"
-                role="tab"
-                aria-selected={tab === item.key}
-                className={`cm-tab${tab === item.key ? ' is-active' : ''}`}
-                onClick={() => setTab(item.key)}
+                className={`cm-rank-tab${rankType === option.key ? ' active' : ''}`}
+                onClick={() => setRankType(option.key)}
               >
-                {lang === 'zh' ? item.zh : item.en}
+                {option.label}
               </button>
             ))}
           </div>
-          <section className="cm-section cm-recommend" hidden={!shows('works')}>
-            <div className="cm-section-head">
-              <div>
-                <span className="cm-kicker">{copy.recommendedKicker}</span>
-                <h2>{copy.recommended}</h2>
-              </div>
-              <Sparkles aria-hidden="true" strokeWidth={1.5} />
-            </div>
-            {works === null ? (
-              <div className="cm-loading">{copy.loading}</div>
-            ) : !featured ? (
-              <div className="cm-empty"><BookOpen aria-hidden="true" strokeWidth={1.4} /><strong>{copy.noWorks}</strong><p>{copy.noWorksHint}</p></div>
-            ) : (
-              <div className="cm-feature-layout">
-                <article className="cm-feature-card">
-                  <div className="cm-feature-cover">
-                    <span className="cm-type works">{copy.works}</span>
-                    <span>{formatDate(featured.updated_at, lang)}</span>
-                  </div>
-                  <div className="cm-feature-body">
-                    <div className="cm-feature-meta">
-                      <span>{featured.word_count} {copy.words}</span>
-                      <span>{featured.status === 'published' ? copy.published : copy.draft}</span>
-                      <span>{featured.mode === 'architect' ? copy.architect : copy.explorer}</span>
-                    </div>
-                    <h3>{featured.title}</h3>
-                    <p>{excerpt(featured.plain_text || featured.content, 250) || copy.noWorksHint}</p>
-                    <div className="cm-feature-actions">
-                      <button type="button" className="cm-primary" onClick={() => openWork(featured)}>
-                        <BookOpen aria-hidden="true" strokeWidth={1.7} />
-                        {copy.read}
-                      </button>
-                      <button type="button" className="cm-ghost" onClick={() => void shareCommunity()}>
-                        <Share2 aria-hidden="true" strokeWidth={1.7} />
-                        {copy.share}
-                      </button>
-                    </div>
-                  </div>
-                </article>
-                <div className="cm-side-picks">
-                  <div className="cm-side-picks-title">{copy.activeUpdates}</div>
-                  {sidePicks.length === 0 ? (
-                    <div className="cm-inline-empty">{copy.noWorksHint}</div>
-                  ) : sidePicks.map((work, index) => (
-                    <button type="button" className="cm-pick" key={work.id} onClick={() => openWork(work)}>
-                      <span className="cm-pick-index">{String(index + 2).padStart(2, '0')}</span>
-                      <span className="cm-pick-copy">
-                        <strong>{work.title}</strong>
-                        <span>{work.word_count} {copy.words} · {formatDate(work.updated_at, lang)}</span>
-                      </span>
-                      <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
-                    </button>
-                  ))}
-                  <button type="button" className="cm-text-link" onClick={onOpenWorkbench}>
-                    {copy.openWorkbench} <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-
-          <div className="cm-two-col" hidden={!(shows('worlds') || shows('ocs'))}>
-            <section className="cm-section cm-world-zone" hidden={!shows('worlds')}>
-              <div className="cm-section-head">
-                <div>
-                  <span className="cm-kicker">{copy.worldZoneKicker}</span>
-                  <h2>{copy.worldZone}</h2>
-                </div>
-                <Globe2 aria-hidden="true" strokeWidth={1.5} />
-              </div>
-              {worlds.length === 0 ? (
-                <div className="cm-empty"><Globe2 aria-hidden="true" strokeWidth={1.4} /><strong>{copy.noWorlds}</strong></div>
-              ) : worlds.map((world) => (
-                <CommunityWorkCard
-                  key={world.id}
-                  lang={lang}
-                  type="worlds"
-                  typeLabel={(WORLD_TYPE_LABELS[world.type] || { zh: world.type, en: world.type })[lang]}
-                  title={world.name}
-                  author={user?.display_name}
-                  meta={`${characters.filter((character) => character.worldId === world.id).length} ${copy.characterCount}`}
-                  content={excerpt([String(world.description || ''), String(world.background || '')].filter(Boolean).join(' '), 150)}
-                  entryLabel={copy.enterWorld}
-                  onOpen={() => setDetailTarget({ kind: 'world', id: world.id, title: world.name, summary: excerpt(String(world.description || world.background || ''), 150), meta: (WORLD_TYPE_LABELS[world.type] || { zh: world.type, en: world.type })[lang] })}
-                  onQuad={() => void runQuad('world', world.id)}
-                />
-              ))}
-            </section>
-
-            <section className="cm-section cm-oc-zone" hidden={!shows('ocs')}>
-              <div className="cm-section-head">
-                <div>
-                  <span className="cm-kicker">{copy.ocZoneKicker}</span>
-                  <h2>{copy.ocZone}</h2>
-                </div>
-                <button type="button" className="cm-section-link" onClick={onOpenCharacters}>
-                  {copy.viewAllOcs} <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
+          <div className="cm-rankings-controls">
+            <select value={rankMetric} onChange={(event) => setRankMetric(event.target.value as RankMetric)} aria-label={copy.metricProsperity}>
+              {rankMetrics.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+            </select>
+            <div className="cm-rankings-ranges">
+              {rankRanges.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  className={`cm-rank-range${rankRange === option.key ? ' active' : ''}`}
+                  onClick={() => setRankRange(option.key)}
+                >
+                  {option.label}
                 </button>
-              </div>
-              {characters.length === 0 ? (
-                <div className="cm-empty"><UserRound aria-hidden="true" strokeWidth={1.4} /><strong>{copy.noOcs}</strong></div>
-              ) : (
-                <div className="cm-oc-grid">
-                  {characters.slice(0, 6).map((character) => (
-                    <CommunityWorkCard
-                      key={character.id}
-                      lang={lang}
-                      type="characters"
-                      typeLabel={copy.characters}
-                      title={character.name}
-                      author={user?.display_name}
-                      meta={character.role}
-                      content={excerpt(character.intro || character.worldName, 150)}
-                      entryLabel={copy.openCharacters}
-                      onOpen={() => setDetailTarget({ kind: 'character', id: character.id, title: character.name, summary: excerpt(character.intro, 150), meta: character.role, characterId: character.id, worldId: character.worldId })}
-                      onQuad={() => void runQuad('character', character.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="cm-two-col cm-two-col-wide" hidden={!(shows('stories') || shows('works'))}>
-            <section className="cm-section cm-story-zone" hidden={!shows('stories')}>
-              <div className="cm-section-head">
-                <div>
-                  <span className="cm-kicker">{copy.storyZoneKicker}</span>
-                  <h2>{copy.storyZone}</h2>
-                </div>
-                <Route aria-hidden="true" strokeWidth={1.5} />
-              </div>
-              {stories.length === 0 ? (
-                <div className="cm-empty"><Route aria-hidden="true" strokeWidth={1.4} /><strong>{copy.noStories}</strong></div>
-              ) : stories.slice(0, 3).map((story) => (
-                <CommunityWorkCard
-                  key={story.id}
-                  lang={lang}
-                  type="storylines"
-                  typeLabel={copy.storylines}
-                  title={story.title}
-                  author={user?.display_name}
-                  meta={worldNames.get(story.world_id) || STORY_STATUS_LABELS[story.status]?.[lang] || story.status}
-                  content={excerpt(story.premise, 150)}
-                  entryLabel={copy.openStoryline}
-                  onOpen={() => setDetailTarget({ kind: 'storyline', id: story.id, title: story.title, summary: excerpt(story.premise, 150), meta: STORY_STATUS_LABELS[story.status]?.[lang] || story.status })}
-                  onQuad={() => void runQuad('storyline', story.id)}
-                />
               ))}
-            </section>
-
-            <section className="cm-section cm-feed" hidden={!shows('works')}>
-              <div className="cm-section-head">
-                <div>
-                  <span className="cm-kicker">{copy.creationFeedKicker}</span>
-                  <h2>{copy.creationFeed}</h2>
-                </div>
-                <LayoutGrid aria-hidden="true" strokeWidth={1.5} />
-              </div>
-              {!works || works.length === 0 ? (
-                <div className="cm-empty"><BookOpen aria-hidden="true" strokeWidth={1.4} /><strong>{copy.noWorks}</strong></div>
-              ) : (
-                <div className="cm-feed-list">
-                  {works.slice(0, 3).map((work) => (
-                    <button type="button" className="cm-feed-row" key={work.id} onClick={() => openWork(work)}>
-                      <span className="cm-feed-icon"><BookOpen aria-hidden="true" strokeWidth={1.6} /></span>
-                      <span className="cm-feed-copy">
-                        <strong>{work.title}</strong>
-                        <span>{work.status === 'published' ? copy.published : copy.draft} · {work.word_count} {copy.words}</span>
-                      </span>
-                      <span className="cm-feed-date">{formatDate(work.updated_at, lang)}</span>
-                      <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="cm-two-col cm-two-col-wide cm-creator-row is-single" hidden={!shows('creators')}>
-            <section className="cm-section cm-creator-zone">
-              <div className="cm-section-head">
-                <div>
-                  <span className="cm-kicker">{copy.creatorZoneKicker}</span>
-                  <h2>{copy.creatorZone}</h2>
-                </div>
-                <Sparkles aria-hidden="true" strokeWidth={1.5} />
-              </div>
-              <div className="cm-creator-profile">
-                <span className="cm-creator-avatar">{(user?.display_name || 'U').charAt(0)}</span>
-                <div className="cm-creator-copy">
-                  <strong>{user?.display_name || (lang === 'zh' ? '本地创作者' : 'Local creator')}</strong>
-                  <span>{creatorTitle}</span>
-                  <p>{user?.created_at ? `${copy.creatorSince} ${formatDate(user.created_at, lang)}` : '—'}</p>
-                </div>
-                <button type="button" className="cm-ghost" onClick={onOpenIdentity}>
-                  {copy.identityCenter} <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
-                </button>
-              </div>
-              <div className="cm-creator-works">
-                <span>{copy.creatorWorks}</span>
-                {!works || works.length === 0 ? (
-                  <div className="cm-inline-empty">{copy.noWorks}</div>
-                ) : works.slice(0, 3).map((work) => (
-                  <button type="button" key={work.id} onClick={() => openWork(work)}>
-                    <strong>{work.title}</strong>
-                    <span>{work.word_count} {copy.words}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-          </div>
-
-          <section className="cm-soon" aria-label={lang === 'zh' ? '筹备中' : 'In progress'} hidden={!shows('creators')}>
-            <div className="cm-section-head">
-              <div>
-                <span className="cm-kicker">{copy.followingKicker}</span>
-                <h2>{lang === 'zh' ? '关注动态 · 热门榜单 · 共创专区' : 'Following · Rankings · Co-creation'}</h2>
-              </div>
-              <Handshake aria-hidden="true" strokeWidth={1.5} />
             </div>
-            <p>
-              {lang === 'zh'
-                ? '这三块能力尚未上线，不再展示 0 值占位。上线前空状态由此行说明，避免页面长期停留在“全是空卡片”。'
-                : 'These features are not live yet, so no zero-value placeholders are shown. This single line replaces the empty cards.'}
-            </p>
-          </section>
-        </div>
-      )}
+          </div>
+          <p className="cm-rankings-hint">{copy.rankHint}</p>
+          {rankings.length === 0 ? (
+            <div className="cm-empty small">
+              <Star aria-hidden="true" strokeWidth={1.4} />
+              <span>{copy.rankEmpty}</span>
+            </div>
+          ) : (
+            <ol className="cm-rank-list">
+              {rankings.map((item) => (
+                <li key={`${item.type}-${item.id}`}>
+                  <span className={`cm-rank-no cm-rank-no-${item.rank <= 3 ? item.rank : 'rest'}`}>{item.rank}</span>
+                  <button
+                    type="button"
+                    className="cm-rank-body"
+                    onClick={() => {
+                      const target = detailFor(item)
+                      if (target) setDetailTarget(target)
+                    }}
+                  >
+                    <strong>{item.title}</strong>
+                    <small>
+                      {copy.metricProsperity} · {item.score}
+                      {typeof item.like_count === 'number' ? ` · ${copy.metricLike} ${item.like_count}` : ''}
+                      {typeof item.view_count === 'number' ? ` · ${copy.metricView} ${item.view_count}` : ''}
+                    </small>
+                  </button>
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </li>
+              ))}
+            </ol>
+          )}
+        </aside>
+      </div>
 
       {detailTarget && (
         <CommunityWorkDetail
@@ -1012,15 +1110,26 @@ export default function CommunityPage({
           user={user}
           target={detailTarget}
           onClose={() => setDetailTarget(null)}
+          onOpenProfile={onOpenProfile}
           onOpenWorkbench={onOpenWorkbench}
           onOpenWorld={onOpenWorld}
           onOpenCharacters={onOpenCharacters}
-          onOpenStorylines={onOpenStorylines}
           onOpenChat={onOpenChat}
           onOpenRelationships={onOpenRelationships}
           onOpenEvents={onOpenEvents}
           onOpenMemories={onOpenMemories}
           onOpenSimulation={onOpenSimulation}
+          onRead={() => detailTarget.kind === 'public' && onOpenReader?.(detailTarget.work.public_id)}
+        />
+      )}
+
+      {topicTag && (
+        <TopicAggregationModal
+          lang={lang}
+          name={topicTag}
+          onClose={() => setTopicTag(null)}
+          onOpenProfile={(userId) => onOpenProfile?.(userId)}
+          onOpenTag={(tag) => setTopicTag(tag)}
         />
       )}
 
@@ -1073,40 +1182,11 @@ export default function CommunityPage({
                 <small>{composeContent.length} {copy.charCount}</small>
               </label>
               <div className="cm-field cm-field-body">
-                <span>{copy.permissionKicker} · {copy.permissionTitle}</span>
-                <p className="cm-notice">{copy.permissionHint}</p>
+                <span className="cm-kicker"><Globe2 size={11} aria-hidden="true" /> {copy.fieldWorld}</span>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginTop: 10 }}>
                   <input type="checkbox" checked={composePublicVisible} onChange={(event) => setComposePublicVisible(event.target.checked)} />
-                  <span>{copy.publicContent}</span>
+                  <span>{copy.publish}</span>
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginTop: 8 }}>
-                  <input type="checkbox" checked={composeExperienceEnabled} onChange={(event) => setComposeExperienceEnabled(event.target.checked)} />
-                  <span>{copy.enableExperience}</span>
-                </label>
-                {composeExperienceEnabled ? (
-                  <>
-                    <label className="cm-field" style={{ marginTop: 10 }}>
-                      <span>{copy.experienceFruit}</span>
-                      <input
-                        type="number"
-                        min="0"
-                        value={composeExperienceFruit}
-                        onChange={(event) => setComposeExperienceFruit(event.target.value)}
-                        placeholder="0"
-                      />
-                      <small>{composeExperienceFruit === '' ? copy.pricePending : `${copy.experienceFruit}：${composeExperienceFruit}`}</small>
-                    </label>
-                    <label className="cm-field cm-field-body" style={{ marginTop: 10 }}>
-                      <span>{copy.experienceContent}</span>
-                      <textarea
-                        value={composeExperienceContent}
-                        onChange={(event) => setComposeExperienceContent(event.target.value)}
-                        placeholder={copy.experienceContentPlaceholder}
-                        rows={4}
-                      />
-                    </label>
-                  </>
-                ) : null}
               </div>
               {composeError && <p className="cm-form-error" role="alert">{composeError}</p>}
             </div>
@@ -1135,14 +1215,8 @@ export default function CommunityPage({
         </div>
       )}
 
-      {publishNotice && (
-        <div className="cm-toast" role="status">{publishNotice}</div>
-      )}
-
-      {shareState === 'copied' && (
-        <div className="cm-toast" role="status">{copy.shared}</div>
-      )}
-
+      {publishNotice && <div className="cm-toast" role="status">{publishNotice}</div>}
+      {shareState === 'copied' && <div className="cm-toast" role="status">{copy.shared}</div>}
       {shareState === 'manual' && (
         <div className="cm-share-panel" role="dialog" aria-label={copy.share}>
           <div>

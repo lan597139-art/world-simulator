@@ -21,6 +21,25 @@ export async function getWorldBuildingConfig(
     .first()
 
   if (local) {
+    // 本地为空但后端已有配置（例如历史数据刚从 world.background 迁移过来）时，
+    // 以后端为准恢复，避免空白本地副本把已迁移的种子配置挡住。
+    if (!local.selections || Object.keys(local.selections).length === 0) {
+      try {
+        const remote = await getWorldSettings(worldId)
+        if (remote && remote.revision > 0 && Object.keys(remote.selections || {}).length > 0) {
+          const restored: WorldBuildingConfig = {
+            ...local,
+            selections: remote.selections || {},
+            parameters: (remote.parameters || local.parameters || {}) as WorldBuildingConfig['parameters'],
+            updatedAt: new Date().toISOString(),
+          }
+          await db.worldBuildingConfigs.put(restored)
+          return restored
+        }
+      } catch {
+        // 后端不可用时继续使用本地副本
+      }
+    }
     if (!pushed.has(worldId)) {
       pushed.add(worldId)
       // 一次性把浏览器里的历史配置推到后端，失败静默（下次打开重试）

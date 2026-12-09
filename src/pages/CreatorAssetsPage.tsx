@@ -38,6 +38,8 @@ import {
 import { API_ORIGIN } from '../api/config'
 import '../styles/creator-assets.css'
 import { useIsNarrow } from '../hooks/useMediaQuery'
+import ArchivePage from './ArchivePage'
+import TrashPage from './TrashPage'
 
 type ViewKey = 'active' | 'archive' | 'trash'
 type AssetType = 'world' | 'character' | 'location' | 'organization' | 'event' | 'story' | 'note' | 'image' | 'video' | 'audio'
@@ -189,10 +191,6 @@ function excerpt(value: string, length = 70) {
   return text.length > length ? `${text.slice(0, length)}…` : text
 }
 
-function fileNameFromUrl(url: string) {
-  try { return decodeURIComponent(url.split('/').pop() || '') } catch { return url }
-}
-
 function TypeIcon({ type, size = 16 }: { type: AssetType; size?: number }) {
   const Icon = TYPE_ICONS[type] || FileText
   return <Icon size={size} strokeWidth={1.7} aria-hidden="true" />
@@ -200,14 +198,13 @@ function TypeIcon({ type, size = 16 }: { type: AssetType; size?: number }) {
 
 type FolderDialogState = { mode: 'create' | 'edit'; parentId: string | null; folder?: FolderRow }
 type AssetDialogState = { mode: 'create' | 'edit'; assetType: AssetType; fileUrl?: string; mimeType?: string; fileSize?: number; asset?: Asset | AssetDetail }
-type PublishDialogState = { mode: 'publish' | 'unpublish'; asset: AssetDetail }
+type PublishDialogState = { mode: 'publish' | 'unpublish'; asset: Asset | AssetDetail }
 
 /** 资产列表每批渲染条数（长列表分批，避免一次挂满 DOM）。 */
 const ASSET_PAGE_SIZE = 16
 
 export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }) {
   const [folders, setFolders] = useState<FolderRow[]>([])
-  const [worlds, setWorlds] = useState<Array<{ id: string; name: string }>>([])
   const [unfiledId, setUnfiledId] = useState<string>('')
   const [assets, setAssets] = useState<Asset[]>([])
   const [view, setView] = useState<ViewKey>('active')
@@ -244,7 +241,6 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
 
   const applyTree = useCallback((tree: TreeResponse, expandRoots = false) => {
     setFolders(tree.folders)
-    setWorlds(tree.worlds)
     setUnfiledId(tree.unfiled_id || '')
     if (expandRoots) {
       setExpanded((previous) => {
@@ -445,13 +441,35 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
     }
   }, [detailOpen, isNarrow, closeDetail])
 
-  const listTitle = query.trim()
-    ? '搜索结果'
-    : view === 'archive' ? '已归档内容' : view === 'trash' ? '回收站' : selectedFolder?.name || '全部内容'
+  const listTitle = view === 'archive'
+    ? '归档内容'
+    : view === 'trash'
+      ? '回收站内容'
+      : query.trim()
+        ? '搜索结果'
+        : selectedFolder?.name || '全部内容'
+
+  const listSubtitle = query.trim()
+    ? `在全部文件夹中搜索「${query.trim()}」`
+    : view === 'archive'
+      ? '封存的世界、人物、章节与创作者资产，均可在此恢复'
+      : view === 'trash'
+        ? '删除的世界、实体与创作者资产都会先放在这里，可恢复或彻底丢弃'
+        : selectedFolder
+          ? folderPath(selectedFolder)
+          : '跨世界浏览全部内容'
 
   const selectAsset = (asset: Asset) => {
     setSelectedId(asset.id)
     setDetail({ ...asset, references: [], publications: [] })
+  }
+
+  // 归档与回收站不再单独占侧边栏入口，统一在创作者资产库内切换视图。
+  const gotoArchive = () => {
+    setView('archive')
+  }
+  const gotoTrash = () => {
+    setView('trash')
   }
 
   const openCreateFolder = (parentId: string | null = null) => {
@@ -722,11 +740,6 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
     } catch (err) { setError(errorInfo(err)) } finally { setBusy('') }
   }
 
-  const openAssetByView = (asset: Asset | AssetDetail) => {
-    setSelectedId(asset.id)
-    void loadDetail(asset.id)
-  }
-
   const renderFolder = (folder: FolderRow, depth = 0): React.ReactNode => {
     const children = childrenOf(folder.id)
     const isOpen = expanded.has(folder.id)
@@ -891,15 +904,15 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
           <div className="ca-tree-footer">
             <button
               type="button"
-              className={`ca-tree-special${view === 'archive' ? ' is-active' : ''}`}
-              onClick={() => setView('archive')}
+              className="ca-tree-special"
+              onClick={() => void gotoArchive()}
             >
               <Archive size={15} /><span>已归档</span>
             </button>
             <button
               type="button"
-              className={`ca-tree-special${view === 'trash' ? ' is-active' : ''}`}
-              onClick={() => setView('trash')}
+              className="ca-tree-special"
+              onClick={() => void gotoTrash()}
             >
               <Trash2 size={15} /><span>回收站</span>
             </button>
@@ -909,14 +922,14 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
         <section className="ca-panel ca-list">
           <div className="ca-list-head">
             <div className="ca-list-title">
-              <span className="ca-panel-kicker">{view === 'active' ? 'FILES & CONTENT' : view === 'archive' ? 'ARCHIVED' : 'TRASH'}</span>
+              <span className="ca-panel-kicker">FILES & CONTENT</span>
               <h2>{listTitle}</h2>
-              <p>{query.trim() ? `在全部文件夹中搜索「${query.trim()}」` : view === 'active' ? (selectedFolder ? folderPath(selectedFolder) : '跨世界浏览全部内容') : view === 'archive' ? '归档是非破坏性操作，可恢复到归档前状态' : '删除的内容会保留快照，可恢复或永久移除'}</p>
+              <p>{listSubtitle}</p>
             </div>
             <div className="ca-view-tabs">
               <button type="button" className={view === 'active' ? 'is-active' : ''} onClick={() => setView('active')}>内容</button>
-              <button type="button" className={view === 'archive' ? 'is-active' : ''} onClick={() => setView('archive')}>归档</button>
-              <button type="button" className={view === 'trash' ? 'is-active' : ''} onClick={() => setView('trash')}>回收站</button>
+              <button type="button" className={view === 'archive' ? 'is-active' : ''} onClick={() => void gotoArchive()}>归档</button>
+              <button type="button" className={view === 'trash' ? 'is-active' : ''} onClick={() => void gotoTrash()}>回收站</button>
             </div>
           </div>
 
@@ -965,8 +978,8 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
             ) : !assets.length ? (
               <div className="ca-empty">
                 <FileText size={30} />
-                <strong>{view === 'trash' ? '回收站是空的' : view === 'archive' ? '还没有归档内容' : '还没有内容'}</strong>
-                <p>{view === 'active' ? '新建一条笔记，或进入一个世界把人物、地点、事件和故事整理进来。' : '在内容列表里执行归档或删除后，会出现在这里。'}</p>
+                <strong>{view === 'active' ? '还没有内容' : '这一栏还没有内容'}</strong>
+                <p>{view === 'active' ? '新建一条笔记，或进入一个世界把人物、地点、事件和故事整理进来。归档与回收站统一在资产库内查看。' : '当前视图还没有记录，切换到「内容」可新建笔记或整理世界内容。'}</p>
                 {view === 'active' && <button type="button" className="ca-btn ca-btn-primary" onClick={openCreateNote}><Plus size={14} /> 新建第一条笔记</button>}
               </div>
             ) : assets.slice(0, visibleCount).map((asset) => {
@@ -1022,6 +1035,9 @@ export default function CreatorAssetsPage({ worldId = '' }: { worldId?: string }
               </button>
             )}
           </div>
+
+          {view === 'archive' && <ArchivePage embedded />}
+          {view === 'trash' && <TrashPage embedded />}
 
           <div className="ca-list-footer">
             <span>

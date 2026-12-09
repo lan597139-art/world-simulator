@@ -10,7 +10,8 @@ type EventLite = NarrativeEvent
 const KIND_LABEL: Record<string, string> = { main: '主线', side: '支线', copy: '副本', shadow: '暗线/影线', ensemble: '群像' }
 const KIND_COLOR: Record<string, string> = { main: '#4f7cff', side: '#2f9e6f', copy: '#8b5cf6', shadow: '#c08a2e', ensemble: '#7a8294' }
 
-type TreeMode = 'logic' | 'mindmap' | 'tree' | 'skeleton' | 'fishbone' | 'spiral'
+// 👈 移除了 'spiral'
+type TreeMode = 'mindmap' | 'tree' | 'skeleton' | 'fishbone'
 type PlusPos = 'above' | 'below' | 'side'
 type NodeKind = 'root' | 'thread' | 'event'
 
@@ -113,19 +114,6 @@ function placeV(node: LaidNode, left: number, top: number) {
   }
 }
 
-function placeH(node: LaidNode, left: number, top: number) {
-  node.x = left
-  node.y = top + ((node.subH - node.height) / 2)
-  if (!node.children.length) return
-  const childH = node.children.reduce((sum, child) => sum + child.subH, 0) + (node.children.length - 1) * LOGIC_Y_GAP
-  let childTop = top + ((node.subH - childH) / 2)
-  const childLeft = left + node.width + LOGIC_X_GAP
-  for (const child of node.children) {
-    placeH(child, childLeft, childTop)
-    childTop += child.subH + LOGIC_Y_GAP
-  }
-}
-
 function placeSide(node: LaidNode, anchorX: number, centerY: number, side: 'left' | 'right') {
   node.side = side
   node.x = side === 'right' ? anchorX + LOGIC_X_GAP : anchorX - LOGIC_X_GAP - node.width
@@ -184,9 +172,6 @@ function layoutTree(root: LaidNode, mode: TreeMode) {
   if (mode === 'tree') {
     measureV(root)
     placeV(root, 0, 0)
-  } else if (mode === 'logic') {
-    measureH(root)
-    placeH(root, 0, 0)
   } else if (mode === 'skeleton') {
     measureSkeleton(root, 0)
     placeSkeleton(root, 0, 0, 0)
@@ -320,7 +305,7 @@ const popoverStyle: React.CSSProperties = {
   pointerEvents: 'auto',
 };
 
-export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { worldId?: string; onOpenEvents?: () => void; lang?: 'zh' | 'en' }) {
+export default function StorylinePage({ worldId, lang = 'zh' }: { worldId?: string; onOpenEvents?: () => void; lang?: 'zh' | 'en' }) {
   const [stories, setStories] = useState<StoryProject[]>([])
   const [storyId, setStoryId] = useState('')
   const [threads, setThreads] = useState<api.StoryThread[]>([])
@@ -329,9 +314,24 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
   const [selectedThreadId, setSelectedThreadId] = useState('')
   const [busy, setBusy] = useState(false)
   const [treeMode, setTreeMode] = useState<TreeMode>('skeleton')
-  const isGraphMode = treeMode === 'fishbone' || treeMode === 'spiral'
+  // 👈 更新了视图模式判断
+  const isGraphMode = treeMode === 'fishbone'
   const [picker, setPicker] = useState<PickerTarget | null>(null)
   const [pickerQuery, setPickerQuery] = useState('')
+  const loadStories = async () => {
+    if (!worldId) return
+    try {
+      const [storyRows, eventRows] = await Promise.all([
+        storyApi.listStories(worldId),
+        fetch(`${API_ORIGIN}/api/events?world_id=${worldId}`).then((res) => res.json()),
+      ])
+      setStories(storyRows)
+      setEvents(Array.isArray(eventRows) ? eventRows : [])
+      setStoryId((prev) => (prev && storyRows.some((row) => row.id === prev) ? prev : storyRows[0]?.id || ''))
+    } catch (error) {
+      console.error(error)
+    }
+  }
   const canvasRef = useRef<HTMLDivElement>(null)
 
   const selectedThread = threads.find((thread) => thread.id === selectedThreadId) || null
@@ -341,6 +341,11 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
     ? selectedThread.events.findIndex((link) => link.id === selectedLink.id)
     : -1
   const currentStory = stories.find((story) => story.id === storyId) || null
+  useEffect(() => {
+    if (storyId && !stories.some((story) => story.id === storyId)) {
+      setStoryId(stories[0]?.id || '')
+    }
+  }, [stories, storyId])
 
   const clearSelection = () => {
     setSelectedThreadId('')
@@ -362,15 +367,8 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
   }
 
   useEffect(() => {
-    if (!worldId) return
-    Promise.all([
-      storyApi.listStories(worldId),
-      fetch(`${API_ORIGIN}/api/events?world_id=${worldId}`).then((res) => res.json()),
-    ]).then(([storyRows, eventRows]) => {
-      setStories(storyRows)
-      setEvents(Array.isArray(eventRows) ? eventRows : [])
-      setStoryId((prev) => (prev && storyRows.some((row) => row.id === prev) ? prev : storyRows[0]?.id || ''))
-    })
+    void loadStories()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldId])
 
   useEffect(() => { void loadStory(storyId) }, [storyId])
@@ -410,7 +408,6 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
   }, [layout, treeMode])
 
   useEffect(() => {
-    if (treeMode === 'logic') return
     const frame = requestAnimationFrame(() => {
       const el = canvasRef.current
       if (el) el.scrollLeft = Math.max(0, (layout.width - el.clientWidth) / 2)
@@ -514,22 +511,26 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
       <div className="slx-topbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 24px', borderBottom: '1px solid var(--card-border)' }}>
         
         {/* 左侧：只保留故事选择 */}
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <select value={storyId} onChange={(event) => setStoryId(event.target.value)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>
-            {stories.length === 0 && <option value="">暂无故事</option>}
-            {stories.map((story) => <option key={story.id} value={story.id}>{story.title}</option>)}
+            {stories.length === 0 && (
+              <option value="">暂无故事</option>
+            )}
+            {stories.map((story) => (
+              <option key={story.id} value={story.id}>
+                {story.title}
+              </option>
+            ))}
           </select>
         </div>
 
-        {/* 右侧：只保留视图切换 */}
+        {/* 右侧：只保留视图切换，移除了 DNA 螺旋 */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div className="slx-modes" style={{ display: 'flex', flexWrap: 'wrap', gap: '2px', background: 'rgba(128,128,128,0.1)', borderRadius: '8px', padding: '4px' }}>
+          <div className="slx-modes" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
             <button type="button" className={treeMode === 'skeleton' ? 'is-on' : ''} onClick={() => setTreeMode('skeleton')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', background: treeMode === 'skeleton' ? 'var(--bg-color)' : 'transparent', color: treeMode === 'skeleton' ? 'var(--text-main)' : 'var(--text-muted)' }}>骨架图</button>
-            <button type="button" className={treeMode === 'logic' ? 'is-on' : ''} onClick={() => setTreeMode('logic')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', background: treeMode === 'logic' ? 'var(--bg-color)' : 'transparent', color: treeMode === 'logic' ? 'var(--text-main)' : 'var(--text-muted)' }}>逻辑图</button>
             <button type="button" className={treeMode === 'mindmap' ? 'is-on' : ''} onClick={() => setTreeMode('mindmap')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', background: treeMode === 'mindmap' ? 'var(--bg-color)' : 'transparent', color: treeMode === 'mindmap' ? 'var(--text-main)' : 'var(--text-muted)' }}>思维导图</button>
             <button type="button" className={treeMode === 'tree' ? 'is-on' : ''} onClick={() => setTreeMode('tree')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', background: treeMode === 'tree' ? 'var(--bg-color)' : 'transparent', color: treeMode === 'tree' ? 'var(--text-main)' : 'var(--text-muted)' }}>树状图</button>
             <button type="button" className={treeMode === 'fishbone' ? 'is-on' : ''} onClick={() => setTreeMode('fishbone')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', background: treeMode === 'fishbone' ? 'var(--bg-color)' : 'transparent', color: treeMode === 'fishbone' ? 'var(--text-main)' : 'var(--text-muted)' }}>鱼骨图</button>
-            <button type="button" className={treeMode === 'spiral' ? 'is-on' : ''} onClick={() => setTreeMode('spiral')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', background: treeMode === 'spiral' ? 'var(--bg-color)' : 'transparent', color: treeMode === 'spiral' ? 'var(--text-main)' : 'var(--text-muted)' }}>DNA 螺旋</button>
           </div>
         </div>
       </div>
@@ -546,7 +547,7 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
             worldId={worldId}
             threads={threads}
             events={events}
-            mode={treeMode as 'fishbone' | 'spiral'}
+            mode={treeMode as 'fishbone'} // 👈 修改了强制类型断言
             lang={lang}
             selectedEventId={selectedLink?.event_id || ''}
             onSelectEvent={(eventId) => {
@@ -601,7 +602,15 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
                   <div
                     key={node.id}
                     className={`slx-node slx-branch${isSelectedThread ? ' is-selected' : ''}`}
-                    style={{ left: node.x, top: node.y, width: node.width, height: node.height, borderColor: node.color, position: 'absolute' }}
+                    style={{ 
+                      left: node.x, 
+                      top: node.y, 
+                      width: node.width, 
+                      height: node.height, 
+                      borderColor: node.color, 
+                      position: 'absolute',
+                      zIndex: isSelectedThread ? 50 : 'auto' // 提升节点层级，防止被下方节点遮挡
+                    }}
                     onClick={(e) => { e.stopPropagation(); setSelectedThreadId(node.threadId || ''); setSelectedLinkId(''); }}
                   >
                     <span className="slx-branch-bar" style={{ background: node.color }} />
@@ -640,7 +649,15 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
                 <div
                   key={node.id}
                   className={`slx-node slx-leaf${isSelectedEvent ? ' is-selected' : ''}`}
-                  style={{ left: node.x, top: node.y, width: node.width, height: node.height, borderLeftColor: node.color, position: 'absolute' }}
+                  style={{ 
+                    left: node.x, 
+                    top: node.y, 
+                    width: node.width, 
+                    height: node.height, 
+                    borderLeftColor: node.color, 
+                    position: 'absolute',
+                    zIndex: isSelectedEvent ? 50 : 'auto' // 提升节点层级
+                  }}
                   onClick={(e) => { e.stopPropagation(); setSelectedThreadId(node.threadId || ''); setSelectedLinkId(node.linkId || ''); }}
                 >
                   <span className="slx-leaf-index">{String((node.index ?? 0) + 1).padStart(2, '0')}</span>
@@ -707,6 +724,7 @@ export default function StorylinePage({ worldId, onOpenEvents, lang = 'zh' }: { 
       )}
 
       {busy && <div className="slx-busy" style={{ position: 'fixed', bottom: '24px', right: '24px', background: 'var(--primary-color)', color: '#fff', padding: '8px 16px', borderRadius: '8px', zIndex: 1000 }}>同步中…</div>}
+
     </div>
   )
 }

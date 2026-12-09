@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 import models
+from auth import current_user
 from database import get_db
 from trash_service import LABEL_BY_TYPE, list_entries, restore_entry
 
@@ -54,8 +55,9 @@ def get_trash(request: Request, world_id: str = "", db: Session = Depends(get_db
 @router.post("/api/trash/{trash_id}/restore")
 def restore_trash_item(trash_id: str, request: Request, db: Session = Depends(get_db)):
     entry = _entry_for(db, request, trash_id)
+    user = current_user(request, db)
     try:
-        row = restore_entry(db, entry)
+        row = restore_entry(db, entry, user=user)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"status": "ok", "restored": True, "id": getattr(row, "id", None)}

@@ -13,7 +13,7 @@ VERSION = "M035"
 def apply(conn):
     # 系统所有者：本地初始化账号是所有者；后续普通账号默认非所有者。
     add_column(conn, "app_users", "is_owner", "INTEGER NOT NULL DEFAULT 0")
-    conn.execute(text("UPDATE app_users SET is_owner = 1 WHERE id = 'local'"))
+    conn.execute(text("UPDATE app_users SET is_owner = TRUE WHERE id = 'local'"))
 
     add_column(conn, "personal_personas", "system_key", "TEXT")
     add_column(conn, "personal_personas", "maturity", "TEXT DEFAULT ''")

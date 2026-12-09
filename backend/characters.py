@@ -8,13 +8,16 @@ from database import get_db
 from reference_guard import assert_not_referenced
 import access
 from auth import current_user
-from spirit_economy import consume_for_creation
+from community import _resolve_genre_tag_ids
+from spirit_economy import consume_for_creation, refund_for_creation
+from world_inheritance import ensure_local_override, is_ancestor, native_rows, row_to_dict
 
 router = APIRouter()
 
 # ✅ 改造：支持按 world_id 过滤
 @router.get("/api/characters")
-def list_characters(request: Request, world_id: Optional[str] = None, db: Session = Depends(get_db)):
+def list_characters(request: Request, world_id: Optional[str] = None,
+                    db: Session = Depends(get_db)):
     user_id = access.current_user_id(request)
     query = db.query(models.Character).filter(models.Character.archived_at.is_(None))
     free_owned = and_(
@@ -23,7 +26,21 @@ def list_characters(request: Request, world_id: Optional[str] = None, db: Sessio
     )
     if world_id:
         access.assert_world_access(db, world_id, request)
-        query = query.filter(or_(models.Character.world_id == world_id, free_owned))
+        # 世界人物资源库：仅本世界原生人物（不做祖先合并、无显式引用）。
+        rows = native_rows(
+            db, models.Character, world_id,
+            extra_filter=models.Character.archived_at.is_(None),
+        )
+        free_rows = db.query(models.Character).filter(free_owned).all()
+        seen = {row.id for row in rows}
+        for row in free_rows:
+            if row.id not in seen:
+                rows.append(row)
+                try:
+                    row.inherited = False
+                except Exception:  # pragma: no cover
+                    pass
+        return [row_to_dict(row) for row in rows]
     else:
         world_ids = access.accessible_world_ids(db, request)
         query = query.filter(or_(models.Character.world_id.in_(world_ids), free_owned))
@@ -32,17 +49,20 @@ def list_characters(request: Request, world_id: Optional[str] = None, db: Sessio
 @router.get("/api/worlds/{world_id}/characters")
 def get_characters(world_id: str, request: Request, db: Session = Depends(get_db)):
     access.assert_world_access(db, world_id, request)
-    return (
-        db.query(models.Character)
-        .filter(models.Character.world_id == world_id, models.Character.archived_at.is_(None))
-        .all()
+    rows = native_rows(
+        db, models.Character, world_id,
+        extra_filter=models.Character.archived_at.is_(None),
     )
+    return [row_to_dict(row) for row in rows]
+
 
 @router.post("/api/characters")
 def create_character(char_data: dict, request: Request, db: Session = Depends(get_db)):
     user_id = access.current_user_id(request)
     idempotency_key = str(char_data.pop("idempotency_key", "") or request.headers.get("idempotency-key") or request.headers.get("x-idempotency-key") or "")
     char_data.pop("owner_user_id", None)
+    if "genre_tag_ids" in char_data:
+        char_data["genre_tag_ids"] = _resolve_genre_tag_ids(db, char_data["genre_tag_ids"])
     bound_world = str(char_data.get("world_id") or "")
     if bound_world:
         access.assert_world_access(db, bound_world, request, write=True)
@@ -86,12 +106,28 @@ def get_character(character_id: str, request: Request, db: Session = Depends(get
     return character
 
 @router.put("/api/characters/{character_id}")
+@router.patch("/api/characters/{character_id}")
 def update_character(character_id: str, char_data: dict, request: Request, db: Session = Depends(get_db)):
     character = db.query(models.Character).filter(models.Character.id == character_id).first()
     if not character:
         raise HTTPException(status_code=404, detail="Character not found")
-    access.assert_entity_access(db, character, request, write=True, allow_free=True)
     char_data.pop("owner_user_id", None)
+    # 多级继承（M077）：payload 中的 world_id 表示"在哪个世界工作空间编辑"。
+    # 跨世界编辑只允许把祖先世界的继承实体覆盖到目标世界（写时复制），不触碰上级世界。
+    target_world_id = str(char_data.pop("world_id", "") or "") or (character.world_id or "")
+    if target_world_id and target_world_id != (character.world_id or ""):
+        if not character.world_id or not is_ancestor(db, character.world_id, target_world_id):
+            raise HTTPException(
+                status_code=422,
+                detail="只能修改从当前世界继承的人物，不能跨世界修改无关数据",
+            )
+        access.assert_world_access(db, target_world_id, request, write=True)
+        character, _ = ensure_local_override(
+            db, models.Character, character, target_world_id,
+            owner_user_id=access.current_user_id(request),
+        )
+    else:
+        access.assert_entity_access(db, character, request, write=True, allow_free=True)
 
     if "persona_type" in char_data:
         persona_type = str(char_data.get("persona_type") or "npc")
@@ -108,12 +144,15 @@ def update_character(character_id: str, char_data: dict, request: Request, db: S
                 raise HTTPException(status_code=409, detail="该世界已存在自我人物")
             char_data["owner_user_id"] = access.current_user_id(request)
 
+    if "genre_tag_ids" in char_data:
+        char_data["genre_tag_ids"] = _resolve_genre_tag_ids(db, char_data["genre_tag_ids"])
+
     for key, value in char_data.items():
         if hasattr(character, key):
             setattr(character, key, value)
-            
+
             # ✅ 核心修复：只要修改了这些复杂的 JSON 字段，强制通知 SQLAlchemy 必须更新数据库
-            if key in ["life_history", "thought_imprints", "reality_conditions", "defense_mechanisms", "initial_state", "basic_profile", "engines"]:
+            if key in ["life_history", "thought_imprints", "reality_conditions", "defense_mechanisms", "initial_state", "basic_profile", "engines", "genre_tag_ids"]:
                 flag_modified(character, key)
 
     db.commit()
@@ -127,9 +166,17 @@ def delete_character(character_id: str, request: Request, db: Session = Depends(
         raise HTTPException(status_code=404, detail="Character not found")
     access.assert_entity_access(db, character, request, write=True, allow_free=True)
     # 人物移入全局回收站；目录挂载节点一并快照，恢复时自动重建。
+    # 删除返还塑人灵植，恢复创建机会；回收站恢复时会重新消耗。
     from trash_service import trash_entity
 
-    entry = trash_entity(db, models.Character, "character", character, skip_guard=True)
+    owner = db.query(models.AppUser).filter(models.AppUser.id == (character.owner_user_id or "")).first()
+    refunded = owner is not None
+    if refunded:
+        refund_for_creation(db, owner, action="oc_create", plant_key="oc_seed", ref_id=character.id)
+    entry = trash_entity(
+        db, models.Character, "character", character, skip_guard=True,
+        extras={"refunded": refunded},
+    )
     db.commit()
     return {"status": "ok", "trashed": True, "trash_id": entry.id}
 

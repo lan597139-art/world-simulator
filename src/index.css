@@ -197,9 +197,10 @@ body, #root {
 }
 
 /* =========================================
-   全局防白底白字强制注入
+      主色块按钮防白底白字（仅作用于以主色为背景的按钮）
    ========================================= */
-button[style*="var(--primary-color)"] {
+button[style*="background: var(--primary-color)"],
+button[style*="background:var(--primary-color)"] {
   color: var(--primary-text) !important;
 }
 

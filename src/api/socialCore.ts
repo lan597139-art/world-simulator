@@ -9,7 +9,13 @@ export type LevelInfo = {
   progress: number
 }
 
-/** 用户画像分析统计口径。 */
+/** 社交资料页可见的等级称号：只含等级序号与称号，不含积分 / 阈值 / 进度。 */
+export type LevelTitle = {
+  level: number
+  label: string
+}
+
+/** 用户画像分析统计口径（仅个人中心使用，不对外下发）。 */
 export type UserAnalyticsStats = {
   works: number
   drafts?: number
@@ -29,10 +35,63 @@ export type UserAnalyticsStats = {
   creator_level: LevelInfo
   follower_level: LevelInfo
   activity_level: LevelInfo
+  /** 活跃奖励等级：主动行为（签到、任务、邀请等）获得的灵果累计。 */
+  activity_reward_level?: LevelInfo
+  /** 被动奖励等级：他人打赏 / 赠送的灵果累计。 */
+  passive_reward_level?: LevelInfo
   tip_level_given?: LevelInfo
   tip_level_received?: LevelInfo
+  active_reward_total?: number
+  passive_reward_total?: number
   /** 他人查看时，用户未开放画像分析时为 true，前端隐藏该区块。 */
   stats_hidden?: boolean
+}
+
+/** 单类等级的阈值档位。 */
+export type LevelTier = {
+  level: number
+  label: string
+  threshold: number
+}
+
+/** 用户等级进度详情：五类等级 + 指标 + 防作弊口径。 */
+export type UserLevelProgress = {
+  user_id: string
+  can_view?: boolean
+  metrics: {
+    works: number
+    drafts: number
+    total_reads: number
+    total_clicks: number
+    total_likes: number
+    total_favorites: number
+    total_comments: number
+    friends: number
+    followers: number
+    following: number
+    posts: number
+    login_days: number
+    checkin_count: number
+    tip_given: number
+    tip_received: number
+    active_reward_total: number
+    passive_reward_total: number
+    active_reward_breakdown: Record<string, number>
+    passive_reward_breakdown: Record<string, number>
+  }
+  levels: {
+    creator: LevelInfo & { tiers: LevelTier[] }
+    follower: LevelInfo & { tiers: LevelTier[] }
+    activity: LevelInfo & { tiers: LevelTier[] }
+    activity_reward: LevelInfo & { tiers: LevelTier[] }
+    passive_reward: LevelInfo & { tiers: LevelTier[] }
+  }
+  anti_cheat: {
+    self_likes: number
+    self_favorites: number
+    self_comments: number
+    self_follows: number
+  }
 }
 
 export type SocialAuthor = {
@@ -42,12 +101,17 @@ export type SocialAuthor = {
   bio: string
   avatar: string
   is_owner: boolean
+  /** 等级称号（仅当用户允许公开等级时下发）。 */
+  creator_level?: LevelTitle | null
+  follower_level?: LevelTitle | null
 }
 
 export type SocialPost = {
   id: string
   author: SocialAuthor | null
   body: string
+  /** 从正文解析出的话题标签（#标签）。 */
+  tags: string[]
   media_urls: string[]
   channels: ('content' | 'social')[]
   visibility: 'public' | 'friends' | 'private'
@@ -83,9 +147,32 @@ export type SocialProfile = {
   can_view: boolean
   allow_friend_requests: boolean
   allow_follow: boolean
+  dm_permission: 'friends' | 'followers' | 'everyone'
+  allow_stranger_dm: boolean
   posts: SocialPost[]
   works: { id: string; title: string; scene: string; category: string; cover_url: string; status: string }[]
-  stats: UserAnalyticsStats
+  /** 社交数量：仅包含当前查看者被授权看到的数量，未授权为 null。 */
+  stats: {
+    posts: number | null
+    works: number | null
+    followers: number | null
+    following: number | null
+    friends: number | null
+    /** 社交资料页不下发用户画像分析，恒为 true。 */
+    stats_hidden: boolean
+  }
+  /** 名单可见性：true 才允许前端展示对应名单，服务端同样强制校验。 */
+  visibility: {
+    followers: boolean
+    following: boolean
+    friends: boolean
+    posts: boolean
+    background: boolean
+    levels: boolean
+  }
+  background: string
+  /** 等级称号列表（仅用户允许公开等级时下发，不含经验数值）。 */
+  levels: LevelTitle[]
 }
 
 export type Conversation = {
@@ -160,6 +247,13 @@ export const deleteSocialComment = (id: string) =>
 export const getSocialProfile = (userId: string) =>
   request<SocialProfile>(`/users/${encodeURIComponent(userId)}/profile`)
 
+/** 私信会话初始化用的最小用户卡片（仅身份字段，供陌生人会话解析）。 */
+export const getSocialPeer = (userId: string) =>
+  request<SocialAuthor>(`/users/${encodeURIComponent(userId)}/peer`)
+
+export const getUserLevels = (userId: string) =>
+  request<UserLevelProgress>(`/users/${encodeURIComponent(userId)}/levels`)
+
 export const blockSocialUser = (userId: string) =>
   request<{ status: string }>(`/users/${encodeURIComponent(userId)}/block`, json('POST', {}))
 
@@ -201,7 +295,7 @@ export type FavoriteFolder = {
 
 export type HistoryItem = {
   id: string
-  target_type: 'work' | 'character' | 'world'
+  target_type: 'work' | 'character' | 'world' | 'storyline'
   target_id: string
   title: string
   created_at: string | null
@@ -249,3 +343,23 @@ export const quadCheer = (target_type: 'work' | 'character' | 'world' | 'post' |
 
 export const getCheerStatus = (target_type: 'work' | 'character' | 'world' | 'post' | 'storyline', target_id: string) =>
   request<{ actions: CheerActions }>(`/cheers/status?target_type=${target_type}&target_id=${encodeURIComponent(target_id)}`)
+
+/** 切换单个互动动作（点赞 / 收藏 / 推荐 / 打赏），用于非公开目标（世界 / OC / 故事线）。 */
+export const toggleCheer = (
+  target_type: 'work' | 'character' | 'world' | 'post' | 'storyline',
+  target_id: string,
+  kind: 'like' | 'favorite' | 'recommend' | 'tip',
+) =>
+  request<{ status: string; kind: string; active: boolean }>('/cheers/toggle', json('POST', { target_type, target_id, kind }))
+
+export type MyCheerItem = {
+  id: string
+  kind: 'like' | 'favorite' | 'recommend' | 'tip'
+  target_type: 'work' | 'character' | 'world' | 'post' | 'storyline'
+  target_id: string
+  title: string
+  created_at: string | null
+}
+
+/** 我的互动记录：点赞 / 收藏 / 推荐 / 免费打赏。 */
+export const listMyCheers = () => request<{ items: MyCheerItem[]; total: number }>('/me/cheers')

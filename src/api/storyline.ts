@@ -30,6 +30,9 @@ export interface StoryProject {
   settings: Record<string, unknown>
   official_key?: string | null
   created_at?: string
+  inherited_from_world_id?: string | null
+  override_of_id?: string | null
+  is_override?: boolean
 }
 
 export interface StorySpace {

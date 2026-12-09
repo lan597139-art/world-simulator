@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import {
   Bell,
   Check,
+  Hash,
   CircleHelp,
   Compass,
   HeartHandshake,
@@ -17,6 +18,9 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { API_ORIGIN } from '../api/config'
+import { listWorks } from '../api/creativeWorks'
+import { getAllWorlds } from '../services/worldService'
 import {
   acceptFriendRequest,
   approveGroupMember,
@@ -30,7 +34,6 @@ import {
   getFollowers,
   getGroup,
   getSocialOverview,
-  getSocialUser,
   getTopic,
   joinGroup,
   leaveGroup,
@@ -58,9 +61,9 @@ import {
   type SocialUser,
   type TopicDetail,
 } from '../api/communitySocial'
-import SocialDynamicsPanel from '../components/social/SocialDynamicsPanel'
+import SocialDynamicsPanel, { type DynamicsAssociation } from '../components/social/SocialDynamicsPanel'
 import SocialMessagesPanel from '../components/social/SocialMessagesPanel'
-import SocialProfileSheet from '../components/social/SocialProfileSheet'
+import UserLink from '../components/social/UserLink'
 import '../styles/community-social.css'
 
 type Lang = 'zh' | 'en'
@@ -124,12 +127,15 @@ function Modal({ title, subtitle, onClose, children, wide = false }: { title: st
   )
 }
 
-function UserLine({ user, children }: { user: SocialUser | null; children?: ReactNode }) {
+function UserLine({ user, children, onOpen }: { user: SocialUser | null; children?: ReactNode; onOpen?: (userId: string) => void }) {
+  const name = user?.display_name || user?.username || '未知用户'
   return (
     <div className="cs-user-line">
       <Avatar user={user} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <strong>{user?.display_name || user?.username || '未知用户'}</strong>
+        {onOpen ? (
+          <button type="button" className="cs-person-name" style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left' }} onClick={() => onOpen(user!.id)}>{name}</button>
+        ) : <strong>{name}</strong>}
         <span>@{user?.username || '—'}{user?.bio ? ` · ${user.bio}` : ''}</span>
       </div>
       {children}
@@ -144,17 +150,25 @@ function Empty({ title, hint }: { title: string; hint?: string }) {
 export default function CommunitySocialPage({
   lang,
   currentUserId,
+  onOpenProfile,
+  pendingMessagePeer,
+  onPendingMessageConsumed,
 }: {
   lang: Lang
   currentUserId?: string
+  /** 统一跳转到 /users/:userId。 */
+  onOpenProfile: (userId: string) => void
+  /** 从用户资料页等外部入口带入的私信对象（支持非好友）。 */
+  pendingMessagePeer?: string
+  onPendingMessageConsumed?: () => void
 }) {
   const [tab, setTab] = useState<Tab>('dynamics')
-  const [socialProfileId, setSocialProfileId] = useState('')
   const [messagePeerId, setMessagePeerId] = useState('')
   const [overview, setOverview] = useState<SocialOverview | null>(null)
   const [topics, setTopics] = useState<CommunityTopic[]>([])
   const [topicCategory, setTopicCategory] = useState('all')
   const [topicQuery, setTopicQuery] = useState('')
+  const [topicTag, setTopicTag] = useState('')
   const [groups, setGroups] = useState<CommunityGroup[]>([])
   const [groupScope, setGroupScope] = useState<'all' | 'joined' | 'owned'>('all')
   const [peopleQuery, setPeopleQuery] = useState('')
@@ -167,6 +181,30 @@ export default function CommunitySocialPage({
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [relationModal, setRelationModal] = useState<{ title: string; users: SocialUser[] } | null>(null)
   const [topicDetail, setTopicDetail] = useState<TopicDetail | null>(null)
+  const [association, setAssociation] = useState<DynamicsAssociation>({ works: [], worlds: [], characters: [] })
+
+  // 动态发布可关联的作品 / 世界 / OC：一次性加载，供动态面板关联选择。
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const [works, worlds, characterRows] = await Promise.all([
+        listWorks().catch(() => [] as Awaited<ReturnType<typeof listWorks>>),
+        getAllWorlds(false).catch(() => [] as Awaited<ReturnType<typeof getAllWorlds>>),
+        fetch(`${API_ORIGIN}/api/characters`).then((response) => (response.ok ? response.json() : [])).catch(() => []),
+      ])
+      if (cancelled) return
+      setAssociation({
+        works: (works || []).map((work) => ({ id: work.id, title: work.title })),
+        worlds: (worlds || []).map((world) => ({ id: world.id, name: world.name })),
+        characters: (Array.isArray(characterRows) ? characterRows : []).map((row: any) => ({
+          id: String(row.id || ''),
+          name: String(row.display_name || row.name || ''),
+          worldId: String(row.world_id || ''),
+        })).filter((row: any) => row.id),
+      })
+    })()
+    return () => { cancelled = true }
+  }, [])
   const [groupDetail, setGroupDetail] = useState<GroupDetail | null>(null)
   const [topicForm, setTopicForm] = useState({ open: false, category: 'discussion', title: '', body: '', tags: '' })
   const [groupForm, setGroupForm] = useState({ open: false, name: '', description: '', category: 'interest', visibility: 'public' as 'public' | 'private' })
@@ -180,6 +218,15 @@ export default function CommunitySocialPage({
   const notify = (message: string) => { setFlash(message); setError('') }
   const fail = (err: unknown) => setError(String((err as any)?.message || err))
 
+  // 外部入口带入的私信对象：切到私信并交给消息面板解析（可能是陌生人）。
+  useEffect(() => {
+    if (!pendingMessagePeer) return
+    setMessagePeerId(pendingMessagePeer)
+    setTab('messages')
+    onPendingMessageConsumed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingMessagePeer])
+
   const loadOverview = async () => {
     try {
       const data = await getSocialOverview()
@@ -190,7 +237,7 @@ export default function CommunitySocialPage({
   }
 
   const loadTopics = async () => {
-    try { setTopics(await listTopics(topicCategory, topicQuery)) } catch (err) { fail(err) }
+    try { setTopics(await listTopics(topicCategory, topicQuery, topicTag)) } catch (err) { fail(err) }
   }
   const loadGroups = async () => {
     try { setGroups(await listGroups(groupScope)) } catch (err) { fail(err) }
@@ -208,7 +255,7 @@ export default function CommunitySocialPage({
   }
 
   useEffect(() => { void loadOverview() }, [])
-  useEffect(() => { if (tab === 'topics') void loadTopics() }, [tab, topicCategory])
+  useEffect(() => { if (tab === 'topics') void loadTopics() }, [tab, topicCategory, topicTag])
   useEffect(() => { if (tab === 'groups') void loadGroups() }, [tab, groupScope])
   useEffect(() => { if (tab === 'people') void loadPeople() }, [tab])
   useEffect(() => { if (tab === 'friends') void loadFriends() }, [tab])
@@ -232,8 +279,8 @@ export default function CommunitySocialPage({
     if (!currentUserId) return
     setBusy(`relations:${kind}`)
     try {
-      const users = kind === 'followers' ? await getFollowers(currentUserId) : await getFollowing(currentUserId)
-      setRelationModal({ title: kind === 'followers' ? '我的粉丝' : '我的关注', users })
+      const result = kind === 'followers' ? await getFollowers(currentUserId) : await getFollowing(currentUserId)
+      setRelationModal({ title: kind === 'followers' ? '我的粉丝' : '我的关注', users: result.items })
     } catch (err) { fail(err) } finally { setBusy('') }
   }
 
@@ -358,15 +405,6 @@ export default function CommunitySocialPage({
     setBusy('search')
     try { setSearchResults(await socialSearch(peopleQuery.trim())) } catch (err) { fail(err) } finally { setBusy('') }
   }
-  const openUser = async (user: SocialUser) => {
-    setBusy(`user:${user.id}`)
-    try {
-      const detail = await getSocialUser(user.id)
-      setPeople((rows) => rows.some((row) => row.id === detail.id) ? rows.map((row) => row.id === detail.id ? detail : row) : [detail, ...rows])
-      notify(`@${detail.username}：Lv.${detail.creator_level?.level ?? 1} ${detail.creator_level?.label ?? ''} · ${detail.follower_count} 粉丝`)
-    } catch (err) { fail(err) } finally { setBusy('') }
-  }
-
   const unread = notifications.filter((item) => !item.read).length || overview?.counts.unread_notifications || 0
   const tabs: { key: Tab; zh: string; en: string; icon: ReactNode }[] = [
     { key: 'dynamics', zh: '个人动态', en: 'Posts', icon: <Sparkles size={14} /> },
@@ -414,7 +452,9 @@ export default function CommunitySocialPage({
         <SocialDynamicsPanel
           lang={lang}
           currentUserId={currentUserId}
-          onOpenProfile={setSocialProfileId}
+          onOpenProfile={onOpenProfile}
+          onOpenTopicTag={(tag) => { setTab('topics'); setTopicTag(tag) }}
+          association={association}
         />
       )}
 
@@ -422,7 +462,7 @@ export default function CommunitySocialPage({
         <SocialMessagesPanel
           lang={lang}
           initialPeerId={messagePeerId || undefined}
-          onOpenProfile={setSocialProfileId}
+          onOpenProfile={onOpenProfile}
           onPeerConsumed={() => setMessagePeerId('')}
         />
       )}
@@ -436,6 +476,12 @@ export default function CommunitySocialPage({
           <div className="cs-filter-row">
             {TOPIC_CATEGORIES.map((item) => <button key={item.key} type="button" style={topicCategory === item.key ? primary : ghost} onClick={() => setTopicCategory(item.key)}>{item.icon}{lang === 'zh' ? item.zh : item.en}</button>)}
             <div className="cs-inline-search"><Search size={14} /><input value={topicQuery} placeholder="搜索讨论…" onChange={(e) => setTopicQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void loadTopics() }} /><button type="button" style={tiny} onClick={() => void loadTopics()}>搜索</button></div>
+            {topicTag && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={tiny}>{lang === 'zh' ? '当前话题' : 'Topic'}：</span>
+                <button type="button" className="sc-hashtag" onClick={() => { setTopicTag(''); void loadTopics() }}><Hash size={10} />{topicTag} ×</button>
+              </div>
+            )}
           </div>
           {topics.length === 0 ? <Empty title="还没有讨论" hint="发起第一个话题：经验、问题或一个值得讨论的观点。" /> : (
             <div className="cs-topic-grid">
@@ -444,7 +490,11 @@ export default function CommunitySocialPage({
                   <div className="cs-topic-meta"><span>{topic.category_label}</span><time>{formatDate(topic.created_at)}</time></div>
                   <h3>{topic.title}</h3>
                   <p>{topic.body.slice(0, 180)}</p>
-                  <div className="cs-topic-foot"><span>{topic.author?.display_name || topic.author?.username || '创作者'}</span><span>{topic.reply_count} 回复 · {topic.view_count} 浏览</span></div>
+                  {topic.tags.length > 0 && <div>{topic.tags.map((tag) => <button key={tag} type="button" className="sc-hashtag" onClick={(e) => { e.stopPropagation(); setTopicTag(tag); void loadTopics() }}><Hash size={10} />{tag}</button>)}</div>}
+                  <div className="cs-topic-foot">
+                    <UserLink user={topic.author} lang={lang} onOpenProfile={onOpenProfile} showHandle={false} />
+                    <span>{topic.reply_count} 回复 · {topic.view_count} 浏览</span>
+                  </div>
                 </article>
               ))}
             </div>
@@ -495,7 +545,7 @@ export default function CommunitySocialPage({
                 <div className="cs-person-card" key={user.id}>
                   <Avatar user={user} size={40} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <button type="button" className="cs-person-name" onClick={() => { void openUser(user); setSocialProfileId(user.id) }}>{user.display_name || user.username}{user.is_owner ? <small>开发者</small> : null}</button>
+                    <button type="button" className="cs-person-name" onClick={() => onOpenProfile(user.id)}>{user.display_name || user.username}{user.is_owner ? <small>开发者</small> : null}</button>
                     <span>@{user.username} · {user.follower_count} 粉丝{user.creator_level ? ` · 创作 ${user.creator_level.label}` : ''}{user.follower_level ? ` · 粉丝 ${user.follower_level.label}` : ''}{user.bio ? ` · ${user.bio}` : ''}</span>
                   </div>
                   {user.id !== currentUserId && (
@@ -521,9 +571,12 @@ export default function CommunitySocialPage({
                 {friends.map((friend) => (
                   <div className="cs-person-card" key={friend.id}>
                     <Avatar user={friend} size={38} />
-                    <div style={{ flex: 1 }}><strong className="cs-person-name">{friend.display_name || friend.username}</strong><span>@{friend.username} · 好友于 {formatDate(friend.friends_since)}</span></div>
+                    <div style={{ flex: 1 }}>
+                      <button type="button" className="cs-person-name" style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left' }} onClick={() => onOpenProfile(friend.id)}>{friend.display_name || friend.username}</button>
+                      <span>@{friend.username} · 好友于 {formatDate(friend.friends_since)}</span>
+                    </div>
                     <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      <button type="button" style={tiny} onClick={() => setSocialProfileId(friend.id)}>主页</button>
+                      <button type="button" style={tiny} onClick={() => onOpenProfile(friend.id)}>主页</button>
                       <button type="button" style={tiny} onClick={() => { setMessagePeerId(friend.id); setTab('messages') }}>私信</button>
                       <button type="button" style={danger} disabled={busy === `remove:${friend.id}`} onClick={() => void removeFriend(friend)}>删除好友</button>
                     </div>
@@ -537,7 +590,7 @@ export default function CommunitySocialPage({
               <div className="cs-section-head"><div><span className="cs-kicker">REQUESTS</span><h2>收到的申请</h2></div></div>
               {incoming.length === 0 ? <Empty title="暂无好友申请" /> : incoming.map((request) => (
                 <div className="cs-request" key={request.id}>
-                  <UserLine user={request.user} />
+                  <UserLine user={request.user} onOpen={onOpenProfile} />
                   {request.message && <p>{request.message}</p>}
                   <div style={{ display: 'flex', gap: 6 }}><button type="button" style={primary} disabled={busy === `request:${request.id}`} onClick={() => void answerRequest(request, 'accept')}>接受</button><button type="button" style={danger} disabled={busy === `request:${request.id}`} onClick={() => void answerRequest(request, 'reject')}>拒绝</button></div>
                 </div>
@@ -546,20 +599,11 @@ export default function CommunitySocialPage({
             <div className="cs-side-card">
               <div className="cs-section-head"><div><span className="cs-kicker">SENT</span><h2>我发出的申请</h2></div></div>
               {outgoing.length === 0 ? <Empty title="暂无待处理申请" /> : outgoing.map((request) => (
-                <div className="cs-request" key={request.id}><UserLine user={request.user} /><button type="button" style={tiny} onClick={() => void answerRequest(request, 'cancel')}>撤回申请</button></div>
+                <div className="cs-request" key={request.id}><UserLine user={request.user} onOpen={onOpenProfile} /><button type="button" style={tiny} onClick={() => void answerRequest(request, 'cancel')}>撤回申请</button></div>
               ))}
             </div>
           </aside>
         </div>
-      )}
-
-      {socialProfileId && (
-        <SocialProfileSheet
-          userId={socialProfileId}
-          lang={lang}
-          onClose={() => setSocialProfileId('')}
-          onMessage={(userId) => { setSocialProfileId(''); setMessagePeerId(userId); setTab('messages') }}
-        />
       )}
 
       {notificationsOpen && (
@@ -569,7 +613,7 @@ export default function CommunitySocialPage({
             <div className="cs-notification-list">
               {notifications.map((item) => (
                 <div className={`cs-notification ${item.read ? '' : 'is-unread'}`} key={item.id}>
-                  <Avatar user={item.actor} size={26} />
+                  {item.actor ? <UserLink user={item.actor} lang={lang} onOpenProfile={onOpenProfile} className="sc-author" size="sm" showHandle={false} /> : <Avatar user={null} size={26} />}
                   <div style={{ flex: 1 }}><strong>{item.title}</strong>{item.body && <span>{item.body}</span>}<time>{formatDate(item.created_at)}</time></div>
                   {!item.read && <span className="cs-unread-dot" />}
                 </div>
@@ -584,7 +628,7 @@ export default function CommunitySocialPage({
           {relationModal.users.length === 0 ? <Empty title="这里还是空的" hint="关注创作者或参与讨论，关系会逐步建立。" /> : (
             <div className="cs-people-list">
               {relationModal.users.map((user) => (
-                <UserLine key={user.id} user={user}>
+                <UserLine key={user.id} user={user} onOpen={onOpenProfile}>
                   {user.id !== currentUserId && <button type="button" style={user.is_following ? ghost : primary} disabled={busy === `follow:${user.id}`} onClick={() => void doFollow(user)}>{user.is_following ? '已关注' : '关注'}</button>}
                 </UserLine>
               ))}
@@ -594,12 +638,19 @@ export default function CommunitySocialPage({
       )}
 
       {topicDetail && (
-        <Modal wide title={topicDetail.title} subtitle={`${topicDetail.category_label} · ${topicDetail.author?.display_name || '创作者'} · ${formatDate(topicDetail.created_at)}`} onClose={() => setTopicDetail(null)}>
+        <Modal wide title={topicDetail.title} subtitle={`${topicDetail.category_label} · ${formatDate(topicDetail.created_at)}`} onClose={() => setTopicDetail(null)}>
+          <div className="cs-detail-meta" style={{ marginBottom: 8 }}>
+            <UserLink user={topicDetail.author} lang={lang} onOpenProfile={onOpenProfile} showHandle={false} />
+          </div>
           <p className="cs-detail-body">{topicDetail.body}</p>
-          <div className="cs-detail-meta">{topicDetail.reply_count} 条回复 · {topicDetail.view_count} 次浏览 {topicDetail.tags.length > 0 && `· ${topicDetail.tags.join(' · ')}`}</div>
+          {topicDetail.tags.length > 0 && <div>{topicDetail.tags.map((tag) => <button key={tag} type="button" className="sc-hashtag" onClick={() => { setTopicTag(tag); setTopicDetail(null); void loadTopics() }}><Hash size={10} />{tag}</button>)}</div>}
+          <div className="cs-detail-meta">{topicDetail.reply_count} 条回复 · {topicDetail.view_count} 次浏览</div>
           <div className="cs-reply-list">
             {topicDetail.replies.length === 0 ? <Empty title="还没有回复" hint="写下你的经验或观点。" /> : topicDetail.replies.map((item) => (
-              <div className="cs-reply" key={item.id}><Avatar user={item.author} size={26} /><div><strong>{item.author?.display_name || item.author?.username || '用户'}</strong><p>{item.body}</p><time>{formatDate(item.created_at)}</time></div></div>
+              <div className="cs-reply" key={item.id}>
+                <UserLink user={item.author} lang={lang} onOpenProfile={onOpenProfile} className="cs-person-name" size="sm" showHandle={false} />
+                <div><p>{item.body}</p><time>{formatDate(item.created_at)}</time></div>
+              </div>
             ))}
           </div>
           <div className="cs-reply-form"><textarea style={textarea} placeholder="写下你的回复…" value={reply} onChange={(e) => setReply(e.target.value)} /><button type="button" style={primary} disabled={busy === 'reply'} onClick={() => void sendTopicReply()}><Send size={13} /> 发送回复</button></div>
@@ -616,7 +667,7 @@ export default function CommunitySocialPage({
           {groupDetail.is_owner && groupDetail.pending_members.length > 0 && (
             <div className="cs-pending-members">
               <strong>待审批成员</strong>
-              {groupDetail.pending_members.map((member) => <div key={member.id}><UserLine user={member} /><button type="button" style={primary} onClick={async () => { try { await approveGroupMember(groupDetail.id, member.id); setGroupDetail(await getGroup(groupDetail.id)); notify('已通过入组申请') } catch (err) { fail(err) } }}>通过</button></div>)}
+              {groupDetail.pending_members.map((member) => <div key={member.id}><UserLine user={member} onOpen={onOpenProfile} /><button type="button" style={primary} onClick={async () => { try { await approveGroupMember(groupDetail.id, member.id); setGroupDetail(await getGroup(groupDetail.id)); notify('已通过入组申请') } catch (err) { fail(err) } }}>通过</button></div>)}
             </div>
           )}
           <div className="cs-detail-section-title">组内讨论</div>
@@ -642,7 +693,7 @@ export default function CommunitySocialPage({
       )}
 
       {topicForm.open && (
-        <Modal title="发起讨论" subtitle="讨论会公开在作品集，任何登录用户都可以回复。" onClose={() => setTopicForm((form) => ({ ...form, open: false }))}>
+        <Modal title="发起讨论" subtitle="讨论会公开在探索，任何登录用户都可以回复。" onClose={() => setTopicForm((form) => ({ ...form, open: false }))}>
           <label className="cs-field"><span>分类</span><select style={input} value={topicForm.category} onChange={(e) => setTopicForm((form) => ({ ...form, category: e.target.value }))}>{TOPIC_CATEGORIES.filter((item) => item.key !== 'all').map((item) => <option key={item.key} value={item.key}>{item.zh}</option>)}</select></label>
           <label className="cs-field"><span>标题</span><input style={input} maxLength={120} value={topicForm.title} onChange={(e) => setTopicForm((form) => ({ ...form, title: e.target.value }))} placeholder="例如：如何让世界观规则更可信？" /></label>
           <label className="cs-field"><span>正文</span><textarea style={textarea} maxLength={20000} value={topicForm.body} onChange={(e) => setTopicForm((form) => ({ ...form, body: e.target.value }))} placeholder="分享经验、提出问题或说明你的观点…" /></label>

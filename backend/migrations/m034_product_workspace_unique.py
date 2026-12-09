@@ -10,7 +10,7 @@ def apply(conn):
     # SQLite 支持部分索引；只约束 is_product_workspace=1 的自动空间。
     conn.execute(text(
         "CREATE UNIQUE INDEX IF NOT EXISTS ux_worlds_product_workspace "
-        "ON worlds(owner_id, product_scene) WHERE is_product_workspace = 1"
+        "ON worlds(owner_id, product_scene) WHERE is_product_workspace"
     ))
     # 兼容不支持部分索引的旧实现：普通索引仍可加速查询。
     create_index(conn, "ix_worlds_owner_product_workspace", "worlds", "owner_id, product_scene")

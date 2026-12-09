@@ -9,7 +9,7 @@ export const PAGE_LABELS_EN: Partial<Record<PageKey, string>> = {
   'world-map': 'Maps', 'world-works': 'Works', 'world-illustration': 'Illustrations',
   'world-cocreation': 'Co-creation', 'world-community': 'Community', relationships: '04 Relations & Groups',
   events: '05 Events', timeline: '06 Timeline', simulation: '07 Simulation', storyline: 'Storyline',
-  writing: '08 Writing', 'time-machine': 'Time Machine', archive: 'Archive', trash: 'Trash',
+  writing: '08 Writing', 'time-machine': 'Time Machine',
   'creator-assets': 'Creator Assets', works: 'My Works', personas: 'Yunbao Personas',
   'yunbao-seed': 'Persona Seed Editor', settings: 'Settings Center',
   'spirit-economy': 'Spirit Fruit', yunbao: 'Yunbao Workspace', memories: 'Memory',
@@ -23,7 +23,6 @@ export const PRODUCT_EN: Record<string, { label: string; short: string; descript
   companion: { label: 'Virtual Companion', short: 'Companion', description: 'Private characters, long-term memory, private and group chat.' },
   diary: { label: 'Diary & Biography', short: 'Diary', description: 'Private journals, life events, source tags and biography.' },
   yunbao: { label: 'Yunbao Workspace', short: 'Yunbao', description: 'The full professional workspace for games, literature, diary and biography.' },
-  comic: { label: 'Comic Creation', short: 'Comic', description: 'Comic works, chapters, pages and sequential panels.' },
 }
 
 export const NAV_GROUP_EN: Record<string, string> = {

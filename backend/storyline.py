@@ -19,6 +19,7 @@ import multipath as mp
 from common import fail, get_or_404, utcnow
 from database import get_db
 import access
+from world_inheritance import native_rows
 
 router = APIRouter()
 
@@ -34,7 +35,10 @@ SPACE_STATUS = {"active", "archived"}
 # 序列化
 # ---------------------------------------------------------------------
 def _iso(value):
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def _project_row(row: models.StoryProject) -> dict:
@@ -48,6 +52,10 @@ def _project_row(row: models.StoryProject) -> dict:
         "official_key": row.official_key,
         "created_at": _iso(row.created_at),
         "updated_at": _iso(row.updated_at),
+        # 多级继承（M077）：是否继承自祖先世界，以及继承来源。
+        "inherited": bool(getattr(row, "inherited", False)),
+        "inherited_from_world_id": row.inherited_from_world_id,
+        "override_of_id": row.override_of_id,
     }
 
 
@@ -263,20 +271,20 @@ def create_story(payload: dict, request: Request, db: Session = Depends(get_db))
 
 @router.get("/api/worlds/{world_id}/stories")
 def list_stories(world_id: str, db: Session = Depends(get_db)):
+    """本世界故事线库：仅原生故事线与本地覆盖（不做祖先合并）。"""
     _world(db, world_id)
-    rows = (
-        db.query(models.StoryProject)
-        .filter(models.StoryProject.world_id == world_id)
-        .order_by(models.StoryProject.created_at.asc())
-        .all()
+    rows = native_rows(
+        db, models.StoryProject, world_id,
+        order_by=models.StoryProject.created_at.asc(),
     )
     return [_project_row(row) for row in rows]
 
 
 @router.get("/api/stories/{story_id}")
 def get_story(story_id: str, db: Session = Depends(get_db)):
-    story = get_or_404(db, models.StoryProject, story_id, "故事")
-    _world(db, story.world_id)
+    row = get_or_404(db, models.StoryProject, story_id, "故事")
+    _world(db, row.world_id)
+    story = row
     spaces = (
         db.query(models.StorySpace)
         .filter(models.StorySpace.story_id == story.id)

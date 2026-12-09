@@ -24,6 +24,7 @@ import {
   Sprout,
   ThumbsUp,
   UserRound,
+  Users,
 } from 'lucide-react'
 import type { AuthUser } from '../api/auth'
 import { API_ORIGIN } from '../api/config'
@@ -37,20 +38,23 @@ import {
   deleteFavoriteFolder,
   doCheckin,
   getCheckinStatus,
-  getRecommendations,
   getSocialProfile,
+  getUserLevels,
   listFavorites,
   listHistory,
+  listMyCheers,
   removeFavorite,
   type CheckinStatus,
   type FavoriteFolder,
   type FavoriteItem,
   type HistoryItem,
-  type RecommendationItem,
+  type MyCheerItem,
   type SocialProfile,
+  type UserLevelProgress,
 } from '../api/socialCore'
 import { getSpiritTransactions, type SpiritTransaction } from '../api/spiritEconomy'
 import { updateSettings } from '../api/settings'
+import { getMyRelations, type Relations } from '../api/communitySocial'
 import { formatDate } from './centerShared'
 import './../styles/user-center.css'
 
@@ -76,7 +80,7 @@ type Counts = {
 
 const CREATOR_IDENTITIES: CreatorIdentity[] = ['world', 'character', 'narrative', 'companion', 'chronicler']
 
-type TabKey = 'works' | 'activity' | 'favorites' | 'likes' | 'recommend' | 'reward' | 'history' | 'content' | 'assets'
+type TabKey = 'works' | 'activity' | 'favorites' | 'likes' | 'recommend' | 'reward' | 'history' | 'content' | 'assets' | 'relations'
 
 function copy(lang: Lang) {
   return lang === 'zh'
@@ -155,6 +159,12 @@ function copy(lang: Lang) {
         creatorLevel: '创作等级',
         followerLevel: '粉丝等级',
         activityLevel: '活跃等级',
+        activityRewardLevel: '活跃奖励等级',
+        passiveRewardLevel: '被动奖励等级',
+        activeReward: '已获灵果',
+        passiveReward: '已收灵果',
+        levelDetail: '等级进度详情',
+        antiCheat: '防作弊口径',
         levelProgress: '解锁下一级',
         analytics: '详情',
         publishedWorks: '已发布作品',
@@ -164,6 +174,12 @@ function copy(lang: Lang) {
         totalComments: '评论',
         latestActivity: '动态',
         tabActivity: '动态',
+        tabRelations: '关系',
+        relationsTitle: '关注与好友',
+        followersLabel: '粉丝',
+        followingLabel: '关注',
+        friendsLabel: '好友',
+        noRelations: '暂无',
         noActivity: '暂无动态',
         activityPreview: '动态内容摘要',
         account: '账户管理',
@@ -312,6 +328,12 @@ function copy(lang: Lang) {
         creatorLevel: 'Creator level',
         followerLevel: 'Follower level',
         activityLevel: 'Activity level',
+        activityRewardLevel: 'Activity reward level',
+        passiveRewardLevel: 'Passive reward level',
+        activeReward: 'Fruit earned',
+        passiveReward: 'Fruit received',
+        levelDetail: 'Level progress detail',
+        antiCheat: 'Anti-cheat',
         levelProgress: 'Unlock next level',
         analytics: 'Details',
         publishedWorks: 'Published works',
@@ -321,6 +343,12 @@ function copy(lang: Lang) {
         totalComments: 'Comments',
         latestActivity: 'Activity',
         tabActivity: 'Activity',
+        tabRelations: 'Relations',
+        relationsTitle: 'Followers & friends',
+        followersLabel: 'Followers',
+        followingLabel: 'Following',
+        friendsLabel: 'Friends',
+        noRelations: 'None',
         noActivity: 'No activity yet',
         activityPreview: 'Activity preview',
         account: 'Account',
@@ -417,9 +445,20 @@ function formatCount(value: number | null | undefined) {
   return value === null || value === undefined ? '—' : String(value)
 }
 
+function targetTypeLabel(targetType: HistoryItem['target_type'] | 'post', lang: Lang): string {
+  switch (targetType) {
+    case 'work': return lang === 'zh' ? '作品' : 'Work'
+    case 'character': return lang === 'zh' ? '角色' : 'Character'
+    case 'world': return lang === 'zh' ? '世界' : 'World'
+    case 'storyline': return lang === 'zh' ? '剧情' : 'Storyline'
+    default: return lang === 'zh' ? '内容' : 'Content'
+  }
+}
+
 export default function UserCenterPage({
   lang,
   user,
+  onOpenProfile,
   onUserUpdated,
   onOpenAsset,
   onOpenWorks,
@@ -429,6 +468,8 @@ export default function UserCenterPage({
 }: {
   lang: Lang
   user: AuthUser | null
+  /** 统一跳转到用户社交资料页 /users/:userId。 */
+  onOpenProfile: (userId: string) => void
   onUserUpdated: (user: AuthUser) => void
   onOpenAsset: (target: UserAssetTarget) => void
   onOpenWorks: () => void
@@ -451,11 +492,13 @@ export default function UserCenterPage({
   const [saveError, setSaveError] = useState('')
   const [activeTab, setActiveTab] = useState<TabKey>('works')
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null)
+  const [userLevels, setUserLevels] = useState<UserLevelProgress | null>(null)
+  const [relations, setRelations] = useState<Relations | null>(null)
   const [statsUnlocked, setStatsUnlocked] = useState(() => localStorage.getItem(statsUnlockKey(user?.id || 'local')) === '1')
   const [spiritTx, setSpiritTx] = useState<SpiritTransaction[] | null>(null)
   const [favorites, setFavorites] = useState<{ items: FavoriteItem[]; total: number; folders: FavoriteFolder[] } | null>(null)
   const [historyRows, setHistoryRows] = useState<HistoryItem[] | null>(null)
-  const [recommendations, setRecommendations] = useState<RecommendationItem[] | null>(null)
+  const [myCheers, setMyCheers] = useState<MyCheerItem[] | null>(null)
   const [checkin, setCheckin] = useState<CheckinStatus | null>(null)
   const [checkinNote, setCheckinNote] = useState('')
   const [newFolder, setNewFolder] = useState('')
@@ -507,6 +550,12 @@ export default function UserCenterPage({
     void getSocialProfile(user.id)
       .then((profile) => { if (!cancelled) setSocialProfile(profile) })
       .catch(() => undefined)
+    void getUserLevels(user.id)
+      .then((progress) => { if (!cancelled && progress?.can_view) setUserLevels(progress) })
+      .catch(() => undefined)
+    void getMyRelations()
+      .then((data) => { if (!cancelled && data?.can_view) setRelations(data) })
+      .catch(() => undefined)
     return () => { cancelled = true }
   }, [user?.id])
 
@@ -523,14 +572,14 @@ export default function UserCenterPage({
     void Promise.all([
       listFavorites(),
       listHistory(),
-      getRecommendations(),
+      listMyCheers(),
       getCheckinStatus(),
     ])
-      .then(([fav, hist, rec, cin]) => {
+      .then(([fav, hist, cheers, cin]) => {
         if (cancelled) return
         setFavorites(fav)
         setHistoryRows(hist.items)
-        setRecommendations(rec.items)
+        setMyCheers(cheers.items)
         setCheckin(cin)
       })
       .catch(() => undefined)
@@ -706,9 +755,9 @@ export default function UserCenterPage({
           <div><strong>{formatCount(counts.worlds)}</strong><span>{text.worlds}</span></div>
           <div><strong>{formatCount(counts.characters)}</strong><span>{text.characters}</span></div>
           <div><strong>{formatCount(counts.works)}</strong><span>{text.works}</span></div>
-          <div><strong>{formatCount(socialProfile?.stats?.following)}</strong><span>{text.following}</span></div>
-          <div><strong>{formatCount(socialProfile?.stats?.followers)}</strong><span>{text.followers}</span></div>
-          <div><strong>{formatCount(socialProfile?.stats?.friends)}</strong><span>{text.friends}</span></div>
+          <button type="button" className="uc-identity-stat is-link" onClick={() => setActiveTab('relations')}><strong>{formatCount(socialProfile?.stats?.following)}</strong><span>{text.following}</span></button>
+          <button type="button" className="uc-identity-stat is-link" onClick={() => setActiveTab('relations')}><strong>{formatCount(socialProfile?.stats?.followers)}</strong><span>{text.followers}</span></button>
+          <button type="button" className="uc-identity-stat is-link" onClick={() => setActiveTab('relations')}><strong>{formatCount(socialProfile?.stats?.friends)}</strong><span>{text.friends}</span></button>
         </div>
 
       </section>
@@ -718,6 +767,7 @@ export default function UserCenterPage({
         {([
           ['works', text.tabWorks, BookOpen],
           ['activity', text.tabActivity, Activity],
+          ['relations', text.tabRelations, Users],
           ['favorites', text.tabFavorites, Heart],
           ['likes', text.tabLikes, ThumbsUp],
           ['recommend', text.tabRecommend, Sparkles],
@@ -783,6 +833,28 @@ export default function UserCenterPage({
               <p className="uc-card-footnote">{socialProfile?.stats?.activity_level.score} → {socialProfile?.stats?.activity_level.next_threshold} {text.levelProgress}</p>
             </div>
             <div className="uc-level-card">
+              <span className="uc-card-kicker">REWARD · ACTIVE</span>
+              <div className="uc-level-head">
+                <strong>{text.activityRewardLevel}</strong>
+                <span>Lv.{socialProfile?.stats?.activity_reward_level?.level ?? 1} · {socialProfile?.stats?.activity_reward_level?.label ?? text.activityRewardLevel}</span>
+              </div>
+              <div className="uc-level-bar">
+                <span style={{ width: `${Math.round((socialProfile?.stats?.activity_reward_level?.progress ?? 0) * 100)}%` }} />
+              </div>
+              <p className="uc-card-footnote">{socialProfile?.stats?.active_reward_total ?? 0} {text.activeReward}</p>
+            </div>
+            <div className="uc-level-card">
+              <span className="uc-card-kicker">REWARD · PASSIVE</span>
+              <div className="uc-level-head">
+                <strong>{text.passiveRewardLevel}</strong>
+                <span>Lv.{socialProfile?.stats?.passive_reward_level?.level ?? 1} · {socialProfile?.stats?.passive_reward_level?.label ?? text.passiveRewardLevel}</span>
+              </div>
+              <div className="uc-level-bar">
+                <span style={{ width: `${Math.round((socialProfile?.stats?.passive_reward_level?.progress ?? 0) * 100)}%` }} />
+              </div>
+              <p className="uc-card-footnote">{socialProfile?.stats?.passive_reward_total ?? 0} {text.passiveReward}</p>
+            </div>
+            <div className="uc-level-card">
               <span className="uc-card-kicker">TIP · OUT</span>
               <div className="uc-level-head">
                 <strong>{text.tipLevelGiven}</strong>
@@ -805,6 +877,41 @@ export default function UserCenterPage({
               <p className="uc-card-footnote">{socialProfile?.stats?.tip_received ?? 0} {lang === 'zh' ? '灵果' : 'fruit'}</p>
             </div>
           </div>
+          {userLevels && (
+            <section className="uc-level-detail">
+              <div className="uc-analytics-title"><span>{text.levelDetail}</span></div>
+              <div className="uc-tier-grid">
+                {(['creator', 'follower', 'activity', 'activity_reward', 'passive_reward'] as const).map((key) => {
+                  const item = userLevels.levels[key]
+                  return (
+                    <div className="uc-tier-block" key={key}>
+                      <div className="uc-tier-head">
+                        <strong>Lv.{item.level} · {item.label}</strong>
+                        <span>{item.score} / {item.next_threshold ?? item.score}</span>
+                      </div>
+                      <div className="uc-tier-bar">
+                        <span style={{ width: `${Math.round(item.progress * 100)}%` }} />
+                      </div>
+                      <ul className="uc-tier-list">
+                        {item.tiers.map((tier) => (
+                          <li key={tier.level} className={tier.level === item.level ? 'is-current' : ''}>
+                            <span>Lv.{tier.level} {tier.label}</span>
+                            <span>{tier.threshold}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="uc-anti-cheat">
+                <span>{text.antiCheat}</span>
+                <span>{lang === 'zh'
+                  ? `已排除自我互动：点赞 ${userLevels.anti_cheat.self_likes} · 收藏 ${userLevels.anti_cheat.self_favorites} · 评论 ${userLevels.anti_cheat.self_comments} · 关注 ${userLevels.anti_cheat.self_follows}`
+                  : `Excluded self-interactions: likes ${userLevels.anti_cheat.self_likes} · favorites ${userLevels.anti_cheat.self_favorites} · comments ${userLevels.anti_cheat.self_comments} · follows ${userLevels.anti_cheat.self_follows}`}</span>
+              </div>
+            </section>
+          )}
           <div className="uc-analytics-title">
             <span>{text.analytics}</span>
             <button
@@ -825,8 +932,8 @@ export default function UserCenterPage({
               <div><strong>{formatCount(socialProfile?.stats?.total_likes)}</strong><span>{text.likes}</span></div>
               <div><strong>{formatCount(socialProfile?.stats?.total_favorites)}</strong><span>{text.favorites}</span></div>
               <div><strong>{formatCount(socialProfile?.stats?.total_comments)}</strong><span>{text.totalComments}</span></div>
-              <div><strong>{formatCount(socialProfile?.stats?.followers)}</strong><span>{text.followers}</span></div>
-              <div><strong>{formatCount(socialProfile?.stats?.following)}</strong><span>{text.following}</span></div>
+              <button type="button" className="uc-analytics-stat is-link" onClick={() => setActiveTab('relations')}><strong>{formatCount(socialProfile?.stats?.followers)}</strong><span>{text.followers}</span></button>
+              <button type="button" className="uc-analytics-stat is-link" onClick={() => setActiveTab('relations')}><strong>{formatCount(socialProfile?.stats?.following)}</strong><span>{text.following}</span></button>
             </div>
           ) : (
             <>
@@ -1009,6 +1116,67 @@ export default function UserCenterPage({
         </section>
       )}
 
+      {activeTab === 'relations' && (
+        <section className="uc-panel" role="tabpanel">
+          <div className="uc-panel-head">
+            <div>
+              <span className="uc-card-kicker">RELATIONS</span>
+              <h2>{text.relationsTitle}</h2>
+            </div>
+            <span className="uc-relation-counts">
+              {text.followersLabel} {relations?.counts.followers ?? 0} · {text.followingLabel} {relations?.counts.following ?? 0} · {text.friendsLabel} {relations?.counts.friends ?? 0}
+            </span>
+          </div>
+          <div className="uc-relation-grid">
+            <div className="uc-relation-block">
+              <h3>{text.followingLabel}</h3>
+              {relations && relations.following.length > 0 ? (
+                <ul className="uc-relation-list">
+                  {relations.following.map((user) => (
+                    <li key={user.id}>
+                      <button type="button" className="uc-relation-item" onClick={() => onOpenProfile(user.id)}>
+                        <span className="uc-relation-name">{user.display_name}</span>
+                        <span className="uc-relation-meta">{text.followersLabel} {user.follower_count ?? 0}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="uc-empty">{text.noRelations}</p>}
+            </div>
+            <div className="uc-relation-block">
+              <h3>{text.followersLabel}</h3>
+              {relations && relations.followers.length > 0 ? (
+                <ul className="uc-relation-list">
+                  {relations.followers.map((user) => (
+                    <li key={user.id}>
+                      <button type="button" className="uc-relation-item" onClick={() => onOpenProfile(user.id)}>
+                        <span className="uc-relation-name">{user.display_name}</span>
+                        <span className="uc-relation-meta">{text.followingLabel} {user.following_count ?? 0}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="uc-empty">{text.noRelations}</p>}
+            </div>
+            <div className="uc-relation-block">
+              <h3>{text.friendsLabel}</h3>
+              {relations && relations.friends.length > 0 ? (
+                <ul className="uc-relation-list">
+                  {relations.friends.map((user) => (
+                    <li key={user.id}>
+                      <button type="button" className="uc-relation-item" onClick={() => onOpenProfile(user.id)}>
+                        <span className="uc-relation-name">{user.display_name}</span>
+                        <span className="uc-relation-meta">{formatDate(user.friends_since, lang)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="uc-empty">{text.noRelations}</p>}
+            </div>
+          </div>
+        </section>
+      )}
+
       {activeTab === 'likes' && (
         <section className="uc-panel" role="tabpanel">
           <div className="uc-panel-head">
@@ -1021,7 +1189,23 @@ export default function UserCenterPage({
             <strong>{formatCount(socialProfile?.stats?.total_likes)}</strong>
             <span>{text.likes}</span>
           </div>
-          <div className="uc-inline-empty">{text.likesEmpty}</div>
+          {myCheers === null ? (
+            <div className="uc-inline-empty">{text.loading}…</div>
+          ) : myCheers.filter((item) => item.kind === 'like').length === 0 ? (
+            <div className="uc-inline-empty">{text.likesEmpty}</div>
+          ) : (
+            <div className="uc-fav-list">
+              {myCheers
+                .filter((item) => item.kind === 'like')
+                .map((item) => (
+                  <div className="uc-fav-row" key={item.id}>
+                    <span className={`uc-fav-type uc-fav-type--${item.target_type}`}>{targetTypeLabel(item.target_type, lang)}</span>
+                    <span className="uc-fav-title">{item.title || item.target_id}</span>
+                    <span className="uc-fav-meta">{formatDate(item.created_at, lang)}</span>
+                  </div>
+                ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -1033,19 +1217,21 @@ export default function UserCenterPage({
               <h2>{text.recommend}</h2>
             </div>
           </div>
-          {recommendations === null ? (
+          {myCheers === null ? (
             <div className="uc-inline-empty">{text.loading}…</div>
-          ) : recommendations.length === 0 ? (
+          ) : myCheers.filter((item) => item.kind === 'recommend').length === 0 ? (
             <div className="uc-inline-empty">{text.recommendEmpty}</div>
           ) : (
             <div className="uc-fav-list">
-              {recommendations.map((item) => (
-                <div className="uc-fav-row" key={item.id}>
-                  <span className="uc-fav-type uc-fav-type--work">{lang === 'zh' ? '作品' : 'Work'}</span>
-                  <span className="uc-fav-title">{item.title}</span>
-                  <span className="uc-fav-meta">{item.like_count} {text.likes}</span>
-                </div>
-              ))}
+              {myCheers
+                .filter((item) => item.kind === 'recommend')
+                .map((item) => (
+                  <div className="uc-fav-row" key={item.id}>
+                    <span className="uc-fav-type uc-fav-type--work">{item.target_type === 'work' ? (lang === 'zh' ? '作品' : 'Work') : (lang === 'zh' ? '内容' : 'Content')}</span>
+                    <span className="uc-fav-title">{item.title || item.target_id}</span>
+                    <span className="uc-fav-meta">{formatDate(item.created_at, lang)}</span>
+                  </div>
+                ))}
             </div>
           )}
         </section>
@@ -1107,7 +1293,7 @@ export default function UserCenterPage({
               {historyRows.map((item) => (
                 <div className="uc-fav-row" key={item.id}>
                   <span className={`uc-fav-type uc-fav-type--${item.target_type}`}>
-                    {item.target_type === 'work' ? (lang === 'zh' ? '作品' : 'Work') : item.target_type === 'character' ? (lang === 'zh' ? '角色' : 'Character') : (lang === 'zh' ? '世界' : 'World')}
+                    {targetTypeLabel(item.target_type, lang)}
                   </span>
                   <span className="uc-fav-title">{item.title}</span>
                   <span className="uc-fav-meta">{formatDate(item.created_at, lang)}</span>

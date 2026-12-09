@@ -6,8 +6,8 @@
  * 二级分组来自各产品的 nav_groups（ProductConfig），因此面包屑与侧边栏、
  * 分组导航始终同源，不会出现两套互相漂移的层级定义。
  *
- * 体验中心已合并进作品集，作品发现、作品详情与普通/灵果体验统一在
- * 作品集完成，不再有独立的体验中心入口，面包屑中不再出现该层级。
+ * 体验中心已合并进探索，作品发现、作品详情与阅读体验统一在
+ * 探索完成，不再有独立的体验中心入口，面包屑中不再出现该层级。
  */
 import type { ProductConfig, ProductKey } from '../product/types'
 import { NAV_GROUP_EN, PAGE_LABELS_EN, PRODUCT_EN } from '../product/labels'
@@ -57,7 +57,7 @@ const EXTRA_GROUP: Partial<Record<PageKey, { zh: string; en: string }>> = {
 
 /** 全局中心页面（不属于任何产品工作空间）。 */
 const GLOBAL_PAGES: PageKey[] = [
-  'home', 'user-center', 'community', 'community-social', 'spirit-economy',
+  'home', 'user-center', 'community', 'community-reader', 'community-social', 'spirit-economy',
   'settings',
   'creator-assets', 'works',
 ]
@@ -108,6 +108,29 @@ export function buildBreadcrumb(options: {
     key: 'root',
     label: pick('世界模拟器', 'World Simulator', lang),
     page: 'home',
+  }
+
+  // 用户社交资料详情页：世界模拟器 > 广场 > 用户资料。
+  if (page === 'user-profile') {
+    return [
+      root,
+      { key: 'social-group', label: pick('创作与体验', 'Create & Explore', lang), page: 'home' },
+      { key: 'social', label: itemLabel(GLOBAL_NAV[0].items[2], lang), page: 'community-social' },
+      { key: 'current', label: pick('用户资料', 'User Profile', lang), isCurrent: true },
+    ]
+  }
+
+  // 阅读体验：探索下的沉浸式阅读页，面包屑保持「探索 > 阅读」。
+  if (page === 'community-reader') {
+    return [
+      root,
+      {
+        key: 'explore-group',
+        label: pick(GLOBAL_NAV[0].title.zh, GLOBAL_NAV[0].title.en, lang),
+        page: 'community',
+      },
+      { key: 'reader', label: pick('阅读', 'Reading', lang), isCurrent: true },
+    ]
   }
 
   if (GLOBAL_PAGES.includes(page)) {

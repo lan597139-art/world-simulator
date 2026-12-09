@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -8,6 +9,7 @@ import models
 from event_links import sync_event_entities
 from database import get_db
 import access
+from world_inheritance import ensure_local_override, is_ancestor, native_rows, row_to_dict
 
 router = APIRouter()
 
@@ -58,12 +60,21 @@ def list_events(
     branch_id: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    query = db.query(models.Event)
     if world_id:
-        query = query.filter(models.Event.world_id == world_id)
-    else:
-        world_ids = access.accessible_world_ids(db, request)
-        query = query.filter(models.Event.world_id.in_(world_ids))
+        # 世界事件资源库：本世界原生事件 + 显式引用（不做祖先全局合并）。
+        # 主时间线事件入册；指定分支时沿用原有分支视图语义（主时间线 + 该分支事件）。
+        if branch_id:
+            extra_filter = or_(
+                models.Event.branch_id == branch_id,
+                models.Event.branch_id.is_(None),
+            )
+        else:
+            extra_filter = models.Event.branch_id.is_(None)
+        rows = native_rows(db, models.Event, world_id, extra_filter=extra_filter)
+        return [row_to_dict(row) for row in rows]
+    query = db.query(models.Event)
+    world_ids = access.accessible_world_ids(db, request)
+    query = query.filter(models.Event.world_id.in_(world_ids))
     if branch_id:
         # 分支视图：主时间线事件 + 该分支专属事件
         query = query.filter(
@@ -102,12 +113,23 @@ def get_event(event_id: str, db: Session = Depends(get_db)):
 
 @router.put("/api/events/{event_id}")
 @router.patch("/api/events/{event_id}")
-def update_event(event_id: str, event_data: dict, db: Session = Depends(get_db)):
+def update_event(event_id: str, event_data: dict, request: Request, db: Session = Depends(get_db)):
     event = db.query(models.Event).filter(models.Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
+    # 多级继承（M077）：跨世界编辑时把祖先世界的继承事件覆盖到目标世界（写时复制）。
+    event_data = _normalize_datetimes(dict(event_data))
+    target_world_id = str(event_data.pop("world_id", "") or "") or (event.world_id or "")
+    if target_world_id and target_world_id != (event.world_id or ""):
+        if not event.world_id or not is_ancestor(db, event.world_id, target_world_id):
+            raise HTTPException(
+                status_code=422,
+                detail="只能修改从当前世界继承的事件，不能跨世界修改无关数据",
+            )
+        access.assert_world_access(db, target_world_id, request, write=True)
+        event, _ = ensure_local_override(db, models.Event, event, target_world_id)
 
-    for key, value in _normalize_datetimes(dict(event_data)).items():
+    for key, value in event_data.items():
         if hasattr(event, key):
             setattr(event, key, value)
 

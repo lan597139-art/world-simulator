@@ -1,0 +1,5881 @@
+{
+  "fields": [
+    {
+      "key": "character.basic.name",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "name",
+      "label_zh": "人物名称",
+      "label_en": "Character name",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.code",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "code",
+      "label_zh": "人物编号",
+      "label_en": "Character code",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.avatar",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "avatar",
+      "label_zh": "人物头像 URL（也可直接填写）",
+      "label_en": "Avatar URL",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.species",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "species",
+      "label_zh": "物种",
+      "label_en": "Species",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.age",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "age",
+      "label_zh": "年龄",
+      "label_en": "Age",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.gender",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "gender",
+      "label_zh": "性别",
+      "label_en": "Gender",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.nation",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "nation",
+      "label_zh": "国家/地区",
+      "label_en": "Nation / region",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.org",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "org",
+      "label_zh": "所属组织",
+      "label_en": "Organization",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.socialClass",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "socialClass",
+      "label_zh": "社会身份",
+      "label_en": "Social class",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.profession",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "profession",
+      "label_zh": "职业",
+      "label_en": "Profession",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.role",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "role",
+      "label_zh": "人物定位",
+      "label_en": "Character role",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.appearance",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "appearance",
+      "label_zh": "外在描述 (外貌、体征、穿着)",
+      "label_en": "Appearance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.education",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "education",
+      "label_zh": "教育经验 (毕业院校/培训机构)",
+      "label_en": "Education experience",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.degree",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "degree",
+      "label_zh": "学历学位 / 资格证书",
+      "label_en": "Degree / qualification",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.intro",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "intro",
+      "label_zh": "人物简介 (一段话概括，非生命经历)",
+      "label_en": "Character intro",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.background",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "background",
+      "label_zh": "背景备注 (其他补充设定)",
+      "label_en": "Background notes",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.basic.persona_type",
+      "target": "character",
+      "page": "character-building",
+      "form": "basic",
+      "formKey": "persona_type",
+      "label_zh": "人物类型",
+      "label_en": "Character type",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "npc",
+          "name_zh": "AI 角色",
+          "name_en": "AI character"
+        },
+        {
+          "id": "self",
+          "name_zh": "自我人物（我）",
+          "name_en": "Self character"
+        }
+      ]
+    },
+    {
+      "key": "character.engines.dominance.mode",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "dominance.mode",
+      "label_zh": "运行模式 (可多选)",
+      "label_en": "Operating mode",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "单引擎主导",
+          "name_zh": "单引擎主导",
+          "name_en": "Single-engine dominant"
+        },
+        {
+          "id": "双引擎交替主导（振荡）",
+          "name_zh": "双引擎交替主导（振荡）",
+          "name_en": "Dual-engine alternating (oscillation)"
+        },
+        {
+          "id": "多引擎平衡",
+          "name_zh": "多引擎平衡",
+          "name_en": "Multi-engine balance"
+        }
+      ]
+    },
+    {
+      "key": "character.engines.dominance.engines",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "dominance.engines",
+      "label_zh": "涉及的主导引擎",
+      "label_en": "Dominant engines involved",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "O",
+          "name_zh": "O",
+          "name_en": "O"
+        },
+        {
+          "id": "V",
+          "name_zh": "V",
+          "name_en": "V"
+        },
+        {
+          "id": "D",
+          "name_zh": "D",
+          "name_en": "D"
+        },
+        {
+          "id": "E",
+          "name_zh": "E",
+          "name_en": "E"
+        },
+        {
+          "id": "T",
+          "name_zh": "T",
+          "name_en": "T"
+        }
+      ]
+    },
+    {
+      "key": "character.engines.dominance.description",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "dominance.description",
+      "label_zh": "具体运行描述",
+      "label_en": "Operating description",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.val",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.val",
+      "label_zh": "动力强度",
+      "label_en": "Engine strength",
+      "type": "number",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.definition",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.definition",
+      "label_zh": "核心定义",
+      "label_en": "Core definition",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.desire",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.desire",
+      "label_zh": "内在渴求 (要什么)",
+      "label_en": "Inner desire",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.threat",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.threat",
+      "label_zh": "核心威胁 (怕什么)",
+      "label_en": "Core threat",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.resources",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.resources",
+      "label_zh": "拥有的资源",
+      "label_en": "Available resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.needs",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.needs",
+      "label_zh": "需要的资源",
+      "label_en": "Needed resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.impact",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.impact",
+      "label_zh": "对其他引擎的影响",
+      "label_en": "Impact on other engines",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.behavior",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.behavior",
+      "label_zh": "现实行为表现",
+      "label_en": "Real-world behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.over",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.over",
+      "label_zh": "过强时的表现",
+      "label_en": "Over-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.under",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.under",
+      "label_zh": "过弱时的表现",
+      "label_en": "Under-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.O.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "O.custom",
+      "label_zh": "自定义补充描述",
+      "label_en": "Custom description",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.val",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.val",
+      "label_zh": "动力强度",
+      "label_en": "Engine strength",
+      "type": "number",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.definition",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.definition",
+      "label_zh": "核心定义",
+      "label_en": "Core definition",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.desire",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.desire",
+      "label_zh": "内在渴求 (要什么)",
+      "label_en": "Inner desire",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.threat",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.threat",
+      "label_zh": "核心威胁 (怕什么)",
+      "label_en": "Core threat",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.resources",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.resources",
+      "label_zh": "拥有的资源",
+      "label_en": "Available resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.needs",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.needs",
+      "label_zh": "需要的资源",
+      "label_en": "Needed resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.impact",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.impact",
+      "label_zh": "对其他引擎的影响",
+      "label_en": "Impact on other engines",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.behavior",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.behavior",
+      "label_zh": "现实行为表现",
+      "label_en": "Real-world behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.over",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.over",
+      "label_zh": "过强时的表现",
+      "label_en": "Over-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.under",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.under",
+      "label_zh": "过弱时的表现",
+      "label_en": "Under-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.V.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "V.custom",
+      "label_zh": "自定义补充描述",
+      "label_en": "Custom description",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.val",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.val",
+      "label_zh": "动力强度",
+      "label_en": "Engine strength",
+      "type": "number",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.definition",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.definition",
+      "label_zh": "核心定义",
+      "label_en": "Core definition",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.desire",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.desire",
+      "label_zh": "内在渴求 (要什么)",
+      "label_en": "Inner desire",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.threat",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.threat",
+      "label_zh": "核心威胁 (怕什么)",
+      "label_en": "Core threat",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.resources",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.resources",
+      "label_zh": "拥有的资源",
+      "label_en": "Available resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.needs",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.needs",
+      "label_zh": "需要的资源",
+      "label_en": "Needed resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.impact",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.impact",
+      "label_zh": "对其他引擎的影响",
+      "label_en": "Impact on other engines",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.behavior",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.behavior",
+      "label_zh": "现实行为表现",
+      "label_en": "Real-world behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.over",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.over",
+      "label_zh": "过强时的表现",
+      "label_en": "Over-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.under",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.under",
+      "label_zh": "过弱时的表现",
+      "label_en": "Under-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.D.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "D.custom",
+      "label_zh": "自定义补充描述",
+      "label_en": "Custom description",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.val",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.val",
+      "label_zh": "动力强度",
+      "label_en": "Engine strength",
+      "type": "number",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.definition",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.definition",
+      "label_zh": "核心定义",
+      "label_en": "Core definition",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.desire",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.desire",
+      "label_zh": "内在渴求 (要什么)",
+      "label_en": "Inner desire",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.threat",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.threat",
+      "label_zh": "核心威胁 (怕什么)",
+      "label_en": "Core threat",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.resources",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.resources",
+      "label_zh": "拥有的资源",
+      "label_en": "Available resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.needs",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.needs",
+      "label_zh": "需要的资源",
+      "label_en": "Needed resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.impact",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.impact",
+      "label_zh": "对其他引擎的影响",
+      "label_en": "Impact on other engines",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.behavior",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.behavior",
+      "label_zh": "现实行为表现",
+      "label_en": "Real-world behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.over",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.over",
+      "label_zh": "过强时的表现",
+      "label_en": "Over-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.under",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.under",
+      "label_zh": "过弱时的表现",
+      "label_en": "Under-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.E.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "E.custom",
+      "label_zh": "自定义补充描述",
+      "label_en": "Custom description",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.val",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.val",
+      "label_zh": "动力强度",
+      "label_en": "Engine strength",
+      "type": "number",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.definition",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.definition",
+      "label_zh": "核心定义",
+      "label_en": "Core definition",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.desire",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.desire",
+      "label_zh": "内在渴求 (要什么)",
+      "label_en": "Inner desire",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.threat",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.threat",
+      "label_zh": "核心威胁 (怕什么)",
+      "label_en": "Core threat",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.resources",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.resources",
+      "label_zh": "拥有的资源",
+      "label_en": "Available resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.needs",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.needs",
+      "label_zh": "需要的资源",
+      "label_en": "Needed resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.impact",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.impact",
+      "label_zh": "对其他引擎的影响",
+      "label_en": "Impact on other engines",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.behavior",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.behavior",
+      "label_zh": "现实行为表现",
+      "label_en": "Real-world behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.over",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.over",
+      "label_zh": "过强时的表现",
+      "label_en": "Over-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.under",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.under",
+      "label_zh": "过弱时的表现",
+      "label_en": "Under-intensity manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.engines.T.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "engines",
+      "formKey": "T.custom",
+      "label_zh": "自定义补充描述",
+      "label_en": "Custom description",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.physEnv",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.physEnv",
+      "label_zh": "物理环境",
+      "label_en": "Physical environment",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.socialEnv",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.socialEnv",
+      "label_zh": "社会环境",
+      "label_en": "Social environment",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.legalConstraints",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.legalConstraints",
+      "label_zh": "法律与制度约束",
+      "label_en": "Legal and institutional constraints",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.classLimits",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.classLimits",
+      "label_zh": "阶级与行业限制",
+      "label_en": "Class and industry limits",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.externalPressure",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.externalPressure",
+      "label_zh": "外部压强",
+      "label_en": "External pressure",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.mainResistance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.mainResistance",
+      "label_zh": "主要阻力",
+      "label_en": "Main resistance",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.conditions",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.conditions",
+      "label_zh": "可借势、避让或换位的条件",
+      "label_en": "Conditions to leverage, avoid or reposition",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L0.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L0.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.shallowEnergy",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.shallowEnergy",
+      "label_zh": "浅层生理电量",
+      "label_en": "Shallow physiological energy",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.deepEnergy",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.deepEnergy",
+      "label_zh": "深层核心势能",
+      "label_en": "Deep core potential",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.autoPilot",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.autoPilot",
+      "label_zh": "低能自动驾驶模式",
+      "label_en": "Low-energy autopilot mode",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.highEngagement",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.highEngagement",
+      "label_zh": "高投入模式",
+      "label_en": "High-engagement mode",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.energyConsumption",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.energyConsumption",
+      "label_zh": "能量消耗表现",
+      "label_en": "Energy consumption behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.energyRecovery",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.energyRecovery",
+      "label_zh": "能量恢复方式",
+      "label_en": "Energy recovery method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L1.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L1.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.bodyLoad",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.bodyLoad",
+      "label_zh": "身体承载能力",
+      "label_en": "Body load capacity",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.neuroLoad",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.neuroLoad",
+      "label_zh": "神经承载能力",
+      "label_en": "Neural load capacity",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.sensorySensitivity",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.sensorySensitivity",
+      "label_zh": "感官敏感情况",
+      "label_en": "Sensory sensitivity",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.overload",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.overload",
+      "label_zh": "过载表现",
+      "label_en": "Overload manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.l2Crash",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.l2Crash",
+      "label_zh": "L2 先崩的表现",
+      "label_en": "L2 failure first manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.l3Crash",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.l3Crash",
+      "label_zh": "L3 先崩的表现",
+      "label_en": "L3 failure first manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.bodyRecovery",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.bodyRecovery",
+      "label_zh": "身体恢复方式",
+      "label_en": "Body recovery method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.internalAttribution",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.internalAttribution",
+      "label_zh": "内归因（自我审判）",
+      "label_en": "Internal attribution (self-judgment)",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.externalAttribution",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.externalAttribution",
+      "label_zh": "外归因（环境审判）",
+      "label_en": "External attribution (environmental judgment)",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.defenseTypes",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.defenseTypes",
+      "label_zh": "防御机制类型",
+      "label_en": "Defense mechanism types",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.triggerSignals",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.triggerSignals",
+      "label_zh": "防御触发信号",
+      "label_en": "Defense trigger signals",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.misrendering",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.misrendering",
+      "label_zh": "信号误渲染表现",
+      "label_en": "Signal misrendering manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.defenseCost",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.defenseCost",
+      "label_zh": "防御产生的代价",
+      "label_en": "Cost of defense",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.releaseConditions",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.releaseConditions",
+      "label_zh": "防御解除条件",
+      "label_en": "Conditions for lifting defense",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L2.5.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L2.5.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.fastPath",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.fastPath",
+      "label_zh": "快路径",
+      "label_en": "Fast path",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.slowPath",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.slowPath",
+      "label_zh": "慢路径",
+      "label_en": "Slow path",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.suspension",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.suspension",
+      "label_zh": "受控悬置",
+      "label_en": "Controlled suspension",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.spinning",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.spinning",
+      "label_zh": "空转故障",
+      "label_en": "Spinning fault",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.entanglement",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.entanglement",
+      "label_zh": "纠结",
+      "label_en": "Entanglement",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.rectification",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.rectification",
+      "label_zh": "单向整流",
+      "label_en": "One-way rectification",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.internalFriction",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.internalFriction",
+      "label_zh": "内耗表现",
+      "label_en": "Internal friction manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.meaningCutoff",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.meaningCutoff",
+      "label_zh": "意义断供",
+      "label_en": "Meaning cutoff",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.workspaceOverflow",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.workspaceOverflow",
+      "label_zh": "工作台溢出",
+      "label_en": "Workspace overflow",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.handling",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.handling",
+      "label_zh": "处理方式",
+      "label_en": "Handling method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L3.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L3.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.maintenance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.maintenance",
+      "label_zh": "维持表现",
+      "label_en": "Maintenance behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.displacement",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.displacement",
+      "label_zh": "位移表现",
+      "label_en": "Displacement behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.binding",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.binding",
+      "label_zh": "绑定表现",
+      "label_en": "Binding behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.monotony",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.monotony",
+      "label_zh": "单调表现",
+      "label_en": "Monotony behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.executionResistance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.executionResistance",
+      "label_zh": "执行阻力",
+      "label_en": "Execution resistance",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.failureSignals",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.failureSignals",
+      "label_zh": "执行失败信号",
+      "label_en": "Execution failure signals",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.actualAction",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.actualAction",
+      "label_zh": "人物实际行动案例",
+      "label_en": "Actual action cases",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L4.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L4.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.historicalAssets",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.historicalAssets",
+      "label_zh": "历史资产",
+      "label_en": "Historical assets",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.personaIndex",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.personaIndex",
+      "label_zh": "人格索引",
+      "label_en": "Persona index",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.wasteResidue",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.wasteResidue",
+      "label_zh": "废渣残留",
+      "label_en": "Waste residue",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.inaccessible",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.inaccessible",
+      "label_zh": "不可访问部分",
+      "label_en": "Inaccessible parts",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.oldScript",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.oldScript",
+      "label_zh": "旧脚本内容",
+      "label_en": "Old script content",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.oldScriptTrigger",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.oldScriptTrigger",
+      "label_zh": "旧脚本触发条件",
+      "label_en": "Old script trigger conditions",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.isScriptValid",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.isScriptValid",
+      "label_zh": "当前是否仍然有效",
+      "label_en": "Whether still valid",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.scriptImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.scriptImpact",
+      "label_zh": "对当前行为的影响",
+      "label_en": "Impact on current behavior",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L5.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L5.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.hardSovereignty",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.hardSovereignty",
+      "label_zh": "硬主权（排他）",
+      "label_en": "Hard sovereignty (exclusive)",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.softSovereignty",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.softSovereignty",
+      "label_zh": "软主权（准入）",
+      "label_en": "Soft sovereignty (admission)",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.radiantSovereignty",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.radiantSovereignty",
+      "label_zh": "辐射主权（覆盖）",
+      "label_en": "Radiant sovereignty (coverage)",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.consistencyAudit",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.consistencyAudit",
+      "label_zh": "自洽审计",
+      "label_en": "Consistency audit",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.boundaryAudit",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.boundaryAudit",
+      "label_zh": "边界审计",
+      "label_en": "Boundary audit",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.energyAudit",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.energyAudit",
+      "label_zh": "能量审计",
+      "label_en": "Energy audit",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.timelinessAudit",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.timelinessAudit",
+      "label_zh": "时效审计",
+      "label_en": "Timeliness audit",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.passConditions",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.passConditions",
+      "label_zh": "放行条件",
+      "label_en": "Pass conditions",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.vetoConditions",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.vetoConditions",
+      "label_zh": "否决条件",
+      "label_en": "Veto conditions",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.failureManifestation",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.failureManifestation",
+      "label_zh": "主权失效表现",
+      "label_en": "Sovereignty failure manifestation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L6.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L6.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.triggerBackground",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.triggerBackground",
+      "label_zh": "触发背景",
+      "label_en": "Trigger background",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.cutConnection",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.cutConnection",
+      "label_zh": "被裁剪的连接方式",
+      "label_en": "Cut connection method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.auditRecord",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.auditRecord",
+      "label_zh": "裁剪前的审计记录",
+      "label_en": "Pre-cut audit record",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.postCutState",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.postCutState",
+      "label_zh": "裁剪后的状态",
+      "label_en": "Post-cut state",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.feedback",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.feedback",
+      "label_zh": "裁剪有效性反馈",
+      "label_en": "Cut effectiveness feedback",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.actualPerformance",
+      "label_zh": "人物实际表现",
+      "label_en": "Character's actual performance",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.mechanism.L7.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "mechanism",
+      "formKey": "L7.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.basicResources",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.basicResources",
+      "label_zh": "基本生活资源",
+      "label_en": "Basic living resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.bodyRoutine",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.bodyRoutine",
+      "label_zh": "身体与作息",
+      "label_en": "Body and routine",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.economy",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.economy",
+      "label_zh": "经济条件",
+      "label_en": "Economic conditions",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.resourceStability",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.resourceStability",
+      "label_zh": "资源稳定性",
+      "label_en": "Resource stability",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "稳定",
+          "name_zh": "稳定",
+          "name_en": "Stable"
+        },
+        {
+          "id": "波动",
+          "name_zh": "波动",
+          "name_en": "Fluctuating"
+        },
+        {
+          "id": "紧张",
+          "name_zh": "紧张",
+          "name_en": "Tight"
+        },
+        {
+          "id": "严重不足",
+          "name_zh": "严重不足",
+          "name_en": "Severely insufficient"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.PN.livingSpace",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.livingSpace",
+      "label_zh": "生活空间",
+      "label_en": "Living space",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "稳定",
+          "name_zh": "稳定",
+          "name_en": "Stable"
+        },
+        {
+          "id": "有序",
+          "name_zh": "有序",
+          "name_en": "Orderly"
+        },
+        {
+          "id": "拥挤",
+          "name_zh": "拥挤",
+          "name_en": "Crowded"
+        },
+        {
+          "id": "失控",
+          "name_zh": "失控",
+          "name_en": "Out of control"
+        },
+        {
+          "id": "频繁迁移",
+          "name_zh": "频繁迁移",
+          "name_en": "Frequent relocation"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.PN.pressure",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.pressure",
+      "label_zh": "当前主要压力来源",
+      "label_en": "Main current pressure source",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.availableResources",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.availableResources",
+      "label_zh": "可调用的现实资源",
+      "label_en": "Available real-world resources",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.actualPerformance",
+      "label_zh": "基准稳态下的人物实际表现",
+      "label_en": "Actual performance in the stable baseline",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.overloadPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.overloadPerformance",
+      "label_zh": "过载时的人物实际表现",
+      "label_en": "Actual performance under overload",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.PN.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "PN.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.eduBg",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.eduBg",
+      "label_zh": "教育背景",
+      "label_en": "Education background",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.profSkill",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.profSkill",
+      "label_zh": "专业技能",
+      "label_en": "Professional skills",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.pracExp",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.pracExp",
+      "label_zh": "实践经验",
+      "label_en": "Practical experience",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.projExp",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.projExp",
+      "label_zh": "项目经历",
+      "label_en": "Project experience",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.workExp",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.workExp",
+      "label_zh": "工作履历",
+      "label_en": "Work history",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.independentTask",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.independentTask",
+      "label_zh": "可独立完成的事务",
+      "label_en": "Tasks that can be done independently",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.methodology",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.methodology",
+      "label_zh": "已形成的方法论",
+      "label_en": "Established methodology",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.strengths",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.strengths",
+      "label_zh": "能力优势",
+      "label_en": "Strengths",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.weaknesses",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.weaknesses",
+      "label_zh": "能力短板",
+      "label_en": "Weaknesses",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.growthDir",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.growthDir",
+      "label_zh": "能力成长方向",
+      "label_en": "Ability growth direction",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.bottleneck",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.bottleneck",
+      "label_zh": "当前能力瓶颈",
+      "label_en": "Current ability bottleneck",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.feedback",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.feedback",
+      "label_zh": "正反馈来源",
+      "label_en": "Source of positive feedback",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.actualPerformance",
+      "label_zh": "基准稳态下的人物实际表现",
+      "label_en": "Actual performance in the stable baseline",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.overloadPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.overloadPerformance",
+      "label_zh": "过载时的人物实际表现",
+      "label_en": "Actual performance under overload",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.AN.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "AN.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.relDistribution",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.relDistribution",
+      "label_zh": "关系数量与分布",
+      "label_en": "Relation count and distribution",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.trustTargets",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.trustTargets",
+      "label_zh": "核心信任对象",
+      "label_en": "Core trust targets",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.relStability",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.relStability",
+      "label_zh": "关系稳定程度",
+      "label_en": "Relation stability",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "极其稳固",
+          "name_zh": "极其稳固",
+          "name_en": "Extremely stable"
+        },
+        {
+          "id": "相对稳定",
+          "name_zh": "相对稳定",
+          "name_en": "Relatively stable"
+        },
+        {
+          "id": "存在裂痕",
+          "name_zh": "存在裂痕",
+          "name_en": "Has cracks"
+        },
+        {
+          "id": "随时断裂",
+          "name_zh": "随时断裂",
+          "name_en": "Fragile at any moment"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.RN.mutualSupport",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.mutualSupport",
+      "label_zh": "相互支持程度",
+      "label_en": "Mutual support level",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "极度互助",
+          "name_zh": "极度互助",
+          "name_en": "Extremely supportive"
+        },
+        {
+          "id": "礼尚往来",
+          "name_zh": "礼尚往来",
+          "name_en": "Reciprocal"
+        },
+        {
+          "id": "单向付出",
+          "name_zh": "单向付出",
+          "name_en": "One-way giving"
+        },
+        {
+          "id": "形同陌路",
+          "name_zh": "形同陌路",
+          "name_en": "Like strangers"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.RN.boundary",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.boundary",
+      "label_zh": "关系边界",
+      "label_en": "Relation boundaries",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.mainPressure",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.mainPressure",
+      "label_zh": "主要关系压力",
+      "label_en": "Main relational pressure",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.availableSupport",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.availableSupport",
+      "label_zh": "可获得的支持",
+      "label_en": "Available support",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.actualPerformance",
+      "label_zh": "基准稳态下的人物实际表现",
+      "label_en": "Actual performance in the stable baseline",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.overloadPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.overloadPerformance",
+      "label_zh": "过载时的人物实际表现",
+      "label_en": "Actual performance under overload",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.socialId",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.socialId",
+      "label_zh": "社会身份/职业身份",
+      "label_en": "Social / professional identity",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.orgBelonging",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.orgBelonging",
+      "label_zh": "组织归属",
+      "label_en": "Organizational affiliation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.classPos",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.classPos",
+      "label_zh": "所处阶层或社会位置",
+      "label_en": "Class or social position",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.circle",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.circle",
+      "label_zh": "所属圈层",
+      "label_en": "Social circle",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.connections",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.connections",
+      "label_zh": "人脉资源",
+      "label_en": "Connections / network",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.influence",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.influence",
+      "label_zh": "社会影响力",
+      "label_en": "Social influence",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "举足轻重",
+          "name_zh": "举足轻重",
+          "name_en": "Highly influential"
+        },
+        {
+          "id": "小有名气",
+          "name_zh": "小有名气",
+          "name_en": "Somewhat known"
+        },
+        {
+          "id": "透明边缘",
+          "name_zh": "透明边缘",
+          "name_en": "Invisible at the edge"
+        },
+        {
+          "id": "声名狼藉",
+          "name_zh": "声名狼藉",
+          "name_en": "Notorious"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.IN.discourse",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.discourse",
+      "label_zh": "话语权",
+      "label_en": "Discourse power",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "一锤定音",
+          "name_zh": "一锤定音",
+          "name_en": "Decisive"
+        },
+        {
+          "id": "有一席之地",
+          "name_zh": "有一席之地",
+          "name_en": "Has a seat"
+        },
+        {
+          "id": "只能服从",
+          "name_zh": "只能服从",
+          "name_en": "Can only comply"
+        },
+        {
+          "id": "人微言轻",
+          "name_zh": "人微言轻",
+          "name_en": "Little influence"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.IN.publicEval",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.publicEval",
+      "label_zh": "公众评价/社会声誉",
+      "label_en": "Public evaluation / social reputation",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.powerPos",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.powerPos",
+      "label_zh": "组织内的权力位置",
+      "label_en": "Power position within the organization",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.socialPressure",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.socialPressure",
+      "label_zh": "主要社会压力",
+      "label_en": "Main social pressure",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.actualPerformance",
+      "label_zh": "基准稳态下的人物实际表现",
+      "label_en": "Actual performance in the stable baseline",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.overloadPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.overloadPerformance",
+      "label_zh": "过载时的人物实际表现",
+      "label_en": "Actual performance under overload",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.IN.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "IN.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.coreValues",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.coreValues",
+      "label_zh": "核心价值观",
+      "label_en": "Core values",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.lifeGoal",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.lifeGoal",
+      "label_zh": "人生目标",
+      "label_en": "Life goal",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.longVision",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.longVision",
+      "label_zh": "长期愿景",
+      "label_en": "Long-term vision",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.ultimateQuest",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.ultimateQuest",
+      "label_zh": "终极追求",
+      "label_en": "Ultimate quest",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.uncompromise",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.uncompromise",
+      "label_zh": "不可妥协的原则",
+      "label_en": "Non-negotiable principles",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.beliefs",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.beliefs",
+      "label_zh": "重要信念",
+      "label_en": "Important beliefs",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.spiritSupport",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.spiritSupport",
+      "label_zh": "精神支撑来源",
+      "label_en": "Spiritual support source",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.meaningSource",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.meaningSource",
+      "label_zh": "人生意义来源",
+      "label_en": "Source of life meaning",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.valueConflict",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.valueConflict",
+      "label_zh": "价值冲突",
+      "label_en": "Value conflicts",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.currentDilemma",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.currentDilemma",
+      "label_zh": "当前意义困境",
+      "label_en": "Current meaning dilemma",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.actualPerformance",
+      "label_zh": "基准稳态下的人物实际表现",
+      "label_en": "Actual performance in the stable baseline",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.overloadPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.overloadPerformance",
+      "label_zh": "过载时的人物实际表现",
+      "label_en": "Actual performance under overload",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.MN.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "MN.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.dailyRoutine",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.dailyRoutine",
+      "label_zh": "日常生活机制",
+      "label_en": "Daily life mechanism",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.workflow",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.workflow",
+      "label_zh": "工作流程",
+      "label_en": "Workflow",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.decisionProc",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.decisionProc",
+      "label_zh": "决策流程",
+      "label_en": "Decision process",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.timeMgmt",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.timeMgmt",
+      "label_zh": "时间管理方式",
+      "label_en": "Time management method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.taskMgmt",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.taskMgmt",
+      "label_zh": "任务管理方式",
+      "label_en": "Task management method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.collab",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.collab",
+      "label_zh": "协作机制",
+      "label_en": "Collaboration mechanism",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.orgMgmt",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.orgMgmt",
+      "label_zh": "组织管理机制",
+      "label_en": "Organization management mechanism",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.bizModel",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.bizModel",
+      "label_zh": "商业模式或经营机制",
+      "label_en": "Business model or operating mechanism",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.fixedHabits",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.fixedHabits",
+      "label_zh": "已形成的固定习惯",
+      "label_en": "Established fixed habits",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.ruleExecution",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.ruleExecution",
+      "label_zh": "规则执行方式",
+      "label_en": "Rule execution method",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.systemStability",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.systemStability",
+      "label_zh": "机制稳定程度",
+      "label_en": "System stability",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "极其稳定",
+          "name_zh": "极其稳定",
+          "name_en": "Extremely stable"
+        },
+        {
+          "id": "一般稳定",
+          "name_zh": "一般稳定",
+          "name_en": "Moderately stable"
+        },
+        {
+          "id": "经常变动",
+          "name_zh": "经常变动",
+          "name_en": "Frequently changing"
+        },
+        {
+          "id": "濒临崩溃",
+          "name_zh": "濒临崩溃",
+          "name_en": "On the verge of collapse"
+        }
+      ]
+    },
+    {
+      "key": "character.sandbox.FN.systemBottleneck",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.systemBottleneck",
+      "label_zh": "现有系统的主要瓶颈",
+      "label_en": "Main bottleneck of the existing system",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.actualPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.actualPerformance",
+      "label_zh": "基准稳态下的人物实际表现",
+      "label_en": "Actual performance in the stable baseline",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.overloadPerformance",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.overloadPerformance",
+      "label_zh": "过载时的人物实际表现",
+      "label_en": "Actual performance under overload",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.FN.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "FN.custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.relations.name",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.relations.name",
+      "label_zh": "对象名称",
+      "label_en": "Relation name",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.relations.type",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.relations.type",
+      "label_zh": "关系类型",
+      "label_en": "Relation type",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.sandbox.RN.relations.desc",
+      "target": "character",
+      "page": "character-building",
+      "form": "sandbox",
+      "formKey": "RN.relations.desc",
+      "label_zh": "描述/羁绊",
+      "label_en": "Description / bond",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.timePresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "timePresets",
+      "label_zh": "时间分配类型 (多选)",
+      "label_en": "Time allocation types",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "poverty",
+          "name_zh": "极度时间贫困",
+          "name_en": "Extreme time poverty"
+        },
+        {
+          "id": "redundancy",
+          "name_zh": "极度时间冗余",
+          "name_en": "Extreme time redundancy"
+        },
+        {
+          "id": "night_owl",
+          "name_zh": "昼夜颠倒",
+          "name_en": "Nocturnal / reversed day-night"
+        },
+        {
+          "id": "racing",
+          "name_zh": "分秒必争",
+          "name_en": "Racing against time"
+        },
+        {
+          "id": "fragmented",
+          "name_zh": "碎片化生存",
+          "name_en": "Fragmented existence"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.dailyRoutine",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "dailyRoutine",
+      "label_zh": "日常作息",
+      "label_en": "Daily routine",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.workTime",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "workTime",
+      "label_zh": "工作时间",
+      "label_en": "Work time",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.restStyle",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "restStyle",
+      "label_zh": "休息方式",
+      "label_en": "Rest style",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.timeAutonomy",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "timeAutonomy",
+      "label_zh": "时间自主权",
+      "label_en": "Time autonomy",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.paceDesc",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "paceDesc",
+      "label_zh": "生活节奏描述",
+      "label_en": "Life pace description",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.timePressure",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "timePressure",
+      "label_zh": "主要时间压力来源",
+      "label_en": "Main source of time pressure",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.timeCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "timeCustom",
+      "label_zh": "自定义时间标签与补充说明",
+      "label_en": "Custom time tags and notes",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.marriagePresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "marriagePresets",
+      "label_zh": "婚恋范式 (多选)",
+      "label_en": "Marriage and intimacy paradigms",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "clan",
+          "name_zh": "宗族婚制",
+          "name_en": "Clan marriage system"
+        },
+        {
+          "id": "honor",
+          "name_zh": "部族荣誉婚",
+          "name_en": "Tribal honor marriage"
+        },
+        {
+          "id": "caste",
+          "name_zh": "等级内婚制",
+          "name_en": "Caste endogamy"
+        },
+        {
+          "id": "romantic",
+          "name_zh": "浪漫爱神论",
+          "name_en": "Romantic love theology"
+        },
+        {
+          "id": "equal",
+          "name_zh": "伙伴式平等婚姻",
+          "name_en": "Partnership equal marriage"
+        },
+        {
+          "id": "free_love",
+          "name_zh": "自由情欲论",
+          "name_en": "Free love theory"
+        },
+        {
+          "id": "celibacy",
+          "name_zh": "禁欲独身主义",
+          "name_en": "Ascetic celibacy"
+        },
+        {
+          "id": "anti_love",
+          "name_zh": "厌爱独身主义",
+          "name_en": "Anti-love celibacy"
+        },
+        {
+          "id": "breeding",
+          "name_zh": "生育至上主义",
+          "name_en": "Procreation supremacism"
+        },
+        {
+          "id": "open",
+          "name_zh": "开放关系",
+          "name_en": "Open relationship"
+        },
+        {
+          "id": "commune",
+          "name_zh": "群婚/公社共居制",
+          "name_en": "Group marriage / commune"
+        },
+        {
+          "id": "platonic_marriage",
+          "name_zh": "情爱分离沙龙",
+          "name_en": "Platonic salon"
+        },
+        {
+          "id": "patriarchy_extreme",
+          "name_zh": "父权原教旨主义",
+          "name_en": "Patriarchal fundamentalism"
+        },
+        {
+          "id": "gender_separatism",
+          "name_zh": "激进性别分离",
+          "name_en": "Radical gender separatism"
+        },
+        {
+          "id": "anti_natalism",
+          "name_zh": "反生育主义",
+          "name_en": "Anti-natalism"
+        },
+        {
+          "id": "fertility_cult",
+          "name_zh": "生殖崇拜",
+          "name_en": "Fertility cult"
+        },
+        {
+          "id": "platonic",
+          "name_zh": "柏拉图式纯爱",
+          "name_en": "Platonic pure love"
+        },
+        {
+          "id": "contract",
+          "name_zh": "契约婚恋",
+          "name_en": "Contract marriage"
+        },
+        {
+          "id": "queer",
+          "name_zh": "酷儿谱系",
+          "name_en": "Queer spectrum"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.marriageUnderstand",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "marriageUnderstand",
+      "label_zh": "对婚姻的理解",
+      "label_en": "Understanding of marriage",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.loveUnderstand",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "loveUnderstand",
+      "label_zh": "对爱情的独立理解",
+      "label_en": "Independent understanding of love",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.sexAttitude",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "sexAttitude",
+      "label_zh": "对性与亲密关系的态度",
+      "label_en": "Attitude toward sex and intimacy",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.mateStandard",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "mateStandard",
+      "label_zh": "择偶标准与关系边界",
+      "label_en": "Mate selection criteria and relationship boundaries",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.loyaltyDuty",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "loyaltyDuty",
+      "label_zh": "对忠诚、占有、独立与责任的理解",
+      "label_en": "Understanding of loyalty, possession, independence and responsibility",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.marriageCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "marriageCustom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.speciesType",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "speciesType",
+      "label_zh": "物种/种族类型 (人类可跳过)",
+      "label_en": "Species / race type",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.speciesPresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "speciesPresets",
+      "label_zh": "预设类型 (多选)",
+      "label_en": "Preset types",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "elf",
+          "name_zh": "精灵/长生种",
+          "name_en": "Elf / long-lived race"
+        },
+        {
+          "id": "orc",
+          "name_zh": "兽人/虫族",
+          "name_en": "Orc / insectoid"
+        },
+        {
+          "id": "undead",
+          "name_zh": "亡灵/吸血鬼",
+          "name_en": "Undead / vampire"
+        },
+        {
+          "id": "ai",
+          "name_zh": "智械/AI",
+          "name_en": "Sentient machine / AI"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.groupRelation",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "groupRelation",
+      "label_zh": "个体与群体关系",
+      "label_en": "Individual and group relationship",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.isIndependent",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "isIndependent",
+      "label_zh": "个体意识独立性",
+      "label_en": "Individual consciousness independence",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.lifeDeathView",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "lifeDeathView",
+      "label_zh": "生命与死亡观",
+      "label_en": "View of life and death",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.breedingMechanism",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "breedingMechanism",
+      "label_zh": "繁衍机制",
+      "label_en": "Reproduction mechanism",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.intimacyMechanism",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "intimacyMechanism",
+      "label_zh": "亲密关系机制",
+      "label_en": "Intimacy mechanism",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.attitudeToOthers",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "attitudeToOthers",
+      "label_zh": "对其他物种态度",
+      "label_en": "Attitude toward other species",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.speciesCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "speciesCustom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.religionPresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "religionPresets",
+      "label_zh": "信仰类型 (多选)",
+      "label_en": "Belief types",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "doomsday",
+          "name_zh": "末世论/审判日",
+          "name_en": "Doomsday / Judgment Day"
+        },
+        {
+          "id": "ascetic",
+          "name_zh": "苦修/受虐救赎",
+          "name_en": "Asceticism / masochistic redemption"
+        },
+        {
+          "id": "machine_cult",
+          "name_zh": "机械神教",
+          "name_en": "Machine cult"
+        },
+        {
+          "id": "cthulhu",
+          "name_zh": "克苏鲁/深渊信仰",
+          "name_en": "Cthulhu / abyss faith"
+        },
+        {
+          "id": "hedonism_extreme",
+          "name_zh": "绝对享乐主义",
+          "name_en": "Absolute hedonism"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.faithTarget",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "faithTarget",
+      "label_zh": "信仰对象",
+      "label_en": "Object of faith",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.coreDogma",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "coreDogma",
+      "label_zh": "核心教义",
+      "label_en": "Core dogma",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.absoluteTaboo",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "absoluteTaboo",
+      "label_zh": "绝对禁忌",
+      "label_en": "Absolute taboo",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.salvationView",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "salvationView",
+      "label_zh": "救赎观 / 对异教徒态度",
+      "label_en": "Salvation view / attitude toward heretics",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.hasMissionary",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "hasMissionary",
+      "label_zh": "传教倾向",
+      "label_en": "Missionary tendency",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.forceBelieve",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "forceBelieve",
+      "label_zh": "是否强制他人信仰",
+      "label_en": "Whether to force others to believe",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.religionCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "religionCustom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.figure",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.figure",
+      "label_zh": "思想人物/原型",
+      "label_en": "Thought figure / archetype",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.level",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.level",
+      "label_zh": "认同程度",
+      "label_en": "Level of identification",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.thoughts",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.thoughts",
+      "label_zh": "认同的具体思想",
+      "label_en": "Specific accepted thoughts",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.opposed",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.opposed",
+      "label_zh": "反对的思想",
+      "label_en": "Opposed thoughts",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.source",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.source",
+      "label_zh": "思想来源",
+      "label_en": "Source of thought",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.principles",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.principles",
+      "label_zh": "行为原则",
+      "label_en": "Behavioral principles",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.imprints.taboos",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "imprints.taboos",
+      "label_zh": "由此形成的底线与执念",
+      "label_en": "Bottom lines and obsessions formed",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.aestheticPresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "aestheticPresets",
+      "label_zh": "美学风格 (多选)",
+      "label_en": "Aesthetic style",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "baroque",
+          "name_zh": "古典/巴洛克",
+          "name_en": "Classical / Baroque"
+        },
+        {
+          "id": "wasteland",
+          "name_zh": "废土/拼凑主义",
+          "name_en": "Wasteland / patchwork"
+        },
+        {
+          "id": "minimalist",
+          "name_zh": "极简/实用主义",
+          "name_en": "Minimalist / pragmatism"
+        },
+        {
+          "id": "cyberpunk",
+          "name_zh": "赛博/全息复古",
+          "name_en": "Cyber / holographic retro"
+        },
+        {
+          "id": "xianxia",
+          "name_zh": "仙侠/飘逸主义",
+          "name_en": "Xianxia / ethereal"
+        },
+        {
+          "id": "gothic",
+          "name_zh": "暗黑/哥特式",
+          "name_en": "Dark / Gothic"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.dressStyle",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "dressStyle",
+      "label_zh": "穿衣风格",
+      "label_en": "Dress style",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.archPref",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "archPref",
+      "label_zh": "建筑与空间偏好",
+      "label_en": "Architecture and space preference",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.colorPref",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "colorPref",
+      "label_zh": "色彩偏好",
+      "label_en": "Color preference",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.artMusicPref",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "artMusicPref",
+      "label_zh": "艺术与音乐偏好",
+      "label_en": "Art and music preference",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.aestheticTaboo",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "aestheticTaboo",
+      "label_zh": "审美禁忌",
+      "label_en": "Aesthetic taboo",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.languageTone",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "languageTone",
+      "label_zh": "语言腔调与表达风格",
+      "label_en": "Language tone and expression style",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.aestheticCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "aestheticCustom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.prefPresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "prefPresets",
+      "label_zh": "基础偏好维度 (多选)",
+      "label_en": "Basic preference dimensions",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "S",
+          "name_zh": "S 感觉",
+          "name_en": "S Sensing"
+        },
+        {
+          "id": "N",
+          "name_zh": "N 直觉",
+          "name_en": "N Intuition"
+        },
+        {
+          "id": "T",
+          "name_zh": "T 思考",
+          "name_en": "T Thinking"
+        },
+        {
+          "id": "F",
+          "name_zh": "F 情感",
+          "name_en": "F Feeling"
+        },
+        {
+          "id": "J",
+          "name_zh": "J 判断",
+          "name_en": "J Judging"
+        },
+        {
+          "id": "P",
+          "name_zh": "P 感知",
+          "name_en": "P Perceiving"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.cogPresets",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "cogPresets",
+      "label_zh": "八种认知功能 (多选)",
+      "label_en": "Eight cognitive functions",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "Si",
+          "name_zh": "Si 内倾感觉",
+          "name_en": "Si Introverted Sensing"
+        },
+        {
+          "id": "Se",
+          "name_zh": "Se 外倾感觉",
+          "name_en": "Se Extraverted Sensing"
+        },
+        {
+          "id": "Ni",
+          "name_zh": "Ni 内倾直觉",
+          "name_en": "Ni Introverted Intuition"
+        },
+        {
+          "id": "Ne",
+          "name_zh": "Ne 外倾直觉",
+          "name_en": "Ne Extraverted Intuition"
+        },
+        {
+          "id": "Ti",
+          "name_zh": "Ti 内倾思考",
+          "name_en": "Ti Introverted Thinking"
+        },
+        {
+          "id": "Te",
+          "name_zh": "Te 外倾思考",
+          "name_en": "Te Extraverted Thinking"
+        },
+        {
+          "id": "Fi",
+          "name_zh": "Fi 内倾情感",
+          "name_en": "Fi Introverted Feeling"
+        },
+        {
+          "id": "Fe",
+          "name_zh": "Fe 外倾情感",
+          "name_en": "Fe Extraverted Feeling"
+        }
+      ]
+    },
+    {
+      "key": "character.individual.mostImportantStandard",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "mostImportantStandard",
+      "label_zh": "最重视的结果标准",
+      "label_en": "Most valued outcome standard",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.secondaryStandard",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "secondaryStandard",
+      "label_zh": "次要结果标准",
+      "label_en": "Secondary outcome standard",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.unacceptableResult",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "unacceptableResult",
+      "label_zh": "不可接受的结果",
+      "label_en": "Unacceptable outcome",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.conflictResolution",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "conflictResolution",
+      "label_zh": "标准冲突时的取舍",
+      "label_en": "Trade-off when standards conflict",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.typicalCase",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "typicalCase",
+      "label_zh": "典型决策案例",
+      "label_en": "Typical decision cases",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.individual.cognitiveCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "individual",
+      "formKey": "cognitiveCustom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.repeatedPatterns",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.repeatedPatterns",
+      "label_zh": "反复出现的事件类型",
+      "label_en": "Repeatedly occurring event types",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.relationshipPatterns",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.relationshipPatterns",
+      "label_zh": "反复出现的关系模式",
+      "label_en": "Repeatedly occurring relationship patterns",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.recurringDifficulties",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.recurringDifficulties",
+      "label_zh": "反复出现的现实困境",
+      "label_en": "Repeatedly occurring difficulties",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.opportunitiesAndRewards",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.opportunitiesAndRewards",
+      "label_zh": "反复出现的机会与奖励",
+      "label_en": "Repeatedly occurring opportunities and rewards",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.chronicStress",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.chronicStress",
+      "label_zh": "长期压力来源",
+      "label_en": "Chronic stress sources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.historicalUnderstanding",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.historicalUnderstanding",
+      "label_zh": "人物对这些模式的认识",
+      "label_en": "Character's understanding of these patterns",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.coreBeliefs",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.coreBeliefs",
+      "label_zh": "核心信念",
+      "label_en": "Core beliefs",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.longTermObsession",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.longTermObsession",
+      "label_zh": "长期执念",
+      "label_en": "Long-term obsession",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.psychologicalBoundaries",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.psychologicalBoundaries",
+      "label_zh": "心理边界",
+      "label_en": "Psychological boundaries",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.defenseTendencies",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.defenseTendencies",
+      "label_zh": "防御倾向",
+      "label_en": "Defense tendencies",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.behavioralHabits",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.behavioralHabits",
+      "label_zh": "行为习惯",
+      "label_en": "Behavioral habits",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.relationshipModels",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.relationshipModels",
+      "label_zh": "关系模式",
+      "label_en": "Relationship models",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.deposits.riskJudgment",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "deposits.riskJudgment",
+      "label_zh": "风险判断方式",
+      "label_en": "Risk judgment method",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.name",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.name",
+      "label_zh": "事件名称",
+      "label_en": "Event name",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.startTime",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.startTime",
+      "label_zh": "发生时间",
+      "label_en": "Occurrence time",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.endTime",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.endTime",
+      "label_zh": "结束时间",
+      "label_en": "End time",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.age",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.age",
+      "label_zh": "人物当时年龄",
+      "label_en": "Character's age at the time",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.lifeStage",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.lifeStage",
+      "label_zh": "人生阶段",
+      "label_en": "Life stage",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.location",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.location",
+      "label_zh": "发生地点",
+      "label_en": "Location",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.relatedPeople",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.relatedPeople",
+      "label_zh": "相关人物",
+      "label_en": "Related people",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.facts",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.facts",
+      "label_zh": "事件经过与客观事实描述",
+      "label_en": "Event course and objective facts",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.custom",
+      "label_zh": "事件自定义补充",
+      "label_en": "Custom event supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.cognition",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.cognition",
+      "label_zh": "人物如何理解这件事",
+      "label_en": "How the character understands the event",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.meaning",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.meaning",
+      "label_zh": "人物赋予事件的意义",
+      "label_en": "Meaning the character assigns to the event",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.meaningType",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.meaningType",
+      "label_zh": "意义性质",
+      "label_en": "Meaning type",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.certainty",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.certainty",
+      "label_zh": "判断确定程度",
+      "label_en": "Degree of certainty in judgment",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.cognitionCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.cognitionCustom",
+      "label_zh": "认知补充",
+      "label_en": "Cognition supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.attributionCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.attributionCustom",
+      "label_zh": "自定义归因",
+      "label_en": "Custom attribution",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.emotionDuration",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.emotionDuration",
+      "label_zh": "情绪持续时间",
+      "label_en": "Emotion duration",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.psychologicalImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.psychologicalImpact",
+      "label_zh": "心理冲击程度",
+      "label_en": "Degree of psychological impact",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.recurringEmotion",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.recurringEmotion",
+      "label_zh": "长期反复出现的情绪反应",
+      "label_en": "Long-term recurring emotional reactions",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.emotionCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.emotionCustom",
+      "label_zh": "情绪反应补充",
+      "label_en": "Emotion reaction supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.firstReaction",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.firstReaction",
+      "label_zh": "第一反应",
+      "label_en": "First reaction",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.actualAction",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.actualAction",
+      "label_zh": "实际采取的行动",
+      "label_en": "Actions actually taken",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.defenseAvoidance",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.defenseAvoidance",
+      "label_zh": "防御或回避方式",
+      "label_en": "Defense or avoidance methods",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.confrontation",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.confrontation",
+      "label_zh": "主动对抗方式",
+      "label_en": "Active confrontation methods",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.helpSeeking",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.helpSeeking",
+      "label_zh": "是否寻求帮助及其方式",
+      "label_en": "Whether help is sought and how",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.finalResponse",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.finalResponse",
+      "label_zh": "最终应对方式",
+      "label_en": "Final response method",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.behaviorCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.behaviorCustom",
+      "label_zh": "行为补充",
+      "label_en": "Behavior supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.directResult",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.directResult",
+      "label_zh": "直接结果",
+      "label_en": "Direct result",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.lifeImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.lifeImpact",
+      "label_zh": "对现实生活的影响",
+      "label_en": "Impact on real life",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.relationshipImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.relationshipImpact",
+      "label_zh": "对关系的影响",
+      "label_en": "Impact on relationships",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.beliefImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.beliefImpact",
+      "label_zh": "对价值观与信念的影响",
+      "label_en": "Impact on values and beliefs",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.longTermImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.longTermImpact",
+      "label_zh": "是否形成长期影响",
+      "label_en": "Whether a long-term impact is formed",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.followUpEvents",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.followUpEvents",
+      "label_zh": "相关后续事件",
+      "label_en": "Related follow-up events",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.resultCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.resultCustom",
+      "label_zh": "结果补充",
+      "label_en": "Result supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.events.domain",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.domain",
+      "label_zh": "事件领域（可多选）",
+      "label_en": "Event domains",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "资源冲击",
+          "name_zh": "资源冲击",
+          "name_en": "Resource impact"
+        },
+        {
+          "id": "关系扰动",
+          "name_zh": "关系扰动",
+          "name_en": "Relationship disturbance"
+        },
+        {
+          "id": "地位评价",
+          "name_zh": "地位评价",
+          "name_en": "Status evaluation"
+        },
+        {
+          "id": "意义扰动",
+          "name_zh": "意义扰动",
+          "name_en": "Meaning disturbance"
+        },
+        {
+          "id": "控制失效",
+          "name_zh": "控制失效",
+          "name_en": "Loss of control"
+        },
+        {
+          "id": "机会变化",
+          "name_zh": "机会变化",
+          "name_en": "Opportunity change"
+        },
+        {
+          "id": "慢性压力",
+          "name_zh": "慢性压力",
+          "name_en": "Chronic stress"
+        },
+        {
+          "id": "存在转变",
+          "name_zh": "存在转变",
+          "name_en": "Existential shift"
+        }
+      ]
+    },
+    {
+      "key": "character.history.events.attribution",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.attribution",
+      "label_zh": "人物认为事件主要由什么造成（可多选）",
+      "label_en": "Character's attribution of the event",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "自身",
+          "name_zh": "自身",
+          "name_en": "Self"
+        },
+        {
+          "id": "他人",
+          "name_zh": "他人",
+          "name_en": "Others"
+        },
+        {
+          "id": "家庭",
+          "name_zh": "家庭",
+          "name_en": "Family"
+        },
+        {
+          "id": "组织或制度",
+          "name_zh": "组织或制度",
+          "name_en": "Organization or institution"
+        },
+        {
+          "id": "社会环境",
+          "name_zh": "社会环境",
+          "name_en": "Social environment"
+        },
+        {
+          "id": "外部偶然因素",
+          "name_zh": "外部偶然因素",
+          "name_en": "External chance factors"
+        },
+        {
+          "id": "无法确定",
+          "name_zh": "无法确定",
+          "name_en": "Undetermined"
+        }
+      ]
+    },
+    {
+      "key": "character.history.events.emotions",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.emotions",
+      "label_zh": "主要情绪（可多选）",
+      "label_en": "Main emotions",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "恐惧",
+          "name_zh": "恐惧",
+          "name_en": "Fear"
+        },
+        {
+          "id": "愤怒",
+          "name_zh": "愤怒",
+          "name_en": "Anger"
+        },
+        {
+          "id": "悲伤",
+          "name_zh": "悲伤",
+          "name_en": "Sadness"
+        },
+        {
+          "id": "羞耻",
+          "name_zh": "羞耻",
+          "name_en": "Shame"
+        },
+        {
+          "id": "内疚",
+          "name_zh": "内疚",
+          "name_en": "Guilt"
+        },
+        {
+          "id": "焦虑",
+          "name_zh": "焦虑",
+          "name_en": "Anxiety"
+        },
+        {
+          "id": "喜悦",
+          "name_zh": "喜悦",
+          "name_en": "Joy"
+        },
+        {
+          "id": "兴奋",
+          "name_zh": "兴奋",
+          "name_en": "Excitement"
+        },
+        {
+          "id": "释然",
+          "name_zh": "释然",
+          "name_en": "Relief"
+        },
+        {
+          "id": "麻木",
+          "name_zh": "麻木",
+          "name_en": "Numbness"
+        },
+        {
+          "id": "厌恶",
+          "name_zh": "厌恶",
+          "name_en": "Disgust"
+        },
+        {
+          "id": "困惑",
+          "name_zh": "困惑",
+          "name_en": "Confusion"
+        }
+      ]
+    },
+    {
+      "key": "character.history.events.polarity",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.polarity",
+      "label_zh": "事件极性",
+      "label_en": "Event polarity",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "威胁",
+          "name_zh": "威胁",
+          "name_en": "Threat"
+        },
+        {
+          "id": "奖赏",
+          "name_zh": "奖赏",
+          "name_en": "Reward"
+        },
+        {
+          "id": "扩张",
+          "name_zh": "扩张",
+          "name_en": "Expansion"
+        },
+        {
+          "id": "稳定",
+          "name_zh": "稳定",
+          "name_en": "Stability"
+        },
+        {
+          "id": "腐化",
+          "name_zh": "腐化",
+          "name_en": "Corruption"
+        }
+      ]
+    },
+    {
+      "key": "character.history.events.intensity",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "events.intensity",
+      "label_zh": "事件强度",
+      "label_en": "Event intensity",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "低",
+          "name_zh": "低",
+          "name_en": "Low"
+        },
+        {
+          "id": "中",
+          "name_zh": "中",
+          "name_en": "Medium"
+        },
+        {
+          "id": "高",
+          "name_zh": "高",
+          "name_en": "High"
+        }
+      ]
+    },
+    {
+      "key": "character.history.trajectory.period",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.period",
+      "label_zh": "发生时间/人生阶段",
+      "label_en": "Time / life stage",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.relatedExperience",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.relatedExperience",
+      "label_zh": "相关经历",
+      "label_en": "Related experience",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.beforeState",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.beforeState",
+      "label_zh": "变化前的状态",
+      "label_en": "State before change",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.afterState",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.afterState",
+      "label_zh": "变化后的状态",
+      "label_en": "State after change",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.behaviorChange",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.behaviorChange",
+      "label_zh": "行为模式变化",
+      "label_en": "Behavior pattern change",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.engineChange",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.engineChange",
+      "label_zh": "动力倾向变化",
+      "label_en": "Engine tendency change",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.stableParts",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.stableParts",
+      "label_zh": "长期保持稳定的部分",
+      "label_en": "Parts that remain stable long-term",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.trajectory.selfUnderstanding",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "trajectory.selfUnderstanding",
+      "label_zh": "人物对自身变化的理解",
+      "label_en": "Character's understanding of their own change",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.currentInfluences.domain",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "currentInfluences.domain",
+      "label_zh": "影响领域",
+      "label_en": "Influence domain",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.currentInfluences.sourceEvent",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "currentInfluences.sourceEvent",
+      "label_zh": "来源事件",
+      "label_en": "Source event",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.currentInfluences.currentManifestation",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "currentInfluences.currentManifestation",
+      "label_zh": "当前表现",
+      "label_en": "Current manifestation",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.currentInfluences.isOngoing",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "currentInfluences.isOngoing",
+      "label_zh": "是否仍在持续",
+      "label_en": "Whether still ongoing",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.currentInfluences.hasChanged",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "currentInfluences.hasChanged",
+      "label_zh": "是否发生改变",
+      "label_en": "Whether it has changed",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.history.currentInfluences.currentView",
+      "target": "character",
+      "page": "character-building",
+      "form": "history",
+      "formKey": "currentInfluences.currentView",
+      "label_zh": "人物当前对此的看法",
+      "label_en": "Character's current view",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.energyState",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "energyState",
+      "label_zh": "当前能量状态",
+      "label_en": "Current energy state",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.energyDescription",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "energyDescription",
+      "label_zh": "状态表现描述",
+      "label_en": "State manifestation description",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.energyConsumption",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "energyConsumption",
+      "label_zh": "主要能量消耗来源",
+      "label_en": "Main energy consumption sources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.energyRecovery",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "energyRecovery",
+      "label_zh": "能量补充来源",
+      "label_en": "Energy recovery sources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.pressureState",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "pressureState",
+      "label_zh": "当前压力状态",
+      "label_en": "Current pressure state",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.pressureDuration",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "pressureDuration",
+      "label_zh": "压力持续时间",
+      "label_en": "Pressure duration",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.pressureSource",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "pressureSource",
+      "label_zh": "主要压力来源",
+      "label_en": "Main pressure sources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.pressureImpact",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "pressureImpact",
+      "label_zh": "压力对行为的影响",
+      "label_en": "Impact of pressure on behavior",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.loadState",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "loadState",
+      "label_zh": "当前负荷状态",
+      "label_en": "Current load state",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.isOverloaded",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "isOverloaded",
+      "label_zh": "是否超负荷",
+      "label_en": "Whether overloaded",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.responsibilities",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "responsibilities",
+      "label_zh": "当前承担的责任",
+      "label_en": "Current responsibilities",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.taskComplexity",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "taskComplexity",
+      "label_zh": "任务数量或复杂程度",
+      "label_en": "Task count or complexity",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.loadSource",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "loadSource",
+      "label_zh": "负荷来源",
+      "label_en": "Load sources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.secondaryEmotion",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "secondaryEmotion",
+      "label_zh": "次要情绪",
+      "label_en": "Secondary emotion",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.emotionDuration",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "emotionDuration",
+      "label_zh": "情绪持续时间",
+      "label_en": "Emotion duration",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.emotionTrigger",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "emotionTrigger",
+      "label_zh": "情绪触发来源",
+      "label_en": "Emotion trigger sources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.emotionManifestation",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "emotionManifestation",
+      "label_zh": "情绪表现方式",
+      "label_en": "Emotion manifestation",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.mainDilemma",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "mainDilemma",
+      "label_zh": "当前主要困境",
+      "label_en": "Current main dilemma",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.dilemmaDomain",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "dilemmaDomain",
+      "label_zh": "困境所属领域",
+      "label_en": "Dilemma domain",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.dilemmaCause",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "dilemmaCause",
+      "label_zh": "困境形成原因",
+      "label_en": "Dilemma cause",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.dilemmaProgress",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "dilemmaProgress",
+      "label_zh": "困境发展程度",
+      "label_en": "Dilemma progress",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.dilemmaAwareness",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "dilemmaAwareness",
+      "label_zh": "人物是否意识到困境",
+      "label_en": "Whether the character is aware of the dilemma",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.dilemmaResponse",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "dilemmaResponse",
+      "label_zh": "人物当前应对方式",
+      "label_en": "Character's current coping method",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.engineManifestation",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "engineManifestation",
+      "label_zh": "当前引擎运行表现",
+      "label_en": "Current engine operation manifestation",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.engineTrigger",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "engineTrigger",
+      "label_zh": "当前引擎的触发因素",
+      "label_en": "Current engine triggers",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.engineCustom",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "engineCustom",
+      "label_zh": "引擎运行自定义补充",
+      "label_en": "Engine operation custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.snapshotName",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "snapshotName",
+      "label_zh": "状态记录名称",
+      "label_en": "Snapshot record name",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.snapshotTime",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "snapshotTime",
+      "label_zh": "状态记录时间",
+      "label_en": "Snapshot record time",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.lifeStage",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "lifeStage",
+      "label_zh": "人物所处人生阶段",
+      "label_en": "Character's life stage",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.overallDescription",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "overallDescription",
+      "label_zh": "当前状态总体描述",
+      "label_en": "Overall description of current state",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.snapshotNotes",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "snapshotNotes",
+      "label_zh": "自定义备注",
+      "label_en": "Custom notes",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial.primaryEmotion",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "primaryEmotion",
+      "label_zh": "主要情绪（可多选）",
+      "label_en": "Main emotions",
+      "type": "tags",
+      "multi": true,
+      "options": [
+        {
+          "id": "平静",
+          "name_zh": "平静",
+          "name_en": "Calm"
+        },
+        {
+          "id": "愉悦",
+          "name_zh": "愉悦",
+          "name_en": "Pleasure"
+        },
+        {
+          "id": "兴奋",
+          "name_zh": "兴奋",
+          "name_en": "Excitement"
+        },
+        {
+          "id": "期待",
+          "name_zh": "期待",
+          "name_en": "Anticipation"
+        },
+        {
+          "id": "焦虑",
+          "name_zh": "焦虑",
+          "name_en": "Anxiety"
+        },
+        {
+          "id": "恐惧",
+          "name_zh": "恐惧",
+          "name_en": "Fear"
+        },
+        {
+          "id": "愤怒",
+          "name_zh": "愤怒",
+          "name_en": "Anger"
+        },
+        {
+          "id": "悲伤",
+          "name_zh": "悲伤",
+          "name_en": "Sadness"
+        },
+        {
+          "id": "失望",
+          "name_zh": "失望",
+          "name_en": "Disappointment"
+        },
+        {
+          "id": "羞耻",
+          "name_zh": "羞耻",
+          "name_en": "Shame"
+        },
+        {
+          "id": "内疚",
+          "name_zh": "内疚",
+          "name_en": "Guilt"
+        },
+        {
+          "id": "厌倦",
+          "name_zh": "厌倦",
+          "name_en": "Boredom"
+        },
+        {
+          "id": "麻木",
+          "name_zh": "麻木",
+          "name_en": "Numbness"
+        },
+        {
+          "id": "困惑",
+          "name_zh": "困惑",
+          "name_en": "Confusion"
+        }
+      ]
+    },
+    {
+      "key": "character.initial.primaryEngine",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "primaryEngine",
+      "label_zh": "当前主导引擎",
+      "label_en": "Current dominant engine",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "O",
+          "name_zh": "O",
+          "name_en": "O"
+        },
+        {
+          "id": "V",
+          "name_zh": "V",
+          "name_en": "V"
+        },
+        {
+          "id": "T",
+          "name_zh": "T",
+          "name_en": "T"
+        },
+        {
+          "id": "D",
+          "name_zh": "D",
+          "name_en": "D"
+        },
+        {
+          "id": "E",
+          "name_zh": "E",
+          "name_en": "E"
+        }
+      ]
+    },
+    {
+      "key": "character.initial.secondaryEngine",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "secondaryEngine",
+      "label_zh": "次要引擎",
+      "label_en": "Secondary engine",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "无明确次要引擎",
+          "name_zh": "无明确次要引擎",
+          "name_en": "No clear secondary engine"
+        },
+        {
+          "id": "O",
+          "name_zh": "O",
+          "name_en": "O"
+        },
+        {
+          "id": "V",
+          "name_zh": "V",
+          "name_en": "V"
+        },
+        {
+          "id": "T",
+          "name_zh": "T",
+          "name_en": "T"
+        },
+        {
+          "id": "D",
+          "name_zh": "D",
+          "name_en": "D"
+        },
+        {
+          "id": "E",
+          "name_zh": "E",
+          "name_en": "E"
+        }
+      ]
+    },
+    {
+      "key": "character.initial.engineRelation",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial",
+      "formKey": "engineRelation",
+      "label_zh": "引擎运行关系",
+      "label_en": "Engine operation relation",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "单引擎主导",
+          "name_zh": "单引擎主导",
+          "name_en": "Single-engine dominant"
+        },
+        {
+          "id": "双引擎交替主导（振荡）",
+          "name_zh": "双引擎交替主导（振荡）",
+          "name_en": "Dual-engine alternating (oscillation)"
+        },
+        {
+          "id": "多引擎平衡",
+          "name_zh": "多引擎平衡",
+          "name_en": "Multi-engine balance"
+        },
+        {
+          "id": "其他",
+          "name_zh": "其他",
+          "name_en": "Other"
+        },
+        {
+          "id": "自定义",
+          "name_zh": "自定义",
+          "name_en": "Custom"
+        }
+      ]
+    },
+    {
+      "key": "character.initial_relations.person",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "person",
+      "label_zh": "关系对象",
+      "label_en": "Relation person",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.type",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "type",
+      "label_zh": "关系类型",
+      "label_en": "Relation type",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.nature",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "nature",
+      "label_zh": "关系性质",
+      "label_en": "Relation nature",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.stability",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "stability",
+      "label_zh": "关系稳定性",
+      "label_en": "Relation stability",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.conflict",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "conflict",
+      "label_zh": "主要冲突",
+      "label_en": "Main conflicts",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.support",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "support",
+      "label_zh": "关系支持",
+      "label_en": "Relation support",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.subjectiveFeeling",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "subjectiveFeeling",
+      "label_zh": "人物主观感受",
+      "label_en": "Character's subjective feeling",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_relations.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_relations",
+      "formKey": "custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.name",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "name",
+      "label_zh": "资源名称",
+      "label_en": "Resource name",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.owned",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "owned",
+      "label_zh": "当前拥有的资源",
+      "label_en": "Currently owned resources",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.external",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "external",
+      "label_zh": "可调用的外部资源",
+      "label_en": "External resources that can be called",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.limitation",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "limitation",
+      "label_zh": "资源限制",
+      "label_en": "Resource limitations",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.scarcity",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "scarcity",
+      "label_zh": "当前最紧缺的资源",
+      "label_en": "Most scarce resource currently",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.stability",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "stability",
+      "label_zh": "资源稳定性",
+      "label_en": "Resource stability",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.impact",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "impact",
+      "label_zh": "资源对当前行动的影响",
+      "label_en": "Impact of resources on current actions",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_resources.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_resources",
+      "formKey": "custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.name",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "name",
+      "label_zh": "目标内容",
+      "label_en": "Goal content",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.priority",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "priority",
+      "label_zh": "优先级",
+      "label_en": "Priority",
+      "type": "text",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.reason",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "reason",
+      "label_zh": "目标形成原因",
+      "label_en": "Reason for the goal",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.expectedResult",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "expectedResult",
+      "label_zh": "希望实现的结果",
+      "label_en": "Expected result",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.currentAction",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "currentAction",
+      "label_zh": "当前采取的行动",
+      "label_en": "Current actions taken",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.obstacles",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "obstacles",
+      "label_zh": "当前阻碍",
+      "label_en": "Current obstacles",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.initial_goals.custom",
+      "target": "character",
+      "page": "character-building",
+      "form": "initial_goals",
+      "formKey": "custom",
+      "label_zh": "自定义补充",
+      "label_en": "Custom supplement",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.growth.main_color",
+      "target": "character",
+      "page": "character-building",
+      "form": "growth",
+      "formKey": "main_color",
+      "label_zh": "主色调",
+      "label_en": "Main color",
+      "type": "select",
+      "multi": false,
+      "options": [
+        {
+          "id": "V",
+          "name_zh": "V",
+          "name_en": "V"
+        },
+        {
+          "id": "O",
+          "name_zh": "O",
+          "name_en": "O"
+        },
+        {
+          "id": "D",
+          "name_zh": "D",
+          "name_en": "D"
+        },
+        {
+          "id": "E",
+          "name_zh": "E",
+          "name_en": "E"
+        },
+        {
+          "id": "T",
+          "name_zh": "T",
+          "name_en": "T"
+        }
+      ]
+    },
+    {
+      "key": "character.growth.growthReason",
+      "target": "character",
+      "page": "character-building",
+      "form": "growth",
+      "formKey": "growthReason",
+      "label_zh": "成长理由 / 人物如何理解与归因",
+      "label_en": "Growth reason / how the character understands and attributes",
+      "type": "textarea",
+      "multi": false,
+      "options": []
+    },
+    {
+      "key": "character.growth.growthEvents",
+      "target": "character",
+      "page": "character-building",
+      "form": "growth",
+      "formKey": "growthEvents",
+      "label_zh": "关联生命经历（可多选）",
+      "label_en": "Related life experiences",
+      "type": "tags",
+      "multi": true,
+      "options": []
+    }
+  ]
+}

@@ -2,6 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { getCharacterRuntime, updateCharacterRuntime, type CharacterLayer, type GrowthEntry } from '../api/characterRuntime'
 import { API_ORIGIN } from '../api/config'
 import { recordMediaAsset, resolveMediaUrl, uploadMedia } from '../api/media'
+import WorldExtractPanel from '../components/world/WorldExtractPanel'
+import { useExtractFill } from '../worldExtract/useExtractFill'
+import { useExtractCatalog } from '../worldExtract/catalog'
+import { combineOutcomes } from '../worldExtract/apply'
+import type { ExtractResult } from '../api/worldLibrary'
+import { deepClone, mergeDeep, isEmptyValue } from '../utils/deepObject'
 import '../styles/character-media.css'
 // ================= 基础表单组件 =================
 function TextField({ label, value, onChange, placeholder }: { label: string, value: string, onChange: (v: string) => void, placeholder?: string }) {
@@ -95,6 +101,7 @@ const CHARACTER_MODULES = [
 
 const cloneLayer = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
 
+
 const ENGINE_LABELS: Record<string, string> = {
   V: '锚定 / 安全',
   O: '秩序 / 可控',
@@ -124,6 +131,9 @@ const L_LAYERS_META = [
   { id: 'L6', name: '主权层', role: '身份边界、放行与否决', duty: '最高权限，不产生内容，只输出裁决。', rules: '只输出放行或否决，KPI 是身份不丢失。', structures: '硬主权、软主权、辐射主权。', specificFields: [{ key: 'hardSovereignty', label: '硬主权（排他）' }, { key: 'softSovereignty', label: '软主权（准入）' }, { key: 'radiantSovereignty', label: '辐射主权（覆盖）' }, { key: 'consistencyAudit', label: '自洽审计' }, { key: 'boundaryAudit', label: '边界审计' }, { key: 'energyAudit', label: '能量审计' }, { key: 'timelinessAudit', label: '时效审计' }, { key: 'passConditions', label: '放行条件' }, { key: 'vetoConditions', label: '否决条件' }, { key: 'failureManifestation', label: '主权失效表现' }] },
   { id: 'L7', name: '裁剪层', role: '连接切断与最后一道断路器', duty: '物理断路器，最后手段，不可回滚。', rules: '只因结构性危险启动，不因痛苦启动。', structures: '主权穿透、能量出血、非自洽运行、执行失效。', specificFields: [{ key: 'triggerBackground', label: '触发背景' }, { key: 'cutConnection', label: '被裁剪的连接方式' }, { key: 'auditRecord', label: '裁剪前的审计记录' }, { key: 'postCutState', label: '裁剪后的状态' }, { key: 'feedback', label: '裁剪有效性反馈' }] }
 ]
+
+/** 机制层 id，按长度降序，确保 `L2.5` 先于 `L2` 被匹配。 */
+const MECHANISM_LAYER_IDS = L_LAYERS_META.map((layer) => layer.id).sort((a, b) => b.length - a.length)
 
 const SANDBOX_META = [
   {
@@ -333,54 +343,64 @@ useEffect(() => {
       })
       .then(data => {
         // 1. 基础档案
-        if (data.basic_profile) setCharData(prev => ({ ...prev, ...data.basic_profile, name: data.basic_profile.name || data.name || prev.name }));
+        const loadedBasic = { ...(data.basic_profile || {}) }
+        if (data.basic_profile) {
+          setCharData(prev => ({ ...prev, ...loadedBasic, name: loadedBasic.name || data.name || prev.name }))
+        }
+        // 基线只取接口返回的已保存数据，避免混入切换人物前的残留状态，导致空字段被误判为「用户改动」。
+        charBaselineRef.current = deepClone(loadedBasic)
         
         // 2. 绑定世界
         if (data.world_id) setSelectedWorldId(data.world_id);
         if (data.persona_type === 'self') setPersonaType('self');
 
         // 3. 五引擎与主导关系
+        ovtdeBaselineRef.current = deepClone(data.engines?.ovtde || {})
+        dominanceBaselineRef.current = deepClone(data.engines?.dominance || { mode: [], engines: [], description: '' })
         if (data.engines) {
           if (data.engines.ovtde) setOvtdeData(data.engines.ovtde);
           if (data.engines.dominance) setDominance(data.engines.dominance);
         }
 
         // 4. 机制层
+        mechanismBaselineRef.current = deepClone(data.defense_mechanisms || {})
         if (data.defense_mechanisms) setMechanismData(prev => ({ ...prev, ...data.defense_mechanisms }));
 
         // 5. 沙盒层
+        sandboxBaselineRef.current = deepClone(data.reality_conditions || {})
         if (data.reality_conditions) setSandboxData(prev => ({ ...prev, ...data.reality_conditions }));
 
         // 6. 思想钢印
+        individualBaselineRef.current = deepClone(data.thought_imprints || {})
         if (data.thought_imprints) setIndividualData(prev => ({ ...prev, ...data.thought_imprints }));
 
                 // 7. 生命经历（安全校验，防止格式不全导致白屏）
         if (data.life_history) {
           const raw = data.life_history;
           const safeEvents = Array.isArray(raw.events) ? raw.events : (Array.isArray(raw) ? raw : []);
-          setHistoryData({
-            events: safeEvents,
-            deposits: {
-              repeatedPatterns: raw.deposits?.repeatedPatterns || '',
-              relationshipPatterns: raw.deposits?.relationshipPatterns || '',
-              recurringDifficulties: raw.deposits?.recurringDifficulties || '',
-              opportunitiesAndRewards: raw.deposits?.opportunitiesAndRewards || '',
-              chronicStress: raw.deposits?.chronicStress || '',
-              historicalUnderstanding: raw.deposits?.historicalUnderstanding || '',
-              coreBeliefs: raw.deposits?.coreBeliefs || '',
-              longTermObsession: raw.deposits?.longTermObsession || '',
-              psychologicalBoundaries: raw.deposits?.psychologicalBoundaries || '',
-              defenseTendencies: raw.deposits?.defenseTendencies || '',
-              behavioralHabits: raw.deposits?.behavioralHabits || '',
-              relationshipModels: raw.deposits?.relationshipModels || '',
-              riskJudgment: raw.deposits?.riskJudgment || '',
-              trajectory: Array.isArray(raw.deposits?.trajectory) ? raw.deposits.trajectory : [],
-              currentInfluences: Array.isArray(raw.deposits?.currentInfluences) ? raw.deposits.currentInfluences : []
-            }
-          });
+          const nextDeposits = {
+            repeatedPatterns: raw.deposits?.repeatedPatterns || '',
+            relationshipPatterns: raw.deposits?.relationshipPatterns || '',
+            recurringDifficulties: raw.deposits?.recurringDifficulties || '',
+            opportunitiesAndRewards: raw.deposits?.opportunitiesAndRewards || '',
+            chronicStress: raw.deposits?.chronicStress || '',
+            historicalUnderstanding: raw.deposits?.historicalUnderstanding || '',
+            coreBeliefs: raw.deposits?.coreBeliefs || '',
+            longTermObsession: raw.deposits?.longTermObsession || '',
+            psychologicalBoundaries: raw.deposits?.psychologicalBoundaries || '',
+            defenseTendencies: raw.deposits?.defenseTendencies || '',
+            behavioralHabits: raw.deposits?.behavioralHabits || '',
+            relationshipModels: raw.deposits?.relationshipModels || '',
+            riskJudgment: raw.deposits?.riskJudgment || '',
+            trajectory: Array.isArray(raw.deposits?.trajectory) ? raw.deposits.trajectory : [],
+            currentInfluences: Array.isArray(raw.deposits?.currentInfluences) ? raw.deposits.currentInfluences : []
+          }
+          depositsBaselineRef.current = deepClone(nextDeposits)
+          setHistoryData({ events: safeEvents, deposits: nextDeposits });
         }
 
         // 8. 初始状态
+        initialBaselineRef.current = deepClone(data.initial_state?.initialData || {})
         if (data.initial_state) {
           if (data.initial_state.initialData) setInitialData(data.initial_state.initialData);
           if (data.initial_state.initialGoals) setInitialGoals(data.initial_state.initialGoals);
@@ -409,6 +429,7 @@ useEffect(() => {
               updated_at: view.runtime.updated_at || null,
               growth_log: view.runtime.growth_log || [],
             })
+            growthBaselineRef.current = deepClone({ main_color: view.runtime.main_color || 'O', growthReason: '', growthEvents: [] })
           })
           .catch((err) => console.error('加载人物运行态失败', err))
       })
@@ -507,6 +528,9 @@ useEffect(() => {
     world: '', nation: '', org: '', socialClass: '', profession: '', role: '',
     appearance: '', education: '', degree: '', intro: '', background: ''
   })
+  const [fillDescription, setFillDescription] = useState('')
+  // 当前页面的 AI 提取结果（所有模块共用，各填充钩子按自己的子表单过滤）。
+  const [extractResult, setExtractResult] = useState<ExtractResult | null>(null)
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const portraitsInputRef = useRef<HTMLInputElement>(null)
   const [mediaBusy, setMediaBusy] = useState(false)
@@ -1034,11 +1058,22 @@ useEffect(() => {
 
   const applyLayerSnapshot = (snap: CharacterLayer) => {
     const ovtde = (snap.engines?.ovtde || {}) as Record<string, typeof INITIAL_ENGINE_STATE>
-    setOvtdeData({ ...cloneLayer(defaultOvtdeRef.current), ...cloneLayer(ovtde) })
-    setDominance(cloneLayer((snap.engines?.dominance || { mode: [], engines: [], description: '' }) as { mode: string[]; engines: string[]; description: string }))
-    setMechanismData({ ...cloneLayer(defaultMechanismRef.current), ...cloneLayer((snap.defense_mechanisms || {}) as Record<string, any>) })
-    setSandboxData({ ...cloneLayer(defaultSandboxRef.current), ...cloneLayer((snap.reality_conditions || {}) as Record<string, any>) })
-    setIndividualData({ ...cloneLayer(defaultIndividualRef.current), ...cloneLayer((snap.thought_imprints || {}) as any) })
+    const nextOvtde = { ...cloneLayer(defaultOvtdeRef.current), ...cloneLayer(ovtde) }
+    const nextDominance = cloneLayer((snap.engines?.dominance || { mode: [], engines: [], description: '' }) as { mode: string[]; engines: string[]; description: string })
+    const nextMechanism = { ...cloneLayer(defaultMechanismRef.current), ...cloneLayer((snap.defense_mechanisms || {}) as Record<string, any>) }
+    const nextSandbox = { ...cloneLayer(defaultSandboxRef.current), ...cloneLayer((snap.reality_conditions || {}) as Record<string, any>) }
+    const nextIndividual = { ...cloneLayer(defaultIndividualRef.current), ...cloneLayer((snap.thought_imprints || {}) as any) }
+    // 切换编辑层视为「已保存基线」，避免把上一层的未保存改动误判为需保护。
+    ovtdeBaselineRef.current = deepClone(nextOvtde)
+    dominanceBaselineRef.current = deepClone(nextDominance)
+    mechanismBaselineRef.current = deepClone(nextMechanism)
+    sandboxBaselineRef.current = deepClone(nextSandbox)
+    individualBaselineRef.current = deepClone(nextIndividual)
+    setOvtdeData(nextOvtde)
+    setDominance(nextDominance)
+    setMechanismData(nextMechanism)
+    setSandboxData(nextSandbox)
+    setIndividualData(nextIndividual)
   }
 
   const switchStateLayer = (layer: 'seed' | 'runtime') => {
@@ -1084,6 +1119,13 @@ useEffect(() => {
       })
       setGrowthReason('')
       setGrowthEvents([])
+      // 运行态保存成功，运行层字段基线刷新为已保存值。
+      ovtdeBaselineRef.current = deepClone(view.runtime.engines?.ovtde || {})
+      dominanceBaselineRef.current = deepClone(view.runtime.engines?.dominance || { mode: [], engines: [], description: '' })
+      mechanismBaselineRef.current = deepClone(view.runtime.defense_mechanisms || {})
+      sandboxBaselineRef.current = deepClone(view.runtime.reality_conditions || {})
+      individualBaselineRef.current = deepClone(view.runtime.thought_imprints || {})
+      growthBaselineRef.current = deepClone({ main_color: view.runtime.main_color || 'O', growthReason: '', growthEvents: [] })
       if (view.entry) alert('🎉 已记录一次成长校准，种子设定保持不变。')
       else alert('当前运行态与上次一致，没有产生新的成长记录。')
     } catch (error: any) {
@@ -1173,6 +1215,16 @@ useEffect(() => {
           reality_conditions: cloneLayer(characterData.reality_conditions),
           thought_imprints: cloneLayer(characterData.thought_imprints),
         }
+        // 保存成功后刷新基线，后续提取可覆盖已保存内容，但仍保护未保存改动。
+        charBaselineRef.current = deepClone(characterData.basic_profile || charData)
+        ovtdeBaselineRef.current = deepClone(characterData.engines?.ovtde || {})
+        dominanceBaselineRef.current = deepClone(characterData.engines?.dominance || { mode: [], engines: [], description: '' })
+        mechanismBaselineRef.current = deepClone(characterData.defense_mechanisms || {})
+        sandboxBaselineRef.current = deepClone(characterData.reality_conditions || {})
+        individualBaselineRef.current = deepClone(characterData.thought_imprints || {})
+        depositsBaselineRef.current = deepClone(characterData.life_history?.deposits || {})
+        initialBaselineRef.current = deepClone(characterData.initial_state?.initialData || {})
+        growthBaselineRef.current = deepClone({ main_color: runtimeInfo.main_color, growthReason: '', growthEvents: [] })
         alert('🎉 人物种子已保存，且本地事件已成功同步到 05 仓库！');
         if (onBack) onBack(); 
       } else {
@@ -1185,6 +1237,360 @@ useEffect(() => {
     }
   };
   
+
+  // ================= 全局提取结果 → 人物八大模块（不覆盖用户未保存内容） =================
+  const charBaselineRef = useRef<Record<string, any> | null>(null)
+  const ovtdeBaselineRef = useRef<Record<string, any> | null>(null)
+  const dominanceBaselineRef = useRef<Record<string, any> | null>(null)
+  const mechanismBaselineRef = useRef<Record<string, any> | null>(null)
+  const sandboxBaselineRef = useRef<Record<string, any> | null>(null)
+  const individualBaselineRef = useRef<Record<string, any> | null>(null)
+  const depositsBaselineRef = useRef<Record<string, any> | null>(null)
+  const initialBaselineRef = useRef<Record<string, any> | null>(null)
+  const growthBaselineRef = useRef<Record<string, any> | null>(null)
+
+  const charAppliedVersion = useRef(-1)
+  const ovtdeAppliedVersion = useRef(-1)
+  const dominanceAppliedVersion = useRef(-1)
+  const mechanismAppliedVersion = useRef(-1)
+  const sandboxAppliedVersion = useRef(-1)
+  const individualAppliedVersion = useRef(-1)
+  const depositsAppliedVersion = useRef(-1)
+  const initialAppliedVersion = useRef(-1)
+  const growthAppliedVersion = useRef(-1)
+  const arrayAppliedVersions = {
+    initial_goals: useRef(-1),
+    initial_relations: useRef(-1),
+    initial_resources: useRef(-1),
+    imprints: useRef(-1),
+    events: useRef(-1),
+    trajectory: useRef(-1),
+    currentInfluences: useRef(-1),
+    sandbox_relations: useRef(-1),
+  }
+
+  // 数组型子表单：每次提取新增一条（追加式，不覆盖已有条目）。
+  const useArrayExtractFill = (
+    form: string,
+    keyFilter: (formKey: string) => boolean,
+    buildItem: (values: Record<string, any>) => Record<string, any>,
+    append: (item: Record<string, any>) => void,
+    appliedVersion: { current: number },
+    result: ExtractResult | null,
+  ) => {
+    const catalog = useExtractCatalog()
+    useEffect(() => {
+      if (!catalog || !result) return
+      if (result.version === appliedVersion.current) return
+      const fields = (catalog.fields || []).filter((f) => f.form === form && keyFilter(f.formKey || ''))
+      if (fields.length === 0) return
+      const values: Record<string, any> = {}
+      for (const field of fields) {
+        const value = result.values?.[field.key]
+        if (isEmptyValue(value)) continue
+        values[(field.formKey || '').split('.').pop() || field.key] = value
+      }
+      if (Object.keys(values).length === 0) {
+        appliedVersion.current = result.version
+        return
+      }
+      append(buildItem(values))
+      appliedVersion.current = result.version
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [catalog, result, form, appliedVersion])
+  }
+
+  // 01 基础档案
+  const basicFill = useExtractFill({
+    page: 'character-building',
+    form: 'basic',
+    result: extractResult,
+    current: charData,
+    baseline: charBaselineRef.current,
+    // `persona_type` 独立存于 personaType 状态，不由基础档案补丁写入，避免写进不可见字段。
+    resolvePath: (field) => (field.formKey === 'persona_type' ? null : field.formKey || null),
+    onPatch: (patch) => setCharData((prev) => mergeDeep(prev, patch)),
+    appliedVersion: charAppliedVersion,
+    onApplied: (patch) => {
+      charBaselineRef.current = mergeDeep(charBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 02 人格动力结构：主导关系 + 五引擎
+  const enginesDominanceFill = useExtractFill({
+    page: 'character-building',
+    form: 'engines',
+    result: extractResult,
+    current: dominance,
+    baseline: dominanceBaselineRef.current,
+    resolvePath: (field) => (field.formKey?.startsWith('dominance.') ? field.formKey.slice('dominance.'.length) : null),
+    onPatch: (patch) => setDominance((prev) => mergeDeep(prev, patch)),
+    appliedVersion: dominanceAppliedVersion,
+    onApplied: (patch) => {
+      dominanceBaselineRef.current = mergeDeep(dominanceBaselineRef.current || {}, patch)
+    },
+  })
+  const enginesOvtdeFill = useExtractFill({
+    page: 'character-building',
+    form: 'engines',
+    result: extractResult,
+    current: ovtdeData,
+    baseline: ovtdeBaselineRef.current,
+    resolvePath: (field) => (/^[OVDET]\./.test(field.formKey || '') ? field.formKey : null),
+    onPatch: (patch) => setOvtdeData((prev) => mergeDeep(prev, patch)),
+    appliedVersion: ovtdeAppliedVersion,
+    onApplied: (patch) => {
+      ovtdeBaselineRef.current = mergeDeep(ovtdeBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 03 人格运行与防御机制
+  const mechanismFill = useExtractFill({
+    page: 'character-building',
+    form: 'mechanism',
+    result: extractResult,
+    current: mechanismData,
+    baseline: mechanismBaselineRef.current,
+    resolvePath: (field) => {
+      const formKey = field.formKey || ''
+      const layerId = MECHANISM_LAYER_IDS.find((id) => formKey.startsWith(id + '.'))
+      if (!layerId) return null
+      const fieldKey = formKey.slice(layerId.length + 1)
+      if (!fieldKey) return null
+      // `L2.5` 这类层 id 本身含点，用方括号字面量避免被路径解析拆开。
+      const layerKey = layerId.includes('.') ? `["${layerId}"]` : layerId
+      // 具体字段在界面状态中存于 `Lx.specificData.*`；实际表现与自定义为层直属字段。
+      if (fieldKey === 'actualPerformance' || fieldKey === 'custom') return `${layerKey}.${fieldKey}`
+      return `${layerKey}.specificData.${fieldKey}`
+    },
+    onPatch: (patch) => setMechanismData((prev) => mergeDeep(prev, patch)),
+    appliedVersion: mechanismAppliedVersion,
+    onApplied: (patch) => {
+      mechanismBaselineRef.current = mergeDeep(mechanismBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 04 现实承载条件（含 RN 关系数组，单独追加）
+  const sandboxFill = useExtractFill({
+    page: 'character-building',
+    form: 'sandbox',
+    result: extractResult,
+    current: sandboxData,
+    baseline: sandboxBaselineRef.current,
+    resolvePath: (field) => {
+      const formKey = field.formKey || ''
+      if (formKey.startsWith('RN.relations.')) return null
+      const parts = formKey.split('.')
+      const boxId = parts[0]
+      const fieldKey = parts.slice(1).join('.')
+      if (!boxId || !fieldKey) return null
+      if (['actualPerformance', 'overloadPerformance', 'custom'].includes(fieldKey)) return `${boxId}.${fieldKey}`
+      return `${boxId}.fields.${fieldKey}`
+    },
+    onPatch: (patch) => setSandboxData((prev) => mergeDeep(prev, patch)),
+    appliedVersion: sandboxAppliedVersion,
+    onApplied: (patch) => {
+      sandboxBaselineRef.current = mergeDeep(sandboxBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 05 个体特征与思想钢印（钢印为数组，单独追加）
+  const individualFill = useExtractFill({
+    page: 'character-building',
+    form: 'individual',
+    result: extractResult,
+    current: individualData,
+    baseline: individualBaselineRef.current,
+    resolvePath: (field) => (field.formKey?.startsWith('imprints.') ? null : field.formKey || null),
+    onPatch: (patch) => setIndividualData((prev) => mergeDeep(prev, patch)),
+    appliedVersion: individualAppliedVersion,
+    onApplied: (patch) => {
+      individualBaselineRef.current = mergeDeep(individualBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 06 生命经历：历史沉积为对象，事件 / 轨迹 / 当前影响为数组
+  const historyFill = useExtractFill({
+    page: 'character-building',
+    form: 'history',
+    result: extractResult,
+    current: historyData.deposits,
+    baseline: depositsBaselineRef.current,
+    resolvePath: (field) => (field.formKey?.startsWith('deposits.') ? field.formKey.slice('deposits.'.length) : null),
+    onPatch: (patch) => setHistoryData((prev) => ({ ...prev, deposits: mergeDeep(prev.deposits, patch) })),
+    appliedVersion: depositsAppliedVersion,
+    onApplied: (patch) => {
+      depositsBaselineRef.current = mergeDeep(depositsBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 07 人物初始状态
+  const initialFill = useExtractFill({
+    page: 'character-building',
+    form: 'initial',
+    result: extractResult,
+    current: initialData,
+    baseline: initialBaselineRef.current,
+    resolvePath: (field) => field.formKey || null,
+    onPatch: (patch) => setInitialData((prev) => mergeDeep(prev, patch)),
+    appliedVersion: initialAppliedVersion,
+    onApplied: (patch) => {
+      initialBaselineRef.current = mergeDeep(initialBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 08 运行态与成长种子
+  const growthFill = useExtractFill({
+    page: 'character-building',
+    form: 'growth',
+    result: extractResult,
+    current: { main_color: runtimeInfo.main_color, growthReason, growthEvents },
+    baseline: growthBaselineRef.current,
+    resolvePath: (field) => field.formKey || null,
+    onPatch: (patch) => {
+      setRuntimeInfo((prev) => (patch.main_color !== undefined ? { ...prev, main_color: String(patch.main_color) } : prev))
+      if (patch.growthReason !== undefined) setGrowthReason(String(patch.growthReason))
+      if (Array.isArray(patch.growthEvents)) setGrowthEvents(patch.growthEvents as string[])
+    },
+    appliedVersion: growthAppliedVersion,
+    onApplied: (patch) => {
+      growthBaselineRef.current = mergeDeep(growthBaselineRef.current || {}, patch)
+    },
+  })
+
+  // 整页一次填写：8 个模块共用同一份提取结果，这里汇总所有模块的填充情况用于提示。
+  const characterOutcome = combineOutcomes([
+    basicFill.outcome,
+    enginesDominanceFill.outcome,
+    enginesOvtdeFill.outcome,
+    mechanismFill.outcome,
+    sandboxFill.outcome,
+    individualFill.outcome,
+    historyFill.outcome,
+    initialFill.outcome,
+    growthFill.outcome,
+  ])
+
+  // 数组型子表单追加（同一提取版本每个表单最多追加一条）
+  useArrayExtractFill(
+    'initial_goals',
+    () => true,
+    (values) => ({ id: crypto.randomUUID(), ...values }),
+    (item) => {
+      setInitialGoals((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        if (prev.some((g) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)) return prev
+        return [...prev, item as any]
+      })
+    },
+    arrayAppliedVersions.initial_goals,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'initial_relations',
+    () => true,
+    (values) => ({ id: crypto.randomUUID(), ...values }),
+    (item) => {
+      setInitialRelations((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        if (prev.some((g) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)) return prev
+        return [...prev, item as any]
+      })
+    },
+    arrayAppliedVersions.initial_relations,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'initial_resources',
+    () => true,
+    (values) => ({ id: crypto.randomUUID(), ...values }),
+    (item) => {
+      setInitialResources((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        if (prev.some((g) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)) return prev
+        return [...prev, item as any]
+      })
+    },
+    arrayAppliedVersions.initial_resources,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'individual',
+    (formKey) => formKey.startsWith('imprints.'),
+    (values) => ({ id: crypto.randomUUID(), ...values }),
+    (item) => {
+      setIndividualData((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        const exists = prev.imprints.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
+        if (exists) return prev
+        return { ...prev, imprints: [...prev.imprints, item as any] }
+      })
+    },
+    arrayAppliedVersions.imprints,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'history',
+    (formKey) => formKey.startsWith('events.'),
+    (values) => ({ ...createEvent(), ...values }),
+    (item) => {
+      setHistoryData((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        const exists = prev.events.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
+        if (exists) return prev
+        return { ...prev, events: [...prev.events, item as any] }
+      })
+    },
+    arrayAppliedVersions.events,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'history',
+    (formKey) => formKey.startsWith('trajectory.'),
+    (values) => ({ id: crypto.randomUUID(), ...values }),
+    (item) => {
+      setHistoryData((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        const exists = prev.deposits.trajectory.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
+        if (exists) return prev
+        return { ...prev, deposits: { ...prev.deposits, trajectory: [...prev.deposits.trajectory, item as any] } }
+      })
+    },
+    arrayAppliedVersions.trajectory,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'history',
+    (formKey) => formKey.startsWith('currentInfluences.'),
+    (values) => ({ id: crypto.randomUUID(), ...values }),
+    (item) => {
+      setHistoryData((prev) => {
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        const exists = prev.deposits.currentInfluences.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
+        if (exists) return prev
+        return { ...prev, deposits: { ...prev.deposits, currentInfluences: [...prev.deposits.currentInfluences, item as any] } }
+      })
+    },
+    arrayAppliedVersions.currentInfluences,
+    extractResult,
+  )
+  useArrayExtractFill(
+    'sandbox',
+    (formKey) => formKey.startsWith('RN.relations.'),
+    (values) => ({ id: Date.now().toString(), ...values }),
+    (item) => {
+      setSandboxData((prev) => {
+        const rn = prev.RN
+        const rel = rn?.relations || []
+        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
+        const exists = rel.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
+        if (exists) return prev
+        return { ...prev, RN: { ...rn, relations: [...rel, item] } }
+      })
+    },
+    arrayAppliedVersions.sandbox_relations,
+    extractResult,
+  )
 
 return (
     <div className="character-editor" style={{ backgroundColor: 'transparent', minHeight: '100%', paddingBottom: '2rem', position: 'relative' }}>
@@ -1269,18 +1675,18 @@ return (
                     style={{
                       display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
                       padding: '16px', width: '160px',
-                      background: isActive ? 'var(--text-main)' : 'var(--ws-surface-bg)',
-                      color: isActive ? 'var(--bg-color)' : 'var(--text-main)',
-                      border: isActive ? '1px solid var(--text-main)' : '1px solid var(--card-border)',
+                      background: 'var(--ws-surface-bg)',
+                      color: 'var(--text-main)',
+                      border: `1px solid ${isActive ? 'var(--text-main)' : 'var(--card-border)'}`,
                       borderRadius: '12px', cursor: 'pointer',
                       boxShadow: '0 4px 12px rgba(0,0,0,0.05)', transition: 'all 0.2s',
                       textAlign: 'left', flexShrink: 0
                     }}
                   >
-                    <span style={{ fontSize: '11px', marginBottom: '6px', opacity: isActive ? 0.8 : 0.5 }}>{module.number}</span>
+                    <span style={{ fontSize: '11px', marginBottom: '6px', opacity: 0.5 }}>{module.number}</span>
                     <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <strong style={{ fontSize: '14px', fontWeight: 600 }}>{module.title}</strong>
-                      <small style={{ fontSize: '11px', opacity: isActive ? 0.8 : 0.6, lineHeight: 1.4, whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      <strong style={{ fontSize: '14px', fontWeight: isActive ? 700 : 600 }}>{module.title}</strong>
+                      <small style={{ fontSize: '11px', opacity: 0.6, lineHeight: 1.4, whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                         {module.description}
                       </small>
                     </span>
@@ -1301,6 +1707,15 @@ return (
           {/* 模块 01 */}
           {currentModule.id === 'basic' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <WorldExtractPanel
+                title="人物 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
               <div className="glass-card cm-card">
                 <div className="cm-head">
                   <div>
@@ -1416,6 +1831,15 @@ return (
           {/* 模块 02 */}
           {currentModule.id === 'engines' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <WorldExtractPanel
+                title="人格动力结构 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
               <div className="glass-card" style={{ padding: '24px' }}>
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', color: 'var(--text-main)' }}>五引擎动力画像 (手动评估)</h3>
                 <p style={{ margin: '0 0 24px 0', fontSize: '12px', color: 'var(--text-muted)' }}>以下数值仅代表界面示意，请根据设定手动拖动赋值。</p>
@@ -1474,6 +1898,15 @@ return (
           {/* 模块 03 */}
           {currentModule.id === 'mechanism' && (
              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+             <WorldExtractPanel
+               title="人格运行与防御机制 · AI 提取"
+               worldId={selectedWorldId}
+               page="character-building"
+               outcome={characterOutcome}
+               onFill={setExtractResult}
+               description={fillDescription}
+               onDescriptionChange={setFillDescription}
+             />
              <div className="glass-card" style={{ padding: '24px', marginBottom: '8px' }}>
                <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: 'var(--text-main)' }}>🧬 L0-L7 人格运行与防御档案</h3>
                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6 }}>下面展示了 ESA 理论中各层的运行机制。请在“人物实际表现”中填写该角色对应层级的真实状态。</p>
@@ -1531,6 +1964,15 @@ return (
           {/* 模块 04 */}
           {currentModule.id === 'sandbox' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <WorldExtractPanel
+                title="现实承载条件 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
               <div className="glass-card" style={{ padding: '24px', marginBottom: '8px' }}>
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: 'var(--text-main)' }}>🌍 现实承载条件 (六大生存容纳沙盒)</h3>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6 }}>本模块用于记录人物的生存资源、能力积累、关系网络、社会位置、意义支撑和运行机制。请根据 ESA 理论边界进行设定。</p>
@@ -1617,6 +2059,15 @@ return (
           {/* 模块 05 */}
           {currentModule.id === 'individual' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+              <WorldExtractPanel
+                title="个体特征与思想钢印 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
               <div className="glass-card" style={{ padding: '24px' }}>
                 <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', color: 'var(--primary-color)' }}>A. 时间分配与生活节奏</h3>
                 <TagGroup label="时间分配类型 (多选)" options={TIME_PRESETS} selected={individualData.timePresets} onChange={v => updateInd('timePresets', v)} />
@@ -1762,7 +2213,15 @@ return (
                   {/* ================= 模块 06：生命经历与历史沉积 ================= */}
 {currentModule.id === 'history' && (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
+  <WorldExtractPanel
+    title="生命经历与历史沉积 · AI 提取"
+    worldId={selectedWorldId}
+    page="character-building"
+    outcome={characterOutcome}
+    onFill={setExtractResult}
+    description={fillDescription}
+    onDescriptionChange={setFillDescription}
+  />
     <div className="glass-card" style={{ padding: '24px' }}>
       <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--primary-color)' }}>
         生命经历与历史沉积
@@ -2057,7 +2516,7 @@ return (
   </div>
 )}
 
-{/* ================= 模块 07：人物初始状态 ================= */}
+{/* ================= 模块 08：运行态与成长 ================= */}
           {currentModule.id === 'growth' && (() => {
             const baselineEngines = (seedLayerRef.current?.engines?.ovtde || {}) as Record<string, any>
             const currentEngines = (ovtdeData || {}) as Record<string, any>
@@ -2071,6 +2530,15 @@ return (
             }
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <WorldExtractPanel
+                  title="运行态与成长 · AI 提取"
+                  worldId={selectedWorldId}
+                  page="character-building"
+                  outcome={characterOutcome}
+                  onFill={setExtractResult}
+                  description={fillDescription}
+                  onDescriptionChange={setFillDescription}
+                />
                 <div className="glass-card" style={{ padding: '24px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '18px', flexWrap: 'wrap' }}>
                     <div style={{ maxWidth: '720px' }}>
@@ -2204,9 +2672,18 @@ return (
             )
           })()}
 
+{/* ================= 模块 07：人物初始状态 ================= */}
 {currentModule.id === 'initial' && (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
+  <WorldExtractPanel
+    title="人物初始状态 · AI 提取"
+    worldId={selectedWorldId}
+    page="character-building"
+    outcome={characterOutcome}
+    onFill={setExtractResult}
+    description={fillDescription}
+    onDescriptionChange={setFillDescription}
+  />
     <div className="glass-card" style={{ padding: '24px' }}>
       <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--primary-color)' }}>人物初始状态</h3>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.7 }}>

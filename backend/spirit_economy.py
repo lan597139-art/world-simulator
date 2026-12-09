@@ -1,11 +1,13 @@
 """灵果与灵植经济核心：账户、库存、兑换、流水、赠送与打赏。
 
 资源只通过服务端变更；前端不能写余额。交易写入用户级流水并保留兑换历史单价。
-管理员调整仅对站长开放。世界/OC 创建消耗留在后续接入点，本模块先提供完整账户闭环。
+管理员调整仅对站长开放。世界 / OC 创建通过灵植库存与数量上限双重校验，
+开发者（站长）豁免灵植消耗与世界数量上限。
 """
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -93,7 +95,10 @@ def _now() -> datetime:
 
 
 def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def _parse_expiry(value) -> datetime | None:
@@ -323,6 +328,45 @@ def _ensure_not_duplicate_operation(db: Session, user_id: str, operation: str, k
         raise HTTPException(status_code=409, detail="重复操作已处理，未重复扣除")
 
 
+# 单个普通用户可拥有的世界数量上限；开发者（站长）豁免。
+# 可通过环境变量 WS_MAX_WORLDS_PER_USER 调整，默认 8。
+MAX_WORLDS_PER_USER = 8
+
+
+def world_creation_cap() -> int:
+    raw = (os.getenv("WS_MAX_WORLDS_PER_USER") or "").strip()
+    if raw:
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            pass
+    return MAX_WORLDS_PER_USER
+
+
+def assert_world_creation_allowed(db: Session, user: models.AppUser, *, cap: int | None = None) -> int:
+    """创建世界前的服务端数量上限校验。
+
+    - 开发者（is_owner）豁免数量上限，避免站长被自己的限额挡住；
+    - 普通用户的世界数达到上限时返回 409，且不进入灵植消耗流程。
+    返回本次生效的上限值，供调用方展示。
+    """
+    limit = world_creation_cap() if cap is None else max(1, int(cap))
+    if user.is_owner:
+        return limit
+    count = (
+        db.query(models.World)
+        .filter(
+            models.World.owner_id == user.id,
+            models.World.deleted_at.is_(None),
+            models.World.archived_at.is_(None),
+        )
+        .count()
+    )
+    if count >= limit:
+        raise HTTPException(status_code=409, detail=f"世界数量已达上限（最多 {limit} 个）")
+    return limit
+
+
 def consume_for_creation(
     db: Session, user: models.AppUser, *, action: str, plant_key: str,
     idempotency_key: str | None = None, ref_id: str | None = None,
@@ -364,69 +408,91 @@ def consume_for_creation(
     return {"transaction_id": transaction.id, "plant_type_id": plant.id, "exempt": exempt, "key": key}
 
 
-def consume_for_experience(
-    db: Session, user: models.AppUser, *,
-    publication: models.CommunityPublication,
-    idempotency_key: str | None = None,
+def refund_for_creation(
+    db: Session, user: models.AppUser, *, action: str, plant_key: str,
+    ref_id: str | None = None,
 ) -> dict:
-    """用户确认后按作品配置扣除灵果并记录体验消耗；调用方负责最终 commit / rollback。
+    """删除实体时返还创建所消耗的 1 株灵植，恢复创建机会。
 
-    仅当作品已发布、开放灵果体验且已配置消耗数量时执行。消耗数量为空表示尚未定价，
-    不得默认收费。已授权用户重复请求幂等返回，不重复扣费。
+    开发者（is_owner / developer_exempt）创建时本就未扣库存，返还只补记流水、
+    不增加库存；普通用户按原 plant_key 回补 1 株。调用方负责最终 commit。
     """
     ensure_spirit_catalog(db)
-    if publication.status != "published":
-        raise HTTPException(status_code=409, detail="作品未发布，无法体验")
-    if not publication.experience_enabled:
-        raise HTTPException(status_code=409, detail="该作品未开放灵果体验")
-    fruit_amount = publication.experience_fruit
-    if fruit_amount is None or int(fruit_amount) <= 0:
-        raise HTTPException(status_code=409, detail="灵果体验尚未配置消耗数量")
-    version = db.query(models.CommunityPublicationVersion).filter(
-        models.CommunityPublicationVersion.id == publication.current_version_id
+    plant = db.query(models.SpiritPlantType).filter(
+        models.SpiritPlantType.key == plant_key,
+        models.SpiritPlantType.is_active.is_(True),
     ).first()
-    if not version or not version.experience_snapshot:
-        raise HTTPException(status_code=409, detail="该作品暂无灵果体验内容")
-    key = (idempotency_key or "").strip()[:160] or uuid.uuid4().hex
-    _ensure_not_duplicate_operation(db, user.id, "experience", key)
-    grant = db.query(models.CommunityExperienceGrant).filter(
-        models.CommunityExperienceGrant.publication_id == publication.id,
-        models.CommunityExperienceGrant.user_id == user.id,
-    ).first()
-    if grant:
-        return {"granted": True, "transaction_id": grant.transaction_id, "fruit_amount": 0, "balance_after": None, "exempt": True, "key": key}
-    account = _ensure_account(db, user, commit=False)
+    if not plant:
+        raise HTTPException(status_code=404, detail="灵植类型不存在")
+    account = _ensure_account(db, user, starter=False, commit=False)
     exempt = bool(user.is_owner or account.developer_exempt)
-    amount = 0 if exempt else int(fruit_amount)
-    if not exempt and account.fruit_balance < amount:
-        raise HTTPException(status_code=409, detail="灵果余额不足，无法体验")
+    inventory = db.query(models.SpiritInventory).filter(
+        models.SpiritInventory.user_id == user.id,
+        models.SpiritInventory.plant_type_id == plant.id,
+    ).first()
+    if inventory is None:
+        inventory = models.SpiritInventory(user_id=user.id, plant_type_id=plant.id, quantity=0)
+        db.add(inventory)
+        db.flush()
     if not exempt:
-        account.fruit_balance -= amount
-        account.updated_at = _now()
+        inventory.quantity += 1
+        inventory.updated_at = _now()
     transaction = models.SpiritTransaction(
-        user_id=user.id, kind="experience", fruit_amount=-amount,
-        balance_after=account.fruit_balance, ref_type="publication",
-        ref_id=publication.id,
-        note=("开发者豁免：" if exempt else "") + f"灵果体验《{publication.title}》",
-        meta={"exempt": exempt, "operation_key": key, "fruit_amount": int(fruit_amount)},
+        user_id=user.id, kind="refund", fruit_amount=0,
+        plant_type_id=plant.id, plant_quantity=(0 if exempt else 1),
+        balance_after=account.fruit_balance, ref_type=action, ref_id=ref_id or "",
+        note=("开发者豁免：" if exempt else "") + f"{action} 返还 {plant.name}",
+        meta={"exempt": exempt},
     )
     db.add(transaction)
-    db.add(models.CommunityExperienceGrant(
-        publication_id=publication.id, user_id=user.id,
-        fruit_amount=amount, transaction_id=transaction.id,
-    ))
-    db.add(models.SpiritOperation(
-        user_id=user.id, operation="experience", idempotency_key=key,
-        result={"publication_id": publication.id, "exempt": exempt, "fruit_amount": amount},
-    ))
     db.flush()
+    return {"transaction_id": transaction.id, "plant_type_id": plant.id, "exempt": exempt}
+
+
+def creation_allowance(db: Session, user: models.AppUser) -> dict:
+    """返回世界 / 人物的剩余创建次数，供前端空白创建卡展示。
+
+    - 世界：普通用户受数量上限约束，剩余 = min(上限 - 现存世界数, 建界灵植库存)；
+      开发者豁免数量上限，剩余 = 建界灵植库存。
+    - 人物：普通用户无数量上限，剩余 = 塑人灵植库存；开发者无人物创建上限。
+    删除世界会把世界移出「现存世界数」并返还建界灵植，因此不会减少创建机会。
+    """
+    limit = world_creation_cap()
+    if user.is_owner:
+        used = 0
+    else:
+        used = (
+            db.query(models.World)
+            .filter(
+                models.World.owner_id == user.id,
+                models.World.deleted_at.is_(None),
+                models.World.archived_at.is_(None),
+            )
+            .count()
+        )
+
+    def seed_qty(key: str) -> int:
+        plant = db.query(models.SpiritPlantType).filter(models.SpiritPlantType.key == key).first()
+        if not plant:
+            return 0
+        inventory = db.query(models.SpiritInventory).filter(
+            models.SpiritInventory.user_id == user.id,
+            models.SpiritInventory.plant_type_id == plant.id,
+        ).first()
+        return max(0, inventory.quantity) if inventory else 0
+
+    world_seeds = seed_qty("world_seed")
+    oc_seeds = seed_qty("oc_seed")
+    world_remaining = world_seeds if user.is_owner else max(0, min(limit - used, world_seeds))
     return {
-        "granted": True,
-        "transaction_id": transaction.id,
-        "fruit_amount": amount,
-        "balance_after": account.fruit_balance,
-        "exempt": exempt,
-        "key": key,
+        "world": {
+            "limit": limit, "used": used, "seeds": world_seeds,
+            "remaining": world_remaining, "unlimited": bool(user.is_owner),
+        },
+        "character": {
+            "limit": None, "used": None, "seeds": oc_seeds,
+            "remaining": oc_seeds, "unlimited": bool(user.is_owner),
+        },
     }
 
 
@@ -586,6 +652,7 @@ def _transaction_json(row: models.SpiritTransaction) -> dict:
         "fruit_amount": row.fruit_amount,
         "plant_type_id": row.plant_type_id,
         "plant_quantity": row.plant_quantity,
+        "exempt": bool((row.meta or {}).get("exempt", False)),
         "unit_price": (row.meta or {}).get("unit_price"),
         "counterparty_user_id": row.counterparty_user_id,
         "ref_type": row.ref_type or "",
@@ -686,6 +753,7 @@ def spirit_summary(request: Request, db: Session = Depends(get_db)):
         "inventory": _inventory_json(_inventory_rows(db, user.id)),
         "plants": [_plant_json(row) for row in plants],
         "transactions": [_transaction_json(row) for row in transactions],
+        "creation_allowance": creation_allowance(db, user),
     }
 
 

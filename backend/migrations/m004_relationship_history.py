@@ -4,7 +4,7 @@ import json
 
 from sqlalchemy import text
 
-from .util import add_column, utcnow
+from .util import add_column, utcnow, view_exists
 
 VERSION = "M004"
 
@@ -94,12 +94,13 @@ def apply(conn):
             )
 
     # 兼容视图：关系历史
-    conn.execute(
-        text(
-            """CREATE VIEW IF NOT EXISTS relationship_histories AS
+    if not view_exists(conn, "relationship_histories"):
+        conn.execute(
+            text(
+                """CREATE VIEW relationship_histories AS
                SELECT id, world_id, entity_id AS relationship_id, event_id,
                       old_value, new_value, occurred_at, reason
-               FROM state_histories
-               WHERE entity_type='relationship'"""
+                   FROM state_histories
+                   WHERE entity_type='relationship'"""
+            )
         )
-    )

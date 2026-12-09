@@ -2,10 +2,12 @@
 
 import importlib
 import logging
+import re
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from database import engine
+from .util import utcnow
 
 logger = logging.getLogger("migrations")
 
@@ -72,33 +74,98 @@ MODULES = [
     "m060_user_analytics",
     "m061_world_creation_nav",
     "m062_spirit_plant_expiry",
+    "m063_drop_paid_experience",
+    "m064_community_publication_world",
+    "m065_community_publication_tags",
+    "m066_work_chapters",
+    "m067_genre_tag_catalog",
+    "m068_creative_work_group_tags",
+    "m069_world_current_work",
+    "m070_community_hashtags",
+    "m071_work_scope_links",
+    "m072_world_parallel_relation",
+    "m075_work_structure_scope",
+    "m076_world_multi_level_inheritance",
+    "m077_entity_inheritance_markers",
+    "m078_work_group_world_level",
+    "m079_world_node_reference_markers",
+    "m080_drop_work_reference_links",
+    "m081_world_character_references",
+    "m082_story_pages",
+    "m083_world_background_seed_cleanup",
 ]
+
+
+_CREATE_TABLE_RE = re.compile(
+    r"^\s*CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)",
+    re.IGNORECASE,
+)
+
+
+class _SkippedResult:
+    rowcount = 0
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
+
+    def scalar(self):
+        return None
+
+    def __iter__(self):
+        return iter(())
+
+
+class _TableAwareConnection:
+    """create_all 已建表后，跳过迁移里的 CREATE TABLE。
+
+    SQLite 专用类型（DATETIME、BOOLEAN DEFAULT 0）在 PostgreSQL 下会直接报错，
+    而这些表结构已由 ORM 模型创建，因此按表名跳过即可。
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+        self._tables = set(inspect(conn).get_table_names())
+
+    def execute(self, statement, params=None):
+        match = _CREATE_TABLE_RE.match(str(statement))
+        if match and match.group(1) in self._tables:
+            return _SkippedResult()
+        if params is None:
+            return self._conn.execute(statement)
+        return self._conn.execute(statement, params)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
 
 
 def run_migrations() -> None:
     with engine.begin() as conn:
         conn.execute(
             text(
-                """CREATE TABLE IF NOT EXISTS schema_migrations (
+                f"""CREATE TABLE IF NOT EXISTS schema_migrations (
                        version TEXT PRIMARY KEY,
-                       applied_at DATETIME,
+                       applied_at {"TIMESTAMP" if conn.dialect.name == "postgresql" else "DATETIME"},
                        note TEXT DEFAULT ''
                    )"""
             )
         )
         applied = {row[0] for row in conn.execute(text("SELECT version FROM schema_migrations"))}
+        wrapped = _TableAwareConnection(conn)
         for name in MODULES:
             module = importlib.import_module(f"migrations.{name}")
             version = getattr(module, "VERSION", name)
             if version in applied:
                 continue
             logger.info("applying migration %s", version)
-            module.apply(conn)
+            module.apply(wrapped)
             conn.execute(
                 text(
                     "INSERT INTO schema_migrations (version, applied_at, note) "
-                    "VALUES (:v, datetime('now'), :n)"
+                    "VALUES (:v, :now, :n)"
                 ),
-                {"v": version, "n": name},
+                {"v": version, "n": name, "now": utcnow()},
             )
     logger.info("migrations up to date")

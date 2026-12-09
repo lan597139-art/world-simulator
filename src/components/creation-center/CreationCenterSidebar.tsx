@@ -4,14 +4,14 @@
  * 分组与条目全部来自 navigation/globalNav.ts 的 GLOBAL_NAV / TOOL_NAV，
  * 不再在本文件硬编码——侧边栏与面包屑消费同一份定义，避免双轨漂移。
  *
- * 结构：创作与体验（创作中心 / 作品集 / 广场）/ 创作管理 / 账户服务，
+ * 结构：创作与体验（创作中心 / 探索 / 广场）/ 创作管理 / 账户服务，
  * 底部固定工具入口：云宝工作台（开发者）、设置、语言切换。
  * 「个人中心」已按信息架构规划移入侧栏个人入口，不再占业务区域。
  *
  * 平铺导航：取消分组上下级选择，创作管理、账户服务等全部条目平铺展示，
  * 与面包屑共用同一 GLOBAL_NAV 定义，避免双轨漂移。
  */
-import { ChevronLeft, Cloud, PanelLeftClose } from 'lucide-react'
+import { ChevronLeft, Cloud, Palette, PanelLeftClose } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { GLOBAL_NAV, TOOL_NAV } from '../../navigation/globalNav'
@@ -44,12 +44,13 @@ export default function CreationCenterSidebar({
   autoHidden = false,
   drawerOpen = false,
   narrow = false,
-  canAccessYunbao = false,
+  hideBottomBar = false,
   user = null,
   backendStatus = 'loading',
   hasPersonalAi = false,
   onOpenAi,
   onOpenSettings,
+  onOpenStudio,
   onOpenIdentity,
   onLogout,
   onBackToProducts,
@@ -64,12 +65,15 @@ export default function CreationCenterSidebar({
   drawerOpen?: boolean
   /** 窄屏抽屉态：导航后自动关闭，并把语义切换为 modal 对话框。 */
   narrow?: boolean
-  canAccessYunbao?: boolean
+  /** 页面级控制：在指定页面移除侧边栏底部横条栏（语言切换等入口不再占用底部空间）。 */
+  hideBottomBar?: boolean
   user?: AuthUser | null
   backendStatus?: 'loading' | 'connected' | 'error'
   hasPersonalAi?: boolean
   onOpenAi: () => void
   onOpenSettings: () => void
+  /** 打开统一 UI 设计工作室（由侧边栏入口触发）。 */
+  onOpenStudio: () => void
   onOpenIdentity: () => void
   onLogout: () => void
   /** 产品工作台下的返回入口：不单独占用导航，折叠为符号按钮。 */
@@ -83,7 +87,8 @@ export default function CreationCenterSidebar({
 
   // 平铺导航：取消分组上下级选择，全部条目平铺展示。
   const toolItems: Array<{ key: PageKey; label: string; icon: LucideIcon | null }> = [
-    ...(canAccessYunbao ? [{ key: 'yunbao' as PageKey, label: lang === 'zh' ? '云宝工作台' : 'Yunbao Workspace', icon: Cloud }] : []),
+    // 云宝工作台对普通用户开放只读访问，导航中始终可见。
+    ...([{ key: 'yunbao' as PageKey, label: lang === 'zh' ? '云宝工作台' : 'Yunbao Workspace', icon: Cloud }]),
     ...TOOL_NAV.map((item) => ({ key: item.key, label: lang === 'zh' ? item.label.zh : item.label.en, icon: item.icon })),
   ]
 
@@ -173,22 +178,36 @@ export default function CreationCenterSidebar({
               isYunbao ? <small>{lang === 'zh' ? '开发者' : 'Dev'}</small> : undefined,
             )
           })}
+          <button
+            type="button"
+            className="cc-nav-item"
+            onClick={() => {
+              onOpenStudio()
+              if (narrow) onCollapse()
+            }}
+            title={lang === 'zh' ? 'UI 设计工作室' : 'UI design studio'}
+          >
+            <Palette className="cc-nav-icon" aria-hidden="true" strokeWidth={1.6} />
+            <span>{lang === 'zh' ? 'UI 设计' : 'UI Design'}</span>
+          </button>
         </div>
       </nav>
 
-      <div className="cc-sidebar-bottom">
-        <div className="cc-sidebar-footline">
-          <button
-            type="button"
-            className="cc-lang-button"
-            onClick={onToggleLang}
-            title={lang === 'zh' ? '切换到英文' : 'Switch to Chinese'}
-          >
-            {lang === 'zh' ? '中 / EN' : 'EN / 中'}
-          </button>
-          <span>V1.0</span>
+      {!hideBottomBar && (
+        <div className="cc-sidebar-bottom">
+          <div className="cc-sidebar-footline">
+            <button
+              type="button"
+              className="cc-lang-button"
+              onClick={onToggleLang}
+              title={lang === 'zh' ? '切换到英文' : 'Switch to Chinese'}
+            >
+              {lang === 'zh' ? '中 / EN' : 'EN / 中'}
+            </button>
+            <span>V1.0</span>
+          </div>
         </div>
-      </div>
+      )}
     </aside>
   )
 }

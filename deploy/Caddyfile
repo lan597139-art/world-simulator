@@ -1,0 +1,23 @@
+# 仅暴露 API 与上传文件；前端由 Cloudflare Pages 托管。
+# DOMAIN 从 deploy/.env 读取，Caddy 自动申请/续期 HTTPS 证书。
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle /uploads/* {
+		reverse_proxy api:8000
+	}
+
+	respond "Not Found" 404
+}

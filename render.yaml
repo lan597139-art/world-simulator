@@ -1,29 +1,32 @@
-databases:
-  - name: world-simulator-db
-    databaseName: world_simulator
-    plan: free
-    region: oregon
+# Render 零卡方案：
+# - 数据库用 Neon 免费 Postgres（Render 自带免费 PG 只有 30 天，不采用）
+# - 上传用 Supabase Storage（Render 免费实例没有持久磁盘，不能落本地盘）
+# 创建 Blueprint 后，在 Render 控制台填写所有 sync:false 的环境变量。
 
 services:
   - type: web
     name: world-simulator-api
     runtime: docker
+    plan: free
+    region: singapore
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
     healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
+      # Neon：postgresql://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
       - key: DATABASE_URL
-        fromDatabase:
-          name: world-simulator-db
-          property: connectionString
-      - key: DEEPSEEK_API_KEY
         sync: false
-      - key: DEEPSEEK_BASE_URL
-        value: https://api.siliconflow.cn/v1
-      - key: DEEPSEEK_MODEL
-        value: deepseek-ai/DeepSeek-V4.1-Flash
+
+      # AI 只允许访客自带 Key；这里不能配置站长 Key。
       - key: AI_SERVER_KEY_ENABLED
         value: "false"
+      - key: DEEPSEEK_BASE_URL
+        value: https://api.deepseek.com/v1
+      - key: DEEPSEEK_MODEL
+        value: deepseek-chat
+
+      # 账号与站点
       - key: WS_REGISTRATION_ENABLED
         value: "1"
       - key: WS_INVITE_REQUIRED
@@ -32,15 +35,25 @@ services:
         value: "off"
       - key: WS_SETUP_TOKEN
         sync: false
-      - key: WS_STORAGE_BACKEND
-        value: local
-      - key: WS_UPLOAD_DIR
-        value: /data/uploads
       - key: WS_CORS_ORIGINS
         value: https://world-simulator-elht.vercel.app
       - key: WS_CORS_ORIGIN_REGEX
         value: https://world-simulator-.*\.vercel\.app
-    disk:
-      name: world-simulator-uploads
-      mountPath: /data
-      sizeGB: 1
+
+      # 上传：Supabase Storage 的 S3 协议
+      - key: WS_STORAGE_BACKEND
+        value: s3
+      - key: WS_UPLOAD_DIR
+        value: /tmp/uploads
+      - key: WS_S3_BUCKET
+        sync: false
+      - key: WS_S3_ENDPOINT
+        sync: false
+      - key: WS_S3_REGION
+        sync: false
+      - key: WS_S3_ACCESS_KEY
+        sync: false
+      - key: WS_S3_SECRET_KEY
+        sync: false
+      - key: WS_S3_PUBLIC_BASE
+        sync: false

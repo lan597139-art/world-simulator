@@ -9,7 +9,6 @@ import {
   Palette,
   RotateCcw,
   Save,
-  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
@@ -49,6 +48,10 @@ import PresetPicker from './AppearancePresetPicker'
 type Props = {
   lang: Lang
   onLangChange: (next: Lang) => void
+  /** 由外部传入，控制面板是否打开 */
+  externalOpen?: boolean
+  /** 通知外部关闭面板的回调 */
+  onExternalClose?: () => void
 }
 
 /** 控制台五大模块。 */
@@ -83,7 +86,6 @@ const SKIN_META: Record<string, { zh: string; en: string }> = {
   mono: { zh: '单色', en: 'Mono' },
 }
 
-/** 性能模式：低/标准/高/实色 → 统一的玻璃模糊/透明参数。 */
 const PERFORMANCE_PRESETS: Record<string, { glass_blur: number; glass_opacity: number }> = {
   low: { glass_blur: 14, glass_opacity: 100 },
   medium: { glass_blur: 40, glass_opacity: 100 },
@@ -121,7 +123,6 @@ function label(lang: Lang, zh: string, en: string) {
   return tr(lang, zh, en)
 }
 
-/** 从已应用的 DOM 令牌读取账号偏好，保证控制台显示与实际渲染一致。 */
 function readPreferences(): SettingsPreferences {
   const root = document.documentElement
   const theme = (['light', 'dark', 'system'].includes(root.dataset.theme || '') ? root.dataset.theme : 'system') as ThemeMode
@@ -191,8 +192,9 @@ function Slider({
   )
 }
 
-export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
-  const [open, setOpen] = useState(false)
+export default function UnifiedDesignStudio({ lang, onLangChange, externalOpen, onExternalClose }: Props) {
+  // 内部保留状态，用于兼容原先的全局事件唤醒机制
+  const [internalOpen, setInternalOpen] = useState(false)
   const [tab, setTab] = useState<UiTab>('appearance')
   const [draft, setDraft] = useState<Appearance>(() => loadAppearance())
   const [flash, setFlash] = useState('')
@@ -202,15 +204,30 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
   const [officialOpen, setOfficialOpen] = useState(false)
   const [backgroundBusy, setBackgroundBusy] = useState(false)
   const backgroundUpload = useRef<HTMLInputElement | null>(null)
-  /** 正在编辑的用户自定义预设 id；null 表示未载入用户预设。 */
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null)
 
-  /* ---- 唯一配置源：外观令牌随草稿即时生效，保存后落盘 ---- */
+  // 双重受控：如果外部传了 externalOpen，就完全听外部的
+  const open = externalOpen !== undefined ? externalOpen : internalOpen
+
+  // 统一的关闭处理
+  const handleClose = () => {
+    setInternalOpen(false)
+    if (externalOpen !== undefined) {
+      onExternalClose?.()
+    }
+  }
+
+  // 监听 externalOpen 的变化，同步到内部状态
+  useEffect(() => {
+    if (externalOpen !== undefined) {
+      setInternalOpen(externalOpen)
+    }
+  }, [externalOpen])
+
   useEffect(() => {
     applyAppearance(draft)
   }, [draft])
 
-  /* ---- 账号偏好：加载服务端配置，并以 DOM 令牌为离线兜底 ---- */
   useEffect(() => {
     let alive = true
     void getSettings()
@@ -219,7 +236,6 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
     return () => { alive = false }
   }, [])
 
-  /* ---- 皮肤 / 性能模式（本地外观偏好，随偏好一起持久化） ---- */
   useEffect(() => {
     document.documentElement.dataset.skin = skin
     localStorage.setItem('ws.ui.skin', skin)
@@ -239,20 +255,22 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
 
   useEffect(() => {
     if (!open) return
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') handleClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
+  // 保留了原先的全局事件唤醒机制
   useEffect(() => {
-    const openPanel = () => { setOpen(true) }
+    const openPanel = () => { 
+      setInternalOpen(true)
+      // 如果外部受控，这里也通知一下外部（避免状态不同步）
+      // 注意：如果外部没提供 setOpen 的方法，这里就不管了，内部状态也会让面板打开
+    }
     window.addEventListener('ws:open-appearance-studio', openPanel)
     return () => window.removeEventListener('ws:open-appearance-studio', openPanel)
   }, [])
 
-  /* ---------------------------------------------------------------- *
-   * 01 APPEARANCE — 主题 / 语言 / 密度 / 正文 / 动效 / 皮肤 / 性能
-   * ---------------------------------------------------------------- */
   const patchPrefs = (patch: Partial<SettingsPreferences>) => {
     setPrefs((current) => {
       const next = { ...current, ...patch }
@@ -278,7 +296,6 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
     patchPrefs({ language: next })
   }
 
-  /** 性能模式：同时改写统一玻璃模糊/透明，与 MATERIAL 模块保持同一来源。 */
   const choosePerformance = (value: string) => {
     setGlass(value)
     const preset = PERFORMANCE_PRESETS[value]
@@ -297,26 +314,17 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
     }
   }
 
-  /* ---------------------------------------------------------------- *
-   * 02 MATERIAL — 单一全局材质，写入全部玻璃档位
-   * ---------------------------------------------------------------- */
   const material = useMemo(() => readMaterialGlobal(draft), [draft])
   const setMaterial = (field: keyof GlassProfile, value: number) => {
     setDraft((current) => setMaterialGlobal(current, field, value))
   }
 
-  /* ---------------------------------------------------------------- *
-   * 03 TYPOGRAPHY
-   * ---------------------------------------------------------------- */
   const text = draft.text
   const textHue = hueOf(text.color)
   const updateText = (patch: Partial<Appearance['text']>) => {
     setDraft((current) => ({ ...current, text: { ...current.text, ...patch } }))
   }
 
-  /* ---------------------------------------------------------------- *
-   * 04 BACKGROUND
-   * ---------------------------------------------------------------- */
   const setBackground = (patch: Partial<Appearance>) => {
     setDraft((current) => ({ ...current, ...patch }))
   }
@@ -337,10 +345,6 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
     }
   }
 
-  /* ---------------------------------------------------------------- *
-   * 05 PRESETS
-   * ---------------------------------------------------------------- */
-  /** 系统预设 1/2：一键全局套用，清除历史页面独立配置并同步主题。 */
   const applySystemPreset = (presetId: SystemPresetId) => {
     const { appearance: next, theme } = applyPresetGlobal(presetId)
     setDraft(next)
@@ -370,9 +374,6 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
     setDraft(loadAppearance())
   }
 
-  /* ---------------------------------------------------------------- *
-   * 保存 / 恢复默认 / 一键清除
-   * ---------------------------------------------------------------- */
   const save = () => {
     const next = normalizeAppearance(draft)
     saveAppearance(next)
@@ -417,56 +418,34 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
 
   return (
     <>
-      {!open && (
-        <button
-          type="button"
-          className="ws-studio-fab"
-          onClick={() => setOpen((value) => !value)}
-          title={label(lang, '统一 UI 设计工作室', 'Unified UI design studio')}
-          aria-label={label(lang, '打开统一 UI 设计工作室', 'Open unified UI design studio')}
-          aria-haspopup="dialog"
-        >
-          <SlidersHorizontal size={20} />
-          {tab !== 'appearance' && (
-            <span className="ws-studio-fab-badge">5</span>
-          )}
-        </button>
-      )}
+      {/* 彻底移除了原来的悬浮按钮 */}
 
       {open && (
         <>
-          <div className="ws-studio-overlay" onClick={() => setOpen(false)} />
+          <div className="ws-studio-overlay" onClick={handleClose} />
           <section className="ws-studio-panel" role="dialog" aria-modal="false" aria-label={label(lang, '统一 UI 设计工作室', 'Unified UI design studio')}>
-            <header className="ws-studio-head">
-              <div className="ws-studio-head-copy">
-                <div className="ws-studio-eyebrow">UNIFIED UI DESIGN STUDIO</div>
-                <h2 className="ws-studio-title">{label(lang, '统一 UI 设计工作室', 'Unified UI design studio')}</h2>
-                <p className="ws-studio-sub">
-                  {label(lang, '一次调整，全站同步。无需理解组件层级与目标分类。', 'One change syncs the whole site. No component hierarchy to understand.')}
-                </p>
+            <div className="ws-studio-tabbar">
+              <div className="ws-studio-tabs" role="tablist" aria-label={label(lang, '设计模块', 'Design modules')}>
+                {(Object.keys(TAB_META) as UiTab[]).map((key) => {
+                  const Icon = TAB_META[key].icon
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === key}
+                      className={tab === key ? 'is-active' : ''}
+                      onClick={() => setTab(key)}
+                    >
+                      <Icon size={12} />
+                      {label(lang, TAB_META[key].zh, TAB_META[key].en)}
+                    </button>
+                  )
+                })}
               </div>
-              <button type="button" className="ws-studio-icon-btn" onClick={() => setOpen(false)} aria-label={label(lang, '关闭', 'Close')}>
+              <button type="button" className="ws-studio-close" onClick={handleClose} aria-label={label(lang, '关闭', 'Close')}>
                 <X size={14} />
               </button>
-            </header>
-
-            <div className="ws-studio-tabs" role="tablist" aria-label={label(lang, '设计模块', 'Design modules')}>
-              {(Object.keys(TAB_META) as UiTab[]).map((key) => {
-                const Icon = TAB_META[key].icon
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === key}
-                    className={tab === key ? 'is-active' : ''}
-                    onClick={() => setTab(key)}
-                  >
-                    <Icon size={12} />
-                    {label(lang, TAB_META[key].zh, TAB_META[key].en)}
-                  </button>
-                )
-              })}
             </div>
 
             <div className="ws-studio-tab-body">
@@ -878,7 +857,6 @@ export default function UnifiedDesignStudio({ lang, onLangChange }: Props) {
         </>
       )}
 
-      {/* 保持图标引用，避免某些打包器把仅用于 aria 的图标 tree-shake 掉。 */}
       <span hidden aria-hidden="true"><Type size={1} /><Sparkles size={1} /><TabIcon size={1} /></span>
     </>
   )

@@ -53,6 +53,7 @@ TYPE_ALIASES = {
 STORY_FIELDS = {
     "title",
     "content",
+    "pages",
     "mode",
     "status",
     "source_event_ids",
@@ -93,6 +94,24 @@ def _plain(content: str, provided: str | None = None) -> str:
     return (provided or "").strip() or _strip_html(content)
 
 
+def _normalize_pages(value) -> list[dict]:
+    """把前端提交的页面数组规整为 [{id, html}]，保持顺序；非法输入回退为空列表。"""
+    if not isinstance(value, list):
+        return []
+    pages: list[dict] = []
+    for item in value:
+        if isinstance(item, dict):
+            html = str(item.get("html") or item.get("content") or "")
+            pages.append({"id": str(item.get("id") or models._uuid()), "html": html})
+        elif isinstance(item, str):
+            pages.append({"id": models._uuid(), "html": item})
+    return pages
+
+
+def _pages_to_content(pages: list[dict]) -> str:
+    return "".join(str(page.get("html") or "") for page in pages)
+
+
 def _as_list(value) -> list:
     if isinstance(value, list):
         return value
@@ -113,6 +132,28 @@ def _story_or_404(db: Session, story_id: str, owner: str | None = None) -> model
     if not story:
         fail(404, "NOT_FOUND", "章节不存在")
     return story
+
+
+def _touch_works_for_story(db: Session, story_id: str) -> None:
+    """写作章节保存后，刷新引用该章节的作品最近编辑时间。
+
+    作品书通过 work_chapters.story_id 引用写作章节；作品本身不复制正文，
+    因此章节内容更新属于作品的间接编辑，需要真实更新 updated_at，
+    供创作中心「最近创作 / 继续创作」按真实编辑时间排序。
+    """
+    rows = db.query(models.WorkChapter.work_id).filter(
+        models.WorkChapter.story_id == story_id
+    ).distinct().all()
+    work_ids = [row[0] for row in rows if row[0]]
+    if not work_ids:
+        return
+    works = db.query(models.CreativeWork).filter(
+        models.CreativeWork.id.in_(work_ids)
+    ).all()
+    now = _now()
+    for work in works:
+        work.updated_at = now
+    db.commit()
 
 
 def _draft_or_404(db: Session, draft_id: str, owner: str) -> models.EntityDraft:
@@ -198,6 +239,9 @@ def create_story(payload: dict, request: Request, db: Session = Depends(get_db))
     if world_id:
         access.assert_world_access(db, world_id, request, write=True)
     content = payload.get("content") or ""
+    pages = _normalize_pages(payload.get("pages"))
+    if pages:
+        content = _pages_to_content(pages)
     plain = _plain(content, payload.get("plain_text"))
     volume_id = str(payload.get("volume_id") or "").strip() or None
     if volume_id:
@@ -224,6 +268,7 @@ def create_story(payload: dict, request: Request, db: Session = Depends(get_db))
         world_id=world_id or None,
         title=_clean_title(payload.get("title") or "未命名章节"),
         content=content,
+        pages=pages,
         plain_text=plain,
         word_count=_word_count(plain),
         mode=payload.get("mode") if payload.get("mode") in VALID_MODES else "explorer",
@@ -239,6 +284,7 @@ def create_story(payload: dict, request: Request, db: Session = Depends(get_db))
     db.add(story)
     db.commit()
     db.refresh(story)
+    _touch_works_for_story(db, story.id)
     return story
 
 
@@ -256,8 +302,19 @@ def save_story_compat(payload: dict, request: Request, db: Session = Depends(get
 def update_story(story_id: str, payload: dict, request: Request, db: Session = Depends(get_db)):
     user = current_user(request, db)
     story = _story_or_404(db, story_id, user.id)
+    # 页面是正文的权威结构：一旦提交 pages，content/plain_text/word_count 由页面重算。
+    pages_payload = payload.get("pages")
+    if pages_payload is not None:
+        pages = _normalize_pages(pages_payload)
+        story.pages = pages
+        flag_modified(story, "pages")
+        story.content = _pages_to_content(pages)
+        story.plain_text = _plain(story.content, payload.get("plain_text"))
+        story.word_count = _word_count(story.plain_text)
     for key in STORY_FIELDS:
         if key not in payload:
+            continue
+        if key == "pages":
             continue
         value = payload[key]
         if key == "mode" and value not in VALID_MODES:
@@ -284,18 +341,21 @@ def update_story(story_id: str, payload: dict, request: Request, db: Session = D
         if key in {"sort_order", "target_words"}:
             value = max(0, int(value or 0))
         if key == "content":
+            if pages_payload is not None:
+                continue
             story.content = value or ""
             plain = _plain(story.content, payload.get("plain_text"))
             story.plain_text = plain
             story.word_count = _word_count(plain)
         else:
             setattr(story, key, value)
-    if "plain_text" in payload and "content" not in payload:
+    if "plain_text" in payload and "content" not in payload and pages_payload is None:
         story.plain_text = payload.get("plain_text") or ""
         story.word_count = _word_count(story.plain_text)
     story.updated_at = _now()
     db.commit()
     db.refresh(story)
+    _touch_works_for_story(db, story.id)
     return story
 
 
@@ -519,6 +579,9 @@ _STOP_NAMES = {
     "此人", "对方", "老者", "少年", "男子", "女子", "作者", "自己", "大家",
 }
 
+# 对话正则的非贪婪匹配可能把副词带进人名尾部，需剥离的常见副词。
+_NAME_TAIL_ADVERBS = set("又再还却便就才只刚即已未莫勿")
+
 
 def _heuristic_extract(text: str, target_types: list[str]) -> list[dict]:
     clean = _strip_html(text)
@@ -541,7 +604,11 @@ def _heuristic_extract(text: str, target_types: list[str]) -> list[dict]:
         seen = set()
         for raw_name in _DIALOGUE_RE.findall(clean):
             name = re.sub(r"(说|道|问|答)$", "", raw_name)
-            if name in _STOP_NAMES or name in seen:
+            # 对话正则可能把「又/再/便」等副词带进名字（如「苏长风又问道」→「苏长风又」），
+            # 逐个剥离尾部副词，保持 2–8 字的专名范围。
+            while len(name) > 2 and name[-1] in _NAME_TAIL_ADVERBS:
+                name = name[:-1]
+            if len(name) < 2 or name in _STOP_NAMES or name in seen:
                 continue
             seen.add(name)
             items.append(
@@ -614,6 +681,20 @@ def _heuristic_extract(text: str, target_types: list[str]) -> list[dict]:
                 break
 
     return items
+
+
+def _heuristic_keywords(text: str, items: list[dict], limit: int = 20) -> list[str]:
+    words: list[str] = []
+    for item in items:
+        name = str(item.get("name") or "").strip()
+        if name:
+            words.append(name)
+    for segment in re.split(r"[。！？\n\r]+", _strip_html(text))[:12]:
+        for clause in re.split(r"[，,、：:]+", segment):
+            clause = clause.strip()
+            if 2 <= len(clause) <= 16:
+                words.append(clause)
+    return list(dict.fromkeys(words))[:limit]
 
 
 _NAME_PARTICLES = set("的了着过吗呢吧啊呀嘛")

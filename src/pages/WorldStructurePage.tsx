@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import * as api from '../api/structure'
 import * as writingApi from '../api/writing'
 import type { DraftItem } from '../api/writing'
+import InheritedBadge from '../components/world-creation/InheritedBadge'
+import WorldExtractPanel from '../components/world/WorldExtractPanel'
+import { useExtractFill } from '../worldExtract/useExtractFill'
+import { combineOutcomes, type ApplyOutcome } from '../worldExtract/apply'
+import { useExtractCatalog, selectCatalogFields } from '../worldExtract/catalog'
+import type { ExtractResult } from '../api/worldLibrary'
+import { deepClone, mergeDeep } from '../utils/deepObject'
+import '../styles/world-creation.css'
 
 // =====================================================================
 // 主题与基础组件
@@ -124,14 +132,36 @@ const BRANCHES = [
 
 type BranchKey = (typeof BRANCHES)[number]['key']
 
-export default function WorldStructurePage({ worldId, worldName }: { worldId: string; worldName: string }) {
+export default function WorldStructurePage({
+  worldId,
+  worldName,
+}: {
+  worldId: string
+  worldName: string
+}) {
   const [branch, setBranch] = useState<BranchKey>(() => {
     const requested = new URLSearchParams(window.location.search).get('branch') as BranchKey | null
     return BRANCHES.some((item) => item.key === requested) ? (requested as BranchKey) : 'geography'
   })
   const [error, setError] = useState('')
+  // 整页共用的 AI 提取结果：切换结构分支不丢失，一次提取即可填满各分支。
+  const [structureResult, setStructureResult] = useState<ExtractResult | null>(null)
+  const [fillDescription, setFillDescription] = useState('')
+  // 各分支回填后回报自己的填充结果，页头面板汇总显示；切换分支时面板始终可用。
+  const [branchOutcomes, setBranchOutcomes] = useState<Record<string, ApplyOutcome | null>>({})
+  const structureOutcome = useMemo(() => combineOutcomes(Object.values(branchOutcomes)), [branchOutcomes])
+  const handleBranchOutcome = useCallback((key: string, outcome: ApplyOutcome | null) => {
+    setBranchOutcomes((prev) => (prev[key] === outcome ? prev : { ...prev, [key]: outcome }))
+  }, [])
+  const handleStructureFill = useCallback((result: ExtractResult) => {
+    // 新一次提取：旧的分支统计作废，由各分支按新结果重新回报。
+    setBranchOutcomes({})
+    setStructureResult(result)
+  }, [])
+  const catalog = useExtractCatalog()
+  // 页头面板固定使用「世界结构」整页字段：大段描述覆盖哪些模块就填哪些，未覆盖的保持原样。
+  const structureFields = useMemo(() => selectCatalogFields(catalog, 'world-structure'), [catalog])
   const [world, setWorld] = useState<api.WorldLite | null>(null)
-
   useEffect(() => {
     if (!worldId) return
     api
@@ -141,92 +171,98 @@ export default function WorldStructurePage({ worldId, worldName }: { worldId: st
   }, [worldId])
 
   return (
-    <div style={{ display: 'flex', height: '100%', minHeight: 640 }}>
-      <aside
-        style={{
-          width: '212px',
-          maxWidth: '100%',
-          flexShrink: 0,
-          borderRight: '1px solid var(--card-border)',
-          padding: '18px 14px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
-        }}
-      >
-        <div style={{ fontSize: '11px', color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: '8px' }}>
-          结构目录
+    <>
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: 640 }}>
+        {/* 页头固定 AI 面板：与世界设定一致，切换结构模块时始终可用 */}
+        <div style={{ padding: '16px 18px 0' }}>
+          <WorldExtractPanel
+            title="世界结构 · AI 提取"
+            worldId={worldId}
+            page="world-structure"
+            fields={structureFields}
+            description={fillDescription}
+            onDescriptionChange={setFillDescription}
+            outcome={structureOutcome}
+            onFill={handleStructureFill}
+          />
         </div>
-        {BRANCHES.map((item) => {
-          const active = item.key === branch
-          return (
-            <button
-              key={item.key}
-              onClick={() => setBranch(item.key)}
+
+        {/* 结构目录：与世界种子一致的横向卡片导航 */}
+        <div style={{ padding: '16px 18px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '10px', flexWrap: 'wrap' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>世界结构</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {worldName}
+              {world?.world_scale
+                ? ` · 尺度：${{ city: '城市', province: '地区', nation: '国家', global: '全球', planet: '行星', galaxy: '星系' }[world.world_scale] || world.world_scale}`
+                : ' · 世界结构 V1.0'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', paddingBottom: '10px' }}>
+            {BRANCHES.map((item) => {
+              const active = item.key === branch
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setBranch(item.key)}
+                  style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px',
+                    padding: '10px 12px', width: '124px', flexShrink: 0,
+                    background: active ? 'var(--text-main)' : 'var(--ws-surface-bg)',
+                    color: active ? 'var(--bg-color)' : 'var(--text-main)',
+                    border: active ? '1px solid var(--text-main)' : '1px solid var(--card-border)',
+                    borderRadius: '12px', cursor: 'pointer',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)', transition: 'all 0.2s',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ fontSize: '15px', opacity: active ? 0.9 : 0.55 }}>{item.icon}</span>
+                  <span style={{ fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap' }}>{item.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          {error && (
+            <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                width: '100%',
-                padding: '9px 10px',
+                margin: '14px 18px 0',
+                padding: '9px 12px',
                 borderRadius: '9px',
-                border: active ? '1px solid var(--text-main)' : '1px solid transparent',
-                background: active ? 'var(--ws-surface-bg)' : 'transparent',
-                color: 'var(--text-main)',
-                fontSize: '13px',
-                textAlign: 'left',
-                cursor: 'pointer',
+                border: '1px solid var(--danger-color)',
+                color: 'var(--danger-color)',
+                fontSize: '12px',
               }}
             >
-              <span style={{ opacity: 0.6, width: '14px' }}>{item.icon}</span>
-              {item.label}
-            </button>
-          )
-        })}
-        <div style={{ marginTop: 'auto', fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.7 }}>
-          <div>{worldName}</div>
-          <div>
-            {world?.world_scale
-              ? `尺度：${{ city: '城市', province: '地区', nation: '国家', global: '全球', planet: '行星', galaxy: '星系' }[world.world_scale] || world.world_scale}`
-              : '世界结构 V1.0'}
+              {error}
+              <button
+                onClick={() => setError('')}
+                style={{ float: 'right', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}
+              >
+                ×
+              </button>
+            </div>
+          )}
+          <div style={{ flex: 1, padding: '14px 18px 22px' }}>
+            <>
+              {branch === 'geography' && <GeographyPanel worldId={worldId} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'organizations' && <OrganizationPanel worldId={worldId} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'world_rules' && <RulesPanel worldId={worldId} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'space_time' && <TimePanel worldId={worldId} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'civilization_society' && <SocietyPanel worldId={worldId} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'resources_economy' && <ResourcesPanel worldId={worldId} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'world_profile' && <NodesPanel worldId={worldId} branch={branch} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'people_groups' && <NodesPanel worldId={worldId} branch={branch} onError={setError} result={structureResult} onOutcome={handleBranchOutcome} />}
+              {branch === 'drafts' && <DraftPanel worldId={worldId} onError={setError} />}
+            </>
           </div>
-        </div>
-      </aside>
+        </section>
+      </div>
 
-      <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        {error && (
-          <div
-            style={{
-              margin: '14px 18px 0',
-              padding: '9px 12px',
-              borderRadius: '9px',
-              border: '1px solid var(--danger-color)',
-              color: 'var(--danger-color)',
-              fontSize: '12px',
-            }}
-          >
-            {error}
-            <button
-              onClick={() => setError('')}
-              style={{ float: 'right', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}
-            >
-              ×
-            </button>
-          </div>
-        )}
-        <div style={{ flex: 1, minHeight: 0, padding: '14px 18px 22px' }}>
-          {branch === 'geography' && <GeographyPanel worldId={worldId} onError={setError} />}
-          {branch === 'organizations' && <OrganizationPanel worldId={worldId} onError={setError} />}
-          {branch === 'world_rules' && <RulesPanel worldId={worldId} onError={setError} />}
-          {branch === 'space_time' && <TimePanel worldId={worldId} onError={setError} />}
-          {branch === 'civilization_society' && <SocietyPanel worldId={worldId} onError={setError} />}
-          {branch === 'resources_economy' && <ResourcesPanel worldId={worldId} onError={setError} />}
-          {branch === 'world_profile' && <NodesPanel worldId={worldId} branch={branch} onError={setError} />}
-          {branch === 'people_groups' && <NodesPanel worldId={worldId} branch={branch} onError={setError} />}
-          {branch === 'drafts' && <DraftPanel worldId={worldId} onError={setError} />}
-        </div>
-      </section>
-    </div>
+    </>
   )
 }
 
@@ -234,12 +270,66 @@ export default function WorldStructurePage({ worldId, worldName }: { worldId: st
 // 地理：单一父节点树
 // =====================================================================
 
-function GeographyPanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function GeographyPanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="geography"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="tree"
+      />
+    )
+  }
   const [tree, setTree] = useState<api.LocationNode[]>([])
   const [types, setTypes] = useState<api.LocationType[]>([])
   const [selected, setSelected] = useState<api.LocationNode | null>(null)
   const [form, setForm] = useState({ name: '', typeId: '', parentId: '', status: 'normal', description: '' })
+  // 最近一次保存 / AI 已应用的基线状态；用于「不覆盖用户未保存内容」保护。
+  const locationBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', typeId: '', parentId: '', status: 'normal', description: '' }),
+  )
+  const locationAppliedVersion = useRef(-1)
   const [busy, setBusy] = useState(false)
+
+  // 全局提取结果 → 本面板地点表单（不覆盖用户未保存内容）。
+  const locationFill = useExtractFill({
+    page: 'world-structure',
+    form: 'location',
+    result,
+    current: form,
+    baseline: locationBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'location_type_id') return 'typeId'
+      if (field.formKey === 'parent_location_id') return 'parentId'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: locationAppliedVersion,
+    onApplied: (patch) => {
+      locationBaselineRef.current = mergeDeep(locationBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome('geography', locationFill.outcome)
+  }, [locationFill.outcome, onOutcome])
 
   const reload = useCallback(async () => {
     try {
@@ -283,15 +373,19 @@ function GeographyPanel({ worldId, onError }: { worldId: string; onError: (msg: 
   const select = (node: api.LocationNode | null) => {
     setSelected(node)
     if (node) {
-      setForm({
+      const nextForm = {
         name: node.name,
         typeId: node.location_type_id || '',
         parentId: node.parent_location_id || '',
         status: node.status || 'normal',
         description: node.description || '',
-      })
+      }
+      setForm(nextForm)
+      locationBaselineRef.current = deepClone(nextForm)
     } else {
-      setForm({ name: '', typeId: '', parentId: '', status: 'normal', description: '' })
+      const nextForm = { name: '', typeId: '', parentId: '', status: 'normal', description: '' }
+      setForm(nextForm)
+      locationBaselineRef.current = deepClone(nextForm)
     }
   }
 
@@ -340,8 +434,8 @@ function GeographyPanel({ worldId, onError }: { worldId: string; onError: (msg: 
   const blockedParents = selected ? descendants(selected) : new Set<string>()
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px', height: '100%' }}>
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', overflow: 'auto' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
           <div>
             <div style={{ fontSize: '14px', color: 'var(--text-main)' }}>地理树</div>
@@ -382,20 +476,28 @@ function GeographyPanel({ worldId, onError }: { worldId: string; onError: (msg: 
               {node.name}
             </span>
             <Tag>{node.location_type_name || '未分类'}</Tag>
+            <InheritedBadge
+              inherited={Boolean((node as any).inherited)}
+              inheritedFromWorldId={(node as any).inherited_from_world_id}
+              isOverride={(node as any).is_override}
+              lang={'zh'}
+              compact
+            />
           </button>
         ))}
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '16px', overflow: 'auto' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '4px' }}>
           {selected ? `编辑：${selected.name}` : '新增地点'}
         </div>
-        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          类型决定允许的上级类型；移动会自动写入历史。
-        </div>
 
         <Field label="名称">
-          <input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input
+            style={inputStyle}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
         </Field>
         <Field label="类型">
           <select style={inputStyle} value={form.typeId} onChange={(e) => setForm({ ...form, typeId: e.target.value })}>
@@ -460,13 +562,15 @@ function GeographyPanel({ worldId, onError }: { worldId: string; onError: (msg: 
               <Btn
                 onClick={() => {
                   setSelected(null)
-                  setForm({
+                  const nextForm = {
                     name: '',
                     typeId: '',
                     parentId: selected.id,
                     status: 'normal',
                     description: '',
-                  })
+                  }
+                  setForm(nextForm)
+                  locationBaselineRef.current = deepClone(nextForm)
                 }}
               >
                 + 在此下新增子地点
@@ -486,7 +590,33 @@ function GeographyPanel({ worldId, onError }: { worldId: string; onError: (msg: 
 /** datetime-local → 后端可解析的 "YYYY-MM-DD HH:MM:SS" */
 const localToBackend = (value: string) => `${value.replace('T', ' ')}:00`
 
-function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function OrganizationPanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="organizations"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="tree"
+      />
+    )
+  }
   const [orgs, setOrgs] = useState<api.Organization[]>([])
   const [orgId, setOrgId] = useState('')
   const [tree, setTree] = useState<api.OrgTree | null>(null)
@@ -499,14 +629,80 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
   const [appointCharacter, setAppointCharacter] = useState('')
   const [appointStart, setAppointStart] = useState('')
   const [endTime, setEndTime] = useState('')
-  const [newOrg, setNewOrg] = useState({ name: '', type: 'company' })
+  const [newOrg, setNewOrg] = useState({ name: '', type: 'company', description: '' })
+  // 组织结构加载完成后才允许 AI 回填，避免回填被「载入已保存组织」覆盖。
+  const [orgFormReady, setOrgFormReady] = useState(false)
 
   // 编辑态：组织资料 / 选中部门 / 选中职位
-  const [orgDraft, setOrgDraft] = useState({ name: '', type: 'company', status: 'normal' })
+  const [orgDraft, setOrgDraft] = useState({ name: '', type: 'company', status: 'normal', description: '' })
+  const orgBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', type: 'company', status: 'normal', description: '' }),
+  )
+  const orgAppliedVersion = useRef(-1)
   const [selUnitId, setSelUnitId] = useState('')
-  const [unitDraft, setUnitDraft] = useState({ name: '', parent: '', type: 'department', status: 'active' })
+  const [unitDraft, setUnitDraft] = useState({ name: '', parent: '', type: 'department', status: 'active', description: '' })
+  const unitBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', parent: '', type: 'department', status: 'active', description: '' }),
+  )
+  const unitAppliedVersion = useRef(-1)
+  const [unitDesc, setUnitDesc] = useState('')
   const [selPositionId, setSelPositionId] = useState('')
   const [positionDraft, setPositionDraft] = useState({ name: '', level: '', unit: '' })
+  const positionBaselineRef = useRef<Record<string, unknown> | null>(deepClone({ name: '', level: '', unit: '' }))
+  const positionAppliedVersion = useRef(-1)
+
+  // 全局提取结果 → 组织 / 部门 / 职位表单（不覆盖用户未保存内容）。
+  const organizationFill = useExtractFill({
+    page: 'world-structure',
+    form: 'organization',
+    result: orgFormReady ? result : null,
+    current: orgDraft,
+    baseline: orgBaselineRef.current,
+    resolvePath: (field) => (field.formKey === 'organization_type' ? 'type' : field.formKey || null),
+    onPatch: (patch) => setOrgDraft((prev) => mergeDeep(prev, patch)),
+    appliedVersion: orgAppliedVersion,
+    onApplied: (patch) => {
+      orgBaselineRef.current = mergeDeep(orgBaselineRef.current || {}, patch)
+    },
+  })
+  const unitFill = useExtractFill({
+    page: 'world-structure',
+    form: 'unit',
+    result,
+    current: unitDraft,
+    baseline: unitBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'parent_unit_id') return 'parent'
+      if (field.formKey === 'unit_type') return 'type'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setUnitDraft((prev) => mergeDeep(prev, patch)),
+    appliedVersion: unitAppliedVersion,
+    onApplied: (patch) => {
+      unitBaselineRef.current = mergeDeep(unitBaselineRef.current || {}, patch)
+    },
+  })
+  const positionFill = useExtractFill({
+    page: 'world-structure',
+    form: 'position',
+    result,
+    current: positionDraft,
+    baseline: positionBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'position_level') return 'level'
+      if (field.formKey === 'unit_id') return 'unit'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setPositionDraft((prev) => mergeDeep(prev, patch)),
+    appliedVersion: positionAppliedVersion,
+    onApplied: (patch) => {
+      positionBaselineRef.current = mergeDeep(positionBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome('organizations', combineOutcomes([organizationFill.outcome, unitFill.outcome, positionFill.outcome]))
+  }, [combineOutcomes([organizationFill.outcome, unitFill.outcome, positionFill.outcome]), onOutcome])
 
   const reloadOrgs = useCallback(async () => {
     try {
@@ -516,6 +712,7 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
       ])
       setOrgs(nextOrgs)
       setCharacters(nextChars)
+      if (!nextOrgs.length) setOrgFormReady(true)
       if (!orgId && nextOrgs.length) setOrgId(nextOrgs[0].id)
     } catch (e: any) {
       onError(String(e.message || e))
@@ -544,12 +741,16 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
 
   useEffect(() => {
     if (!tree) return
-    setOrgDraft({
+    const nextOrgDraft = {
       name: tree.organization.name,
       type: tree.organization.organization_type || 'company',
       status: tree.organization.status || 'normal',
-    })
-  }, [tree?.organization.id, tree?.organization.name, tree?.organization.organization_type, tree?.organization.status])
+      description: tree.organization.description || '',
+    }
+    orgBaselineRef.current = deepClone(nextOrgDraft)
+    setOrgDraft(nextOrgDraft)
+    setOrgFormReady(true)
+  }, [tree?.organization.id, tree?.organization.name, tree?.organization.organization_type, tree?.organization.status, tree?.organization.description])
 
   useEffect(() => {
     setSelUnitId('')
@@ -598,28 +799,38 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
   const selectUnit = (unit: api.UnitNode) => {
     setSelUnitId(unit.id)
     setSelPositionId('')
-    setUnitDraft({
+    const nextUnitDraft = {
       name: unit.name,
       parent: unit.parent_unit_id || '',
       type: unit.unit_type || 'department',
       status: unit.status || 'active',
-    })
+      description: unit.description || '',
+    }
+    unitBaselineRef.current = deepClone(nextUnitDraft)
+    setUnitDraft(nextUnitDraft)
   }
 
   const selectPosition = (position: api.Position) => {
     setSelPositionId(position.id)
-    setPositionDraft({
+    const nextPositionDraft = {
       name: position.name,
       level: position.position_level || '',
       unit: position.unit_id,
-    })
+    }
+    positionBaselineRef.current = deepClone(nextPositionDraft)
+    setPositionDraft(nextPositionDraft)
   }
 
   const addOrg = async () => {
     if (!newOrg.name.trim()) return onError('组织名称不能为空')
     try {
-      const created = await api.createOrganization({ world_id: worldId, name: newOrg.name, organization_type: newOrg.type })
-      setNewOrg({ name: '', type: 'company' })
+      const created = await api.createOrganization({
+        world_id: worldId,
+        name: newOrg.name,
+        organization_type: newOrg.type,
+        description: newOrg.description,
+      })
+      setNewOrg({ name: '', type: 'company', description: '' })
       await reloadOrgs()
       setOrgId(created.id)
     } catch (e: any) {
@@ -635,6 +846,7 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
         name: orgDraft.name.trim(),
         organization_type: orgDraft.type,
         status: orgDraft.status,
+        description: orgDraft.description,
       })
       await reloadOrgs()
       await reloadTree()
@@ -651,8 +863,10 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
         organization_id: tree.organization.id,
         parent_unit_id: unitParent || null,
         name: unitName,
+        description: unitDesc,
       })
       setUnitName('')
+      setUnitDesc('')
       await reloadTree()
     } catch (e: any) {
       onError(String(e.message || e))
@@ -668,6 +882,7 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
         parent_unit_id: unitDraft.parent || null,
         unit_type: unitDraft.type,
         status: unitDraft.status,
+        description: unitDraft.description,
       })
       await reloadTree()
     } catch (e: any) {
@@ -752,17 +967,21 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr) 320px', gap: '16px', height: '100%' }}>
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr) 320px', gap: '16px' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px', display: 'flex', flexDirection: 'column' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '10px' }}>组织</div>
-        <div style={{ flex: 1, overflow: 'auto' }}>
+        <div style={{ flex: 1 }}>
           {orgs.length === 0 && <Empty text="尚无组织" />}
           {orgs.map((org) => (
             <button
               key={org.id}
               onClick={() => setOrgId(org.id)}
               style={{
-                display: 'block',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '6px',
                 width: '100%',
                 textAlign: 'left',
                 padding: '8px 10px',
@@ -775,8 +994,17 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
                 fontSize: '13px',
               }}
             >
-              {org.name}
-              <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{org.organization_type}</div>
+              <span>
+                {org.name}
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{org.organization_type}</div>
+              </span>
+              <InheritedBadge
+                inherited={Boolean((org as any).inherited)}
+                inheritedFromWorldId={(org as any).inherited_from_world_id}
+                isOverride={(org as any).is_override}
+                lang={'zh'}
+                compact
+              />
             </button>
           ))}
         </div>
@@ -787,6 +1015,14 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
               placeholder="名称"
               value={newOrg.name}
               onChange={(e) => setNewOrg({ ...newOrg, name: e.target.value })}
+            />
+          </Field>
+          <Field label="组织描述">
+            <textarea
+              style={{ ...inputStyle, minHeight: '56px', resize: 'vertical' }}
+              value={newOrg.description}
+              onChange={(e) => setNewOrg({ ...newOrg, description: e.target.value })}
+              placeholder="可自定义组织定位、宗旨与简介（可留空）"
             />
           </Field>
           <select
@@ -805,7 +1041,7 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
         </div>
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', overflow: 'auto' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
         {!tree ? (
           <Empty text="选择或创建一个组织" />
         ) : (
@@ -930,8 +1166,9 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
         )}
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '16px', overflow: 'auto' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '12px' }}>编辑与新增</div>
+
 
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px' }}>组织资料</div>
         <Field label="组织名称">
@@ -974,6 +1211,15 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
             <option value="dissolved">解散</option>
           </select>
         </Field>
+        <Field label="组织描述">
+          <textarea
+            style={{ ...inputStyle, minHeight: '64px', resize: 'vertical' }}
+            value={orgDraft.description}
+            disabled={!tree}
+            onChange={(e) => setOrgDraft({ ...orgDraft, description: e.target.value })}
+            placeholder="可自定义组织定位、宗旨与简介"
+          />
+        </Field>
         <Btn kind="primary" onClick={saveOrg} disabled={!tree}>保存组织资料</Btn>
 
         {selectedUnit && (
@@ -1013,6 +1259,14 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
                 <option value="suspended">暂停</option>
                 <option value="archived">撤销</option>
               </select>
+            </Field>
+            <Field label="部门描述">
+              <textarea
+                style={{ ...inputStyle, minHeight: '56px', resize: 'vertical' }}
+                value={unitDraft.description}
+                onChange={(e) => setUnitDraft({ ...unitDraft, description: e.target.value })}
+                placeholder="可自定义部门职责与说明"
+              />
             </Field>
             <div style={{ display: 'flex', gap: '8px' }}>
               <Btn kind="primary" onClick={saveUnit}>保存部门</Btn>
@@ -1055,6 +1309,14 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
 
         <Field label="部门名称">
           <input style={inputStyle} value={unitName} onChange={(e) => setUnitName(e.target.value)} />
+        </Field>
+        <Field label="部门描述">
+          <textarea
+            style={{ ...inputStyle, minHeight: '56px', resize: 'vertical' }}
+            value={unitDesc}
+            onChange={(e) => setUnitDesc(e.target.value)}
+            placeholder="可自定义部门职责与说明（可留空）"
+          />
         </Field>
         <Field label="上级部门">
           <select style={inputStyle} value={unitParent} onChange={(e) => setUnitParent(e.target.value)}>
@@ -1135,6 +1397,8 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
         </div>
       </div>
     </div>
+
+    </>
   )
 }
 
@@ -1142,10 +1406,64 @@ function OrganizationPanel({ worldId, onError }: { worldId: string; onError: (ms
 // 规则
 // =====================================================================
 
-function RulesPanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function RulesPanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="world_rules"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="cards"
+      />
+    )
+  }
   const [rules, setRules] = useState<api.WorldRule[]>([])
   const [orgs, setOrgs] = useState<api.Organization[]>([])
   const [form, setForm] = useState({ name: '', category: 'social', description: '', scopeType: 'world', scopeId: '' })
+  const ruleBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', category: 'social', description: '', scopeType: 'world', scopeId: '' }),
+  )
+  const ruleAppliedVersion = useRef(-1)
+
+  // 全局提取结果 → 规则表单（不覆盖用户未保存内容）。
+  const ruleFill = useExtractFill({
+    page: 'world-structure',
+    form: 'rule',
+    result,
+    current: form,
+    baseline: ruleBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'rule_category') return 'category'
+      if (field.formKey === 'scope_type') return 'scopeType'
+      if (field.formKey === 'scope_id') return 'scopeId'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: ruleAppliedVersion,
+    onApplied: (patch) => {
+      ruleBaselineRef.current = mergeDeep(ruleBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome('world_rules', ruleFill.outcome)
+  }, [ruleFill.outcome, onOutcome])
 
   const reload = useCallback(async () => {
     try {
@@ -1175,7 +1493,9 @@ function RulesPanel({ worldId, onError }: { worldId: string; onError: (msg: stri
               ? [{ scope_type: form.scopeType, scope_id: form.scopeId }]
               : [],
       })
-      setForm({ name: '', category: 'social', description: '', scopeType: 'world', scopeId: '' })
+      const nextRuleForm = { name: '', category: 'social', description: '', scopeType: 'world', scopeId: '' }
+      ruleBaselineRef.current = deepClone(nextRuleForm)
+      setForm(nextRuleForm)
       await reload()
     } catch (e: any) {
       onError(String(e.message || e))
@@ -1193,8 +1513,8 @@ function RulesPanel({ worldId, onError }: { worldId: string; onError: (msg: stri
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px', height: '100%' }}>
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', overflow: 'auto' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '10px' }}>世界规则</div>
         {rules.length === 0 && <Empty text="还没有规则" />}
         {rules.map((rule) => (
@@ -1218,6 +1538,7 @@ function RulesPanel({ worldId, onError }: { worldId: string; onError: (msg: stri
         ))}
       </div>
       <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
+
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '12px' }}>新增规则</div>
         <Field label="名称">
           <input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -1274,10 +1595,57 @@ function RulesPanel({ worldId, onError }: { worldId: string; onError: (msg: stri
 // 时空
 // =====================================================================
 
-function TimePanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function TimePanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="space_time"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="cards"
+      />
+    )
+  }
   const [ts, setTs] = useState<api.TimeSettings | null>(null)
   const [histories, setHistories] = useState<api.HistoryItem[]>([])
   const [eras, setEras] = useState<api.EraItem[]>([])
+  const timeBaselineRef = useRef<Record<string, unknown> | null>({ time_mode: 'manual' })
+  const timeAppliedVersion = useRef(-1)
+
+  // 全局提取结果 → 时空推进模式（不覆盖用户未保存内容）。
+  const timeFill = useExtractFill({
+    page: 'world-structure',
+    form: 'time',
+    result,
+    current: (ts || { time_mode: 'manual' }) as unknown as Record<string, unknown>,
+    baseline: timeBaselineRef.current,
+    resolvePath: (field) => (field.formKey === 'time_mode' ? 'time_mode' : null),
+    onPatch: (patch) => setTs((prev) => (prev ? { ...prev, ...patch } : prev)),
+    appliedVersion: timeAppliedVersion,
+    onApplied: (patch) => {
+      timeBaselineRef.current = mergeDeep(timeBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome('space_time', timeFill.outcome)
+  }, [timeFill.outcome, onOutcome])
 
   const reload = useCallback(async () => {
     try {
@@ -1286,6 +1654,7 @@ function TimePanel({ worldId, onError }: { worldId: string; onError: (msg: strin
         api.listHistories(worldId),
         api.listEras(worldId),
       ])
+      timeBaselineRef.current = deepClone({ time_mode: nextTs.time_mode })
       setTs(nextTs)
       setHistories(nextHistories)
       setEras(nextEras)
@@ -1316,7 +1685,7 @@ function TimePanel({ worldId, onError }: { worldId: string; onError: (msg: strin
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px', height: '100%' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
       <div className="ws-glass-surface" style={{ ...card, padding: '18px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '12px' }}>世界时间</div>
         {!ts ? (
@@ -1360,8 +1729,8 @@ function TimePanel({ worldId, onError }: { worldId: string; onError: (msg: strin
         )}
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '16px', overflow: 'auto' }}>
-        <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '12px' }}>时代</div>
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
+        <div style={{ fontSize: '14px', color: 'var(--text-main)', marginTop: '16px', marginBottom: '12px' }}>时代</div>
         {eras.length === 0 && <Empty text="还没有时代记录" />}
         {eras.map((era) => (
           <div key={era.id} style={{ padding: '7px 0', borderBottom: '1px solid var(--card-border)' }}>
@@ -1401,11 +1770,90 @@ function TimePanel({ worldId, onError }: { worldId: string; onError: (msg: strin
 // 社会
 // =====================================================================
 
-function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function SocietyPanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="civilization_society"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="cards"
+      />
+    )
+  }
   const [societies, setSocieties] = useState<api.SocietyItem[]>([])
   const [groups, setGroups] = useState<api.SocialGroupItem[]>([])
-  const [form, setForm] = useState({ name: '', type: 'nation', government: '' })
-  const [groupForm, setGroupForm] = useState({ name: '', type: 'class', societyId: '' })
+  const [form, setForm] = useState({ name: '', type: 'nation', government: '', description: '' })
+  const [groupForm, setGroupForm] = useState({ name: '', type: 'class', societyId: '', description: '' })
+  const [selSocietyId, setSelSocietyId] = useState('')
+  const [societyDraft, setSocietyDraft] = useState({ name: '', type: 'nation', government: '', description: '' })
+  const [selGroupId, setSelGroupId] = useState('')
+  const [groupDraft, setGroupDraft] = useState({ name: '', type: 'class', societyId: '', description: '' })
+
+  const societyBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', type: 'nation', government: '', description: '' }),
+  )
+  const societyAppliedVersion = useRef(-1)
+  const groupBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', type: 'class', societyId: '', description: '' }),
+  )
+  const groupAppliedVersion = useRef(-1)
+
+  // 全局提取结果 → 社会实体 / 社会群体表单（不覆盖用户未保存内容）。
+  const societyFill = useExtractFill({
+    page: 'world-structure',
+    form: 'society',
+    result,
+    current: form,
+    baseline: societyBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'society_type') return 'type'
+      if (field.formKey === 'government_form') return 'government'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: societyAppliedVersion,
+    onApplied: (patch) => {
+      societyBaselineRef.current = mergeDeep(societyBaselineRef.current || {}, patch)
+    },
+  })
+  const socialGroupFill = useExtractFill({
+    page: 'world-structure',
+    form: 'social_group',
+    result,
+    current: groupForm,
+    baseline: groupBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'group_type') return 'type'
+      if (field.formKey === 'society_id') return 'societyId'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setGroupForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: groupAppliedVersion,
+    onApplied: (patch) => {
+      groupBaselineRef.current = mergeDeep(groupBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome('civilization_society', combineOutcomes([societyFill.outcome, socialGroupFill.outcome]))
+  }, [combineOutcomes([societyFill.outcome, socialGroupFill.outcome]), onOutcome])
 
   const reload = useCallback(async () => {
     try {
@@ -1425,12 +1873,27 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
   }, [reload])
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px', height: '100%' }}>
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', overflow: 'auto' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '10px' }}>社会实体</div>
         {societies.length === 0 && <Empty text="国家 / 文明等社会实体放这里" />}
         {societies.map((society) => (
-          <div key={society.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--card-border)' }}>
+          <div
+            key={society.id}
+            onClick={() => {
+              setSelSocietyId(society.id)
+              setSocietyDraft({
+                name: society.name,
+                type: society.society_type || 'nation',
+                government: society.government_form || '',
+                description: society.description || '',
+              })
+            }}
+            style={{
+              padding: '9px 0', borderBottom: '1px solid var(--card-border)', cursor: 'pointer',
+              background: society.id === selSocietyId ? 'rgba(128,128,128,0.08)' : 'transparent',
+            }}
+          >
             <div style={{ fontSize: '13px', color: 'var(--text-main)' }}>
               {society.name} <Tag>{society.society_type}</Tag>
             </div>
@@ -1448,7 +1911,22 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
         <div style={{ fontSize: '14px', color: 'var(--text-main)', margin: '18px 0 10px' }}>社会群体</div>
         {groups.length === 0 && <Empty text="阶层 / 族群 / 宗教群体" />}
         {groups.map((group) => (
-          <div key={group.id} style={{ padding: '5px 0', borderBottom: '1px solid var(--card-border)' }}>
+          <div
+            key={group.id}
+            onClick={() => {
+              setSelGroupId(group.id)
+              setGroupDraft({
+                name: group.name,
+                type: group.group_type || 'class',
+                societyId: group.society_id || '',
+                description: group.description || '',
+              })
+            }}
+            style={{
+              padding: '5px 0', borderBottom: '1px solid var(--card-border)', cursor: 'pointer',
+              background: group.id === selGroupId ? 'rgba(128,128,128,0.08)' : 'transparent',
+            }}
+          >
             <div style={{ fontSize: '12px', color: 'var(--text-main)' }}>
               {group.name} <Tag>{group.group_type}</Tag>
             </div>
@@ -1461,7 +1939,7 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
         ))}
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '16px', overflow: 'auto' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '12px' }}>新增</div>
         <Field label="社会实体名称">
           <input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -1477,6 +1955,14 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
         <Field label="政体">
           <input style={inputStyle} value={form.government} onChange={(e) => setForm({ ...form, government: e.target.value })} />
         </Field>
+        <Field label="描述">
+          <textarea
+            style={{ ...inputStyle, minHeight: '64px', resize: 'vertical' }}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            placeholder="可自定义该社会实体的定位与简介"
+          />
+        </Field>
         <Btn
           kind="primary"
           onClick={async () => {
@@ -1486,8 +1972,11 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
                 name: form.name,
                 society_type: form.type,
                 government_form: form.government,
+                description: form.description,
               })
-              setForm({ name: '', type: 'nation', government: '' })
+              const nextSocietyForm = { name: '', type: 'nation', government: '', description: '' }
+              societyBaselineRef.current = deepClone(nextSocietyForm)
+              setForm(nextSocietyForm)
               await reload()
             } catch (e: any) {
               onError(String(e.message || e))
@@ -1496,6 +1985,7 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
         >
           创建社会实体
         </Btn>
+
 
         <div style={{ borderTop: '1px solid var(--card-border)', margin: '16px 0' }} />
 
@@ -1521,6 +2011,14 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
             <option value="profession">职业</option>
           </select>
         </Field>
+        <Field label="描述">
+          <textarea
+            style={{ ...inputStyle, minHeight: '56px', resize: 'vertical' }}
+            value={groupForm.description}
+            onChange={(e) => setGroupForm({ ...groupForm, description: e.target.value })}
+            placeholder="可自定义该群体的说明"
+          />
+        </Field>
         <Btn
           onClick={async () => {
             if (!groupForm.name.trim()) return onError('名称不能为空')
@@ -1529,8 +2027,11 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
                 name: groupForm.name,
                 group_type: groupForm.type,
                 society_id: groupForm.societyId || null,
+                description: groupForm.description,
               })
-              setGroupForm({ name: '', type: 'class', societyId: '' })
+              const nextGroupForm = { name: '', type: 'class', societyId: '', description: '' }
+              groupBaselineRef.current = deepClone(nextGroupForm)
+              setGroupForm(nextGroupForm)
               await reload()
             } catch (e: any) {
               onError(String(e.message || e))
@@ -1539,6 +2040,118 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
         >
           创建群体
         </Btn>
+
+        {selSocietyId && (
+          <>
+            <div style={{ borderTop: '1px solid var(--card-border)', margin: '16px 0' }} />
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px' }}>
+              编辑社会实体
+            </div>
+            <Field label="名称">
+              <input style={inputStyle} value={societyDraft.name} onChange={(e) => setSocietyDraft({ ...societyDraft, name: e.target.value })} />
+            </Field>
+            <Field label="类型">
+              <select style={inputStyle} value={societyDraft.type} onChange={(e) => setSocietyDraft({ ...societyDraft, type: e.target.value })}>
+                <option value="nation">国家</option>
+                <option value="civilization">文明</option>
+                <option value="tribe">部落</option>
+                <option value="city_state">城邦</option>
+              </select>
+            </Field>
+            <Field label="政体">
+              <input style={inputStyle} value={societyDraft.government} onChange={(e) => setSocietyDraft({ ...societyDraft, government: e.target.value })} />
+            </Field>
+            <Field label="描述">
+              <textarea
+                style={{ ...inputStyle, minHeight: '64px', resize: 'vertical' }}
+                value={societyDraft.description}
+                onChange={(e) => setSocietyDraft({ ...societyDraft, description: e.target.value })}
+                placeholder="可自定义该社会实体的定位与简介"
+              />
+            </Field>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <Btn
+                kind="primary"
+                onClick={async () => {
+                  try {
+                    await api.updateSociety(selSocietyId, {
+                      name: societyDraft.name.trim(),
+                      society_type: societyDraft.type,
+                      government_form: societyDraft.government,
+                      description: societyDraft.description,
+                    })
+                    await reload()
+                  } catch (e: any) {
+                    onError(String(e.message || e))
+                  }
+                }}
+              >
+                保存社会实体
+              </Btn>
+              <Btn onClick={() => setSelSocietyId('')}>取消</Btn>
+            </div>
+          </>
+        )}
+
+        {selGroupId && (
+          <>
+            <div style={{ borderTop: '1px solid var(--card-border)', margin: '16px 0' }} />
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px' }}>
+              编辑社会群体
+            </div>
+            <Field label="名称">
+              <input style={inputStyle} value={groupDraft.name} onChange={(e) => setGroupDraft({ ...groupDraft, name: e.target.value })} />
+            </Field>
+            <Field label="所属社会">
+              <select style={inputStyle} value={groupDraft.societyId} onChange={(e) => setGroupDraft({ ...groupDraft, societyId: e.target.value })}>
+                <option value="">（不指定）</option>
+                {societies.map((society) => (
+                  <option key={society.id} value={society.id}>
+                    {society.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="类型">
+              <select style={inputStyle} value={groupDraft.type} onChange={(e) => setGroupDraft({ ...groupDraft, type: e.target.value })}>
+                <option value="class">阶层</option>
+                <option value="ethnic">族群</option>
+                <option value="religious">宗教</option>
+                <option value="cultural">文化</option>
+                <option value="profession">职业</option>
+              </select>
+            </Field>
+            <Field label="描述">
+              <textarea
+                style={{ ...inputStyle, minHeight: '56px', resize: 'vertical' }}
+                value={groupDraft.description}
+                onChange={(e) => setGroupDraft({ ...groupDraft, description: e.target.value })}
+                placeholder="可自定义该群体的说明"
+              />
+            </Field>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <Btn
+                kind="primary"
+                onClick={async () => {
+                  try {
+                    await api.updateSocialGroup(selGroupId, {
+                      name: groupDraft.name.trim(),
+                      group_type: groupDraft.type,
+                      society_id: groupDraft.societyId || null,
+                      description: groupDraft.description,
+                    })
+                    await reload()
+                  } catch (e: any) {
+                    onError(String(e.message || e))
+                  }
+                }}
+              >
+                保存群体
+              </Btn>
+              <Btn onClick={() => setSelGroupId('')}>取消</Btn>
+            </div>
+          </>
+        )}
       </div>
     </div>
   )
@@ -1548,14 +2161,112 @@ function SocietyPanel({ worldId, onError }: { worldId: string; onError: (msg: st
 // 资源
 // =====================================================================
 
-function ResourcesPanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function ResourcesPanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="resources_economy"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="cards"
+      />
+    )
+  }
   const [resources, setResources] = useState<api.ResourceItem[]>([])
   const [types, setTypes] = useState<api.ResourceType[]>([])
   const [holdings, setHoldings] = useState<api.ResourceHolding[]>([])
   const [orgs, setOrgs] = useState<api.Organization[]>([])
-  const [form, setForm] = useState({ name: '', typeId: '', quantity: '0', unit: '' })
+  const [form, setForm] = useState({ name: '', typeId: '', quantity: '0', unit: '', description: '' })
   const [holdingForm, setHoldingForm] = useState({ holderType: 'organization', holderId: '', role: 'holder', resourceId: '' })
   const [txForm, setTxForm] = useState({ resourceId: '', amount: '', reason: '' })
+  const [editDescId, setEditDescId] = useState('')
+  const [descDraft, setDescDraft] = useState('')
+
+  const resourceBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', typeId: '', quantity: '0', unit: '', description: '' }),
+  )
+  const resourceAppliedVersion = useRef(-1)
+  const holdingBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ holderType: 'organization', holderId: '', role: 'holder', resourceId: '' }),
+  )
+  const holdingAppliedVersion = useRef(-1)
+  const txBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ resourceId: '', amount: '', reason: '' }),
+  )
+  const txAppliedVersion = useRef(-1)
+
+  // 全局提取结果 → 资源 / 持有 / 收支表单（不覆盖用户未保存内容）。
+  const resourceFill = useExtractFill({
+    page: 'world-structure',
+    form: 'resource',
+    result,
+    current: form,
+    baseline: resourceBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'resource_type_id') return 'typeId'
+      return field.formKey || null
+    },
+    toStateValue: (field, value) => (field.type === 'number' ? String(value) : value),
+    onPatch: (patch) => setForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: resourceAppliedVersion,
+    onApplied: (patch) => {
+      resourceBaselineRef.current = mergeDeep(resourceBaselineRef.current || {}, patch)
+    },
+  })
+  const holdingFill = useExtractFill({
+    page: 'world-structure',
+    form: 'holding',
+    result,
+    current: holdingForm,
+    baseline: holdingBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'resource_id') return 'resourceId'
+      if (field.formKey === 'holder_id') return 'holderId'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setHoldingForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: holdingAppliedVersion,
+    onApplied: (patch) => {
+      holdingBaselineRef.current = mergeDeep(holdingBaselineRef.current || {}, patch)
+    },
+  })
+  const transactionFill = useExtractFill({
+    page: 'world-structure',
+    form: 'transaction',
+    result,
+    current: txForm,
+    baseline: txBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'resource_id') return 'resourceId'
+      return field.formKey || null
+    },
+    toStateValue: (field, value) => (field.type === 'number' ? String(value) : value),
+    onPatch: (patch) => setTxForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: txAppliedVersion,
+    onApplied: (patch) => {
+      txBaselineRef.current = mergeDeep(txBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome('resources_economy', combineOutcomes([resourceFill.outcome, holdingFill.outcome, transactionFill.outcome]))
+  }, [combineOutcomes([resourceFill.outcome, holdingFill.outcome, transactionFill.outcome]), onOutcome])
 
   const reload = useCallback(async () => {
     try {
@@ -1580,16 +2291,28 @@ function ResourcesPanel({ worldId, onError }: { worldId: string; onError: (msg: 
 
   const typeName = (id: string) => types.find((t) => t.id === id)?.name || '—'
 
+  const saveDescription = async (resource: api.ResourceItem) => {
+    setEditDescId('')
+    try {
+      await api.updateResource(resource.id, { description: descDraft })
+      await reload()
+    } catch (e: any) {
+      onError(String(e.message || e))
+    }
+  }
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px', height: '100%' }}>
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', overflow: 'auto' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
+        <div style={{ gridColumn: '1 / -1' }}>
+        </div>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '10px' }}>资源</div>
         {resources.length === 0 && <Empty text="还没有资源" />}
         {resources.map((resource) => (
           <div key={resource.id} style={{ padding: '10px', border: '1px solid var(--card-border)', borderRadius: '9px', marginBottom: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{resource.name}</span>
-              <span style={{ fontSize: '13px', color: 'var(--text-main)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '13px', color: 'var(--text-main)', fontWeight: 600 }}>{resource.name}</span>
+              <span style={{ fontSize: '13px', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                 {resource.quantity} {resource.unit}
               </span>
             </div>
@@ -1597,12 +2320,43 @@ function ResourcesPanel({ worldId, onError }: { worldId: string; onError: (msg: 
               {typeName(resource.resource_type_id)} ·{' '}
               {holdings.filter((h) => h.resource_id === resource.id).length} 条持有关系
             </div>
+            {editDescId === resource.id ? (
+              <div style={{ marginTop: '8px' }}>
+                <textarea
+                  style={{ ...inputStyle, minHeight: '64px', resize: 'vertical' }}
+                  value={descDraft}
+                  onChange={(event) => setDescDraft(event.target.value)}
+                  placeholder="可自定义资源说明（用途、来源、特性等）"
+                />
+                <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+                  <Btn kind="primary" onClick={() => void saveDescription(resource)}>保存描述</Btn>
+                  <Btn onClick={() => { setEditDescId(''); setDescDraft('') }}>取消</Btn>
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop: '6px' }}>
+                {resource.description ? (
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                    {resource.description}
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', opacity: 0.7 }}>暂无描述</span>
+                )}
+                <button
+                  type="button"
+                  style={{ marginTop: '5px', padding: '2px 8px', fontSize: '11px', border: '1px solid var(--card-border)', borderRadius: '6px', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}
+                  onClick={() => { setEditDescId(resource.id); setDescDraft(resource.description || '') }}
+                >
+                  编辑描述
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '16px', overflow: 'auto' }}>
-        <div style={{ fontSize: '14px', color: 'var(--text-main)', marginBottom: '12px' }}>新增资源</div>
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
+        <div style={{ fontSize: '14px', color: 'var(--text-main)', marginTop: '16px', marginBottom: '12px' }}>新增资源</div>
         <Field label="名称">
           <input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
@@ -1628,6 +2382,14 @@ function ResourcesPanel({ worldId, onError }: { worldId: string; onError: (msg: 
             </Field>
           </div>
         </div>
+        <Field label="描述">
+          <textarea
+            style={{ ...inputStyle, minHeight: '64px', resize: 'vertical' }}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            placeholder="可自定义资源说明（用途、来源、特性等）"
+          />
+        </Field>
         <Btn
           kind="primary"
           onClick={async () => {
@@ -1638,8 +2400,11 @@ function ResourcesPanel({ worldId, onError }: { worldId: string; onError: (msg: 
                 resource_type_id: form.typeId,
                 quantity: Number(form.quantity) || 0,
                 unit: form.unit,
+                description: form.description,
               })
-              setForm({ name: '', typeId: '', quantity: '0', unit: '' })
+              const nextResourceForm = { name: '', typeId: '', quantity: '0', unit: '', description: '' }
+              resourceBaselineRef.current = deepClone(nextResourceForm)
+              setForm(nextResourceForm)
               await reload()
             } catch (e: any) {
               onError(String(e.message || e))
@@ -1728,7 +2493,9 @@ function ResourcesPanel({ worldId, onError }: { worldId: string; onError: (msg: 
                 amount: Number(txForm.amount),
                 reason: txForm.reason,
               })
-              setTxForm({ resourceId: '', amount: '', reason: '' })
+              const nextTxForm = { resourceId: '', amount: '', reason: '' }
+              txBaselineRef.current = deepClone(nextTxForm)
+              setTxForm(nextTxForm)
               await reload()
             } catch (e: any) {
               onError(String(e.message || e))
@@ -1766,19 +2533,32 @@ function flattenLocations(nodes: api.LocationNode[]): RefOption[] {
   ])
 }
 
-function NodesPanel({
+// =====================================================================
+// 作品结构节点编辑器：作品显式引用的世界结构节点列表 + 通用表单。
+// 世界规则 / 时空结构 / 地理结构 … 等面板复用本编辑器，
+// 视觉与交互同世界结构库，数据作用于作品显式引用的结构节点。
+// =====================================================================
+
+type WorkNodeVariant = 'tree' | 'cards'
+
+function WorkNodeEditor({
   worldId,
   branch,
+  workId,
   onError,
+  onChanged,
+  variant = 'tree',
 }: {
   worldId: string
   branch: BranchKey
+  workId: string
   onError: (msg: string) => void
+  onChanged?: () => void
+  variant?: WorkNodeVariant
 }) {
   const [nodes, setNodes] = useState<api.WorldNode[]>([])
   const [selectedId, setSelectedId] = useState<string>('')
   const [refOptions, setRefOptions] = useState<Record<string, RefOption[]>>({})
-  const [characters, setCharacters] = useState<api.CharacterLite[]>([])
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -1791,21 +2571,18 @@ function NodesPanel({
 
   const reload = useCallback(async () => {
     try {
-      const [nextNodes, nextChars, locTree, orgs, chars, societies, groups, resources, rules, eras] =
-        await Promise.all([
-          api.listNodes(worldId, branch),
-          branch === 'people_groups' ? api.listCharacters(worldId) : Promise.resolve([]),
-          api.getLocationTree(worldId),
-          api.listOrganizations(worldId),
-          api.listCharacters(worldId),
-          api.listSocieties(worldId),
-          api.listSocialGroups(worldId),
-          api.listResources(worldId),
-          api.listRules(worldId),
-          api.listEras(worldId),
-        ])
+      const [nextNodes, locTree, orgs, chars, societies, groups, resources, rules, eras] = await Promise.all([
+        api.listNodes(worldId, branch, workId),
+        api.getLocationTree(worldId),
+        api.listOrganizations(worldId),
+        api.listCharacters(worldId),
+        api.listSocieties(worldId),
+        api.listSocialGroups(worldId),
+        api.listResources(worldId),
+        api.listRules(worldId),
+        api.listEras(worldId),
+      ])
       setNodes(nextNodes)
-      setCharacters(nextChars)
       setRefOptions({
         location: flattenLocations(locTree),
         organization: orgs.map((item) => ({ id: item.id, name: item.name })),
@@ -1819,7 +2596,7 @@ function NodesPanel({
     } catch (e: any) {
       onError(String(e.message || e))
     }
-  }, [worldId, branch, onError])
+  }, [worldId, branch, workId, onError])
 
   useEffect(() => {
     reload()
@@ -1865,10 +2642,11 @@ function NodesPanel({
       if (selected) {
         await api.updateNode(selected.id, payload)
       } else {
-        await api.createNode(worldId, { ...payload, branch })
+        await api.createNode(worldId, { ...payload, branch, work_id: workId })
       }
       resetForm()
       await reload()
+      onChanged?.()
     } catch (e: any) {
       onError(String(e.message || e))
     }
@@ -1881,13 +2659,19 @@ function NodesPanel({
       await api.deleteNode(selected.id)
       resetForm()
       await reload()
+      onChanged?.()
     } catch (e: any) {
       onError(String(e.message || e))
     }
   }
 
-  const renderNode = (node: api.WorldNode, depth: number) => {
-    const bound = node.node_type === 'entity_ref' ? refName(node.ref_type, node.ref_id) : ''
+  const nodeTag = (node: api.WorldNode) => (
+    <Tag>{node.node_type === 'folder' ? '目录' : node.node_type === 'entity_ref' ? '实体' : '笔记'}</Tag>
+  )
+
+  const renderTreeNode = (node: api.WorldNode, depth: number) => {
+    const isWorldRef = node.node_type === 'entity_ref' && node.ref_type === 'world_node'
+    const bound = node.node_type === 'entity_ref' && !isWorldRef ? refName(node.ref_type, node.ref_id) : ''
     return (
       <div key={node.id}>
         <div
@@ -1908,6 +2692,382 @@ function NodesPanel({
         >
           <span style={{ opacity: 0.45, fontSize: '11px' }}>{depth === 0 ? '◆' : '└'}</span>
           <span style={{ flex: 1 }}>{node.name}</span>
+          {isWorldRef && <Tag tone="accent">引用主世界结构</Tag>}
+          {bound && <Tag tone="accent">→ {bound}</Tag>}
+          {nodeTag(node)}
+        </div>
+        {childrenOf(node.id).map((child) => renderTreeNode(child, depth + 1))}
+      </div>
+    )
+  }
+
+  const renderCard = (node: api.WorldNode) => {
+    const isWorldRef = node.node_type === 'entity_ref' && node.ref_type === 'world_node'
+    const bound = node.node_type === 'entity_ref' && !isWorldRef ? refName(node.ref_type, node.ref_id) : ''
+    return (
+      <div
+        key={node.id}
+        onClick={() => selectNode(node)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '10px 12px',
+          borderBottom: '1px solid var(--card-border)',
+          borderLeft: selectedId === node.id ? '2px solid var(--text-main)' : '2px solid transparent',
+          background: selectedId === node.id ? 'var(--ws-surface-bg)' : 'transparent',
+          fontSize: '13px',
+          color: 'var(--text-main)',
+          cursor: 'pointer',
+        }}
+      >
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>{node.name}</div>
+          {node.description && (
+            <div
+              style={{
+                fontSize: '11px',
+                color: 'var(--text-muted)',
+                marginTop: '2px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {node.description}
+            </div>
+          )}
+        </span>
+        {isWorldRef && <Tag tone="accent">引用主世界结构</Tag>}
+        {bound && <Tag tone="accent">→ {bound}</Tag>}
+        {nodeTag(node)}
+      </div>
+    )
+  }
+
+  const options = refOptions[form.refType] || []
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '10px' }}>
+          <div style={{ fontSize: '14px', color: 'var(--text-main)' }}>
+            作品结构 · {STRUCTURE_BRANCH_LABELS[branch] || branch}
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+            {nodes.length} 个节点 · 作品独立结构，可自由增删改
+          </div>
+        </div>
+        {nodes.length === 0 && <Empty text="暂无结构节点，可在右侧创建" />}
+        {variant === 'tree' ? roots.map((node) => renderTreeNode(node, 0)) : nodes.map((node) => renderCard(node))}
+      </div>
+
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '12px' }}>
+          <div style={{ fontSize: '14px', color: 'var(--text-main)' }}>
+            {selected ? `编辑节点：${selected.name}` : '新增节点'}
+          </div>
+          {selected && (
+            <button
+              onClick={resetForm}
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '11px', cursor: 'pointer' }}
+            >
+              取消选择
+            </button>
+          )}
+        </div>
+
+        <Field label="名称">
+          <input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </Field>
+        <Field label="类型">
+          <select style={inputStyle} value={form.nodeType} onChange={(e) => setForm({ ...form, nodeType: e.target.value as any })}>
+            <option value="folder">目录（仅展示）</option>
+            <option value="entity_ref">绑定实体</option>
+            <option value="note">笔记</option>
+          </select>
+        </Field>
+
+        {form.nodeType === 'entity_ref' && form.refType === 'world_node' ? (
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '10px' }}>
+            该节点显式引用祖先世界结构节点，只读、内容按来源世界解析；如需调整请移除引用后重新从世界结构库添加。
+          </div>
+        ) : form.nodeType === 'entity_ref' ? (
+          <>
+            <Field label="实体类型">
+              <select style={inputStyle} value={form.refType} onChange={(e) => setForm({ ...form, refType: e.target.value, refId: '' })}>
+                {REF_TYPES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="绑定到">
+              <select style={inputStyle} value={form.refId} onChange={(e) => setForm({ ...form, refId: e.target.value })}>
+                <option value="">选择实体</option>
+                {options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {options.length === 0 && (
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '-4px', marginBottom: '10px' }}>
+                该世界还没有「{REF_TYPES.find((item) => item.value === form.refType)?.label}」实体。
+              </div>
+            )}
+          </>
+        ) : null}
+
+        <Field label="说明">
+          <textarea
+            style={{ ...inputStyle, minHeight: '56px' }}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </Field>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <Btn kind="primary" onClick={save}>
+            {selected ? '保存' : '创建'}
+          </Btn>
+          {selected && (
+            <Btn kind="danger" onClick={remove}>删除</Btn>
+          )}
+          {selected && selected.node_type === 'entity_ref' && (
+            <Btn
+              onClick={async () => {
+                try {
+                  await api.updateNode(selected.id, { node_type: 'folder', ref_type: null, ref_id: null })
+                  resetForm()
+                  await reload()
+                  onChanged?.()
+                } catch (e: any) {
+                  onError(String(e.message || e))
+                }
+              }}
+            >
+              解除绑定
+            </Btn>
+          )}
+        </div>
+
+        {selected?.node_type === 'entity_ref' && (
+          <div style={{ marginTop: '14px', fontSize: '11px', color: 'var(--text-muted)' }}>
+            当前绑定：
+            {selected.ref_type === 'world_node'
+              ? '主世界结构节点'
+              : REF_TYPES.find((item) => item.value === selected.ref_type)?.label || selected.ref_type} /{' '}
+            {selected.ref_type === 'world_node' ? selected.name : refName(selected.ref_type, selected.ref_id) || selected.ref_id}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function NodesPanel({
+  worldId,
+  branch,
+  workId,
+  onError,
+  onChanged,
+  result,
+  onOutcome,
+}: {
+  worldId: string
+  branch: BranchKey
+  /** 传入时编辑作品独立结构树；不传则编辑主世界结构。 */
+  workId?: string
+  onError: (msg: string) => void
+  /** 作品结构树发生增删改后回调，供上层同步「已关联 N 项」计数。 */
+  onChanged?: () => void
+  result: ExtractResult | null
+  onOutcome: (key: string, outcome: ApplyOutcome | null) => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch={branch}
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="tree"
+      />
+    )
+  }
+  const [nodes, setNodes] = useState<api.WorldNode[]>([])
+  const [selectedId, setSelectedId] = useState<string>('')
+  const [refOptions, setRefOptions] = useState<Record<string, RefOption[]>>({})
+  const [characters, setCharacters] = useState<api.CharacterLite[]>([])
+  const [form, setForm] = useState({
+    name: '',
+    description: '',
+    nodeType: 'folder' as 'folder' | 'entity_ref' | 'note',
+    refType: 'location',
+    refId: '',
+  })
+  const nodeBaselineRef = useRef<Record<string, unknown> | null>(
+    deepClone({ name: '', description: '', nodeType: 'folder', refType: 'location', refId: '' }),
+  )
+  const nodeAppliedVersion = useRef(-1)
+
+  // 全局提取结果 → 通用目录节点表单（不覆盖用户未保存内容）。
+  const nodeFill = useExtractFill({
+    page: 'world-structure',
+    form: 'node',
+    result,
+    current: form,
+    baseline: nodeBaselineRef.current,
+    resolvePath: (field) => {
+      if (field.formKey === 'node_type') return 'nodeType'
+      if (field.formKey === 'ref_type') return 'refType'
+      if (field.formKey === 'ref_id') return 'refId'
+      return field.formKey || null
+    },
+    onPatch: (patch) => setForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: nodeAppliedVersion,
+    onApplied: (patch) => {
+      nodeBaselineRef.current = mergeDeep(nodeBaselineRef.current || {}, patch)
+    },
+  })
+
+  useEffect(() => {
+    onOutcome(branch, nodeFill.outcome)
+  }, [nodeFill.outcome, onOutcome])
+
+  const selected = nodes.find((node) => node.id === selectedId) || null
+
+  const reload = useCallback(async () => {
+    try {
+      const [nextNodes, nextChars, locTree, orgs, chars, societies, groups, resources, rules, eras] =
+        await Promise.all([
+          api.listNodes(worldId, branch, workId),
+          branch === 'people_groups' ? api.listCharacters(worldId) : Promise.resolve([]),
+          api.getLocationTree(worldId),
+          api.listOrganizations(worldId),
+          api.listCharacters(worldId),
+          api.listSocieties(worldId),
+          api.listSocialGroups(worldId),
+          api.listResources(worldId),
+          api.listRules(worldId),
+          api.listEras(worldId),
+        ])
+      setNodes(nextNodes)
+      setCharacters(nextChars)
+      setRefOptions({
+        location: flattenLocations(locTree),
+        organization: orgs.map((item) => ({ id: item.id, name: item.name })),
+        character: chars.map((item) => ({ id: item.id, name: item.name })),
+        society: societies.map((item) => ({ id: item.id, name: item.name })),
+        social_group: groups.map((item) => ({ id: item.id, name: item.name })),
+        resource: resources.map((item) => ({ id: item.id, name: item.name })),
+        rule: rules.map((item) => ({ id: item.id, name: item.name })),
+        era: eras.map((item) => ({ id: item.id, name: item.name })),
+      })
+    } catch (e: any) {
+      onError(String(e.message || e))
+    }
+  }, [worldId, branch, workId, onError])
+
+  useEffect(() => {
+    reload()
+  }, [reload])
+
+  const roots = nodes.filter((node) => !node.parent_id || !nodes.some((n) => n.id === node.parent_id))
+  const childrenOf = (id: string) => nodes.filter((node) => node.parent_id === id)
+
+  const refName = (type: string | null, id: string | null) => {
+    if (!type || !id) return ''
+    return refOptions[type]?.find((option) => option.id === id)?.name || id
+  }
+
+  const resetForm = () => {
+    setSelectedId('')
+    const nextForm = { name: '', description: '', nodeType: 'folder' as 'folder' | 'entity_ref' | 'note', refType: 'location', refId: '' }
+    nodeBaselineRef.current = deepClone(nextForm)
+    setForm(nextForm)
+  }
+
+  const selectNode = (node: api.WorldNode) => {
+    setSelectedId(node.id)
+    const nextForm = {
+      name: node.name,
+      description: node.description || '',
+      nodeType: (node.node_type as any) || 'folder',
+      refType: node.ref_type || 'location',
+      refId: node.ref_id || '',
+    }
+    nodeBaselineRef.current = deepClone(nextForm)
+    setForm(nextForm)
+  }
+
+  const save = async () => {
+    if (!form.name.trim()) return onError('节点名称不能为空')
+    if (form.nodeType === 'entity_ref' && (!form.refType || !form.refId)) {
+      return onError('绑定实体时必须选择实体类型与具体实体')
+    }
+    const payload = {
+      name: form.name,
+      description: form.description,
+      node_type: form.nodeType,
+      ref_type: form.nodeType === 'entity_ref' ? form.refType : null,
+      ref_id: form.nodeType === 'entity_ref' ? form.refId : null,
+    }
+    try {
+      if (selected) {
+        await api.updateNode(selected.id, payload)
+      } else {
+        await api.createNode(worldId, { ...payload, branch, ...(workId ? { work_id: workId } : {}) })
+      }
+      resetForm()
+      await reload()
+      onChanged?.()
+    } catch (e: any) {
+      onError(String(e.message || e))
+    }
+  }
+
+  const remove = async () => {
+    if (!selected) return
+    if (!window.confirm(`删除节点「${selected.name}」？`)) return
+    try {
+      await api.deleteNode(selected.id)
+      resetForm()
+      await reload()
+      onChanged?.()
+    } catch (e: any) {
+      onError(String(e.message || e))
+    }
+  }
+
+  const renderNode = (node: api.WorldNode, depth: number) => {
+    const isWorldRef = node.node_type === 'entity_ref' && node.ref_type === 'world_node'
+    const bound = node.node_type === 'entity_ref' && !isWorldRef ? refName(node.ref_type, node.ref_id) : ''
+    return (
+      <div key={node.id}>
+        <div
+          onClick={() => selectNode(node)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '7px 10px',
+            paddingLeft: `${10 + depth * 18}px`,
+            borderBottom: '1px solid var(--card-border)',
+            borderLeft: selectedId === node.id ? '2px solid var(--text-main)' : '2px solid transparent',
+            background: selectedId === node.id ? 'var(--ws-surface-bg)' : 'transparent',
+            fontSize: '13px',
+            color: 'var(--text-main)',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ opacity: 0.45, fontSize: '11px' }}>{depth === 0 ? '◆' : '└'}</span>
+          <span style={{ flex: 1 }}>{node.name}</span>
+          {isWorldRef && <Tag tone="accent">引用主世界结构</Tag>}
           {bound && <Tag tone="accent">→ {bound}</Tag>}
           <Tag>{node.node_type === 'folder' ? '目录' : node.node_type === 'entity_ref' ? '实体' : '笔记'}</Tag>
         </div>
@@ -1919,21 +3079,27 @@ function NodesPanel({
   const options = refOptions[form.refType] || []
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px', height: '100%' }}>
-      <div className="ws-glass-surface" style={{ ...card, padding: '14px', overflow: 'auto' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '16px' }}>
+        <div style={{ gridColumn: '1 / -1' }}>
+        </div>
+      <div className="ws-glass-surface" style={{ ...card, padding: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '10px' }}>
           <div style={{ fontSize: '14px', color: 'var(--text-main)' }}>
-            {branch === 'world_profile' ? '世界基础目录' : '人物与群体目录'}
+            {workId
+              ? `作品结构 · ${STRUCTURE_BRANCH_LABELS[branch] || branch}`
+              : branch === 'world_profile'
+                ? '世界基础目录'
+                : '人物与群体目录'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            {nodes.length} 个节点 · 点击可编辑/绑定实体
+            {nodes.length} 个节点 · {workId ? '作品独立结构，可自由增删改' : '点击可编辑/绑定实体'}
           </div>
         </div>
         {roots.length === 0 && <Empty text="暂无目录节点" />}
         {roots.map((node) => renderNode(node, 0))}
       </div>
 
-      <div className="ws-glass-surface" style={{ ...card, padding: '16px', overflow: 'auto' }}>
+      <div className="ws-glass-surface" style={{ ...card, padding: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '12px' }}>
           <div style={{ fontSize: '14px', color: 'var(--text-main)' }}>
             {selected ? `编辑节点：${selected.name}` : '新增目录节点'}
@@ -1963,7 +3129,11 @@ function NodesPanel({
           </select>
         </Field>
 
-        {form.nodeType === 'entity_ref' && (
+        {form.nodeType === 'entity_ref' && form.refType === 'world_node' ? (
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '10px' }}>
+            该节点引用主世界结构节点，引用关系不可在作品结构中修改；如需调整请删除后重新从世界结构库添加。
+          </div>
+        ) : form.nodeType === 'entity_ref' ? (
           <>
             <Field label="实体类型">
               <select
@@ -1994,7 +3164,7 @@ function NodesPanel({
               </div>
             )}
           </>
-        )}
+        ) : null}
 
         <Field label="说明">
           <textarea
@@ -2003,6 +3173,7 @@ function NodesPanel({
             onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
         </Field>
+
 
         <div style={{ display: 'flex', gap: '8px' }}>
           <Btn kind="primary" onClick={save}>
@@ -2029,8 +3200,10 @@ function NodesPanel({
         {selected?.node_type === 'entity_ref' && (
           <div style={{ marginTop: '14px', fontSize: '11px', color: 'var(--text-muted)' }}>
             当前绑定：
-            {REF_TYPES.find((item) => item.value === selected.ref_type)?.label || selected.ref_type} /{' '}
-            {refName(selected.ref_type, selected.ref_id) || selected.ref_id}
+            {selected.ref_type === 'world_node'
+              ? '主世界结构节点'
+              : REF_TYPES.find((item) => item.value === selected.ref_type)?.label || selected.ref_type} /{' '}
+            {selected.ref_type === 'world_node' ? selected.name : refName(selected.ref_type, selected.ref_id) || selected.ref_id}
           </div>
         )}
 
@@ -2038,7 +3211,7 @@ function NodesPanel({
           <>
             <div style={{ borderTop: '1px solid var(--card-border)', margin: '16px 0' }} />
             <div style={{ fontSize: '13px', color: 'var(--text-main)', marginBottom: '8px' }}>
-              本世界人物（{characters.length}）
+              本{workId ? '作品可绑定' : '世界'}人物（{characters.length}）
             </div>
             {characters.length === 0 && <Empty text="人物由人物管理模块创建" />}
             {characters.map((character) => (
@@ -2054,6 +3227,21 @@ function NodesPanel({
 }
 
 // =====================================================================
+// 作品结构：作品显式引用的世界结构目录树（world_nodes.work_id 引用）
+// =====================================================================
+
+const STRUCTURE_BRANCH_LABELS: Record<string, string> = {
+  world_profile: '世界基础',
+  world_rules: '世界规则',
+  space_time: '时空结构',
+  geography: '地理结构',
+  civilization_society: '文明与社会',
+  organizations: '组织结构',
+  people_groups: '人物与群体',
+  resources_economy: '资源与经济',
+}
+
+// =====================================================================
 // 创作草稿：写作工作台提取后待入库的素材
 // =====================================================================
 
@@ -2065,7 +3253,29 @@ const DRAFT_TYPE_LABEL: Record<DraftItem['entity_type'], string> = {
   relationship: '关系',
 }
 
-function DraftPanel({ worldId, onError }: { worldId: string; onError: (msg: string) => void }) {
+function DraftPanel({
+  worldId,
+  onError,
+  workId,
+  onChanged,
+}: {
+  worldId: string
+  onError: (msg: string) => void
+  workId?: string
+  onChanged?: () => void
+}) {
+  if (workId) {
+    return (
+      <WorkNodeEditor
+        worldId={worldId}
+        branch="drafts"
+        workId={workId}
+        onError={onError}
+        onChanged={onChanged}
+        variant="cards"
+      />
+    )
+  }
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [filter, setFilter] = useState<'pending' | 'all'>('all')
   const [busyId, setBusyId] = useState('')
@@ -2181,7 +3391,7 @@ function DraftPanel({ worldId, onError }: { worldId: string; onError: (msg: stri
   }
 
   return (
-    <div style={{ padding: '22px 26px', height: '100%', overflowY: 'auto' }}>
+    <div style={{ padding: '22px 26px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '21px', color: 'var(--text-main)' }}>创作草稿</h2>

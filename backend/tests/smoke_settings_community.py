@@ -106,7 +106,7 @@ def main_test():
     r = client.post(f"/api/community/social/users/{b.id}/follow", headers=ha)
     check("可关注用户", r.status_code == 200 and r.json().get("following") is True, r.text[:300])
     r = client.get(f"/api/community/social/users/{b.id}/followers", headers=hb)
-    check("粉丝列表可见", r.status_code == 200 and any(item["id"] == a.id for item in r.json()), r.text[:300])
+    check("粉丝列表可见", r.status_code == 200 and r.json().get("can_view") and any(item["id"] == a.id for item in r.json().get("items", [])), r.text[:300])
     r = client.get("/api/community/social/feed?scope=following", headers=ha)
     check("关注动态包含关注对象", r.status_code == 200 and any(item["author"] and item["author"]["id"] == b.id for item in r.json()), r.text[:300])
 

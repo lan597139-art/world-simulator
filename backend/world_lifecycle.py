@@ -19,7 +19,17 @@ _SELF_REFS = {
     "world_nodes": "parent_id",
     "locations": "parent_location_id",
     "organization_units": "parent_unit_id",
+    "creator_folders": "parent_id",
 }
+
+# 自引用表名 -> ORM 模型名；删除与快照还原共用，避免多处维护漂移。
+_SELF_REF_MODELS = {
+    "world_nodes": "WorldNode",
+    "locations": "Location",
+    "organization_units": "OrganizationUnit",
+    "creator_folders": "CreatorFolder",
+}
+
 _META_TABLES = {"world_snapshots", "trash_entries"}
 # 多路径推演表自带全量快照，若纳入世界快照会递归膨胀；世界快照/回滚时显式清理。
 _MULTIPATH_TABLES = {
@@ -168,11 +178,7 @@ def _cascade_delete_world(db: Session, world_id: str):
         )
 
     for table_name, column in _SELF_REFS.items():
-        model = getattr(models, {
-            "world_nodes": "WorldNode",
-            "locations": "Location",
-            "organization_units": "OrganizationUnit",
-        }[table_name])
+        model = getattr(models, _SELF_REF_MODELS[table_name])
         db.query(model).filter(model.world_id == world_id).update(
             {getattr(model, column): None}, synchronize_session=False
         )

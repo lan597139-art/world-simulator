@@ -36,6 +36,34 @@ DEFAULT_PRIVACY = {
     "allow_friend_requests": True,
     "allow_group_invites": True,
     "allow_ai_private_context": False,
+    # 私信权限：默认仅好友可私信。
+    "dm_permission": "friends",
+    # 陌生人首次私信：开启后，陌生用户可发送第一条私信（后续需先成为好友）。
+    "allow_stranger_dm": False,
+    # 社交资料可见性：public=数量+名单；count_only=仅数量；hidden=都不可见。
+    # 数量与名单分离，粉丝/关注/好友/动态/个人背景/等级各自独立。
+    "follower_visibility": "public",
+    "following_visibility": "public",
+    "friend_visibility": "public",
+    "post_visibility": "public",
+    "background_visibility": "public",
+    "level_visibility": "public",
+}
+
+# 私信权限：friends 仅好友；followers 好友与粉丝；everyone 任何人。
+DM_PERMISSIONS = {"friends", "followers", "everyone"}
+
+# 社交资料可见性三态：public 数量与名单；count_only 仅数量；hidden 都不可见。
+VISIBILITY_LEVELS = {"public", "count_only", "hidden"}
+
+# 社交资料可见性：数量可见与名单可见分离，分别覆盖粉丝 / 关注 / 好友 / 动态 / 个人背景 / 等级。
+VISIBILITY_KEYS = {
+    "follower_visibility",
+    "following_visibility",
+    "friend_visibility",
+    "post_visibility",
+    "background_visibility",
+    "level_visibility",
 }
 
 DEFAULT_NOTIFICATIONS = {
@@ -101,6 +129,14 @@ def _clean_section(name: str, raw) -> dict:
             if value not in _ENUMS[key]:
                 raise HTTPException(status_code=422, detail=f"{key} 取值无效")
             out[key] = value
+        elif key == "dm_permission":
+            if value not in DM_PERMISSIONS:
+                raise HTTPException(status_code=422, detail="dm_permission 取值无效")
+            out[key] = value
+        elif key in VISIBILITY_KEYS:
+            if value not in VISIBILITY_LEVELS:
+                raise HTTPException(status_code=422, detail=f"{key} 取值无效")
+            out[key] = value
         elif key in _BOOL_KEYS[name]:
             if not isinstance(value, bool):
                 raise HTTPException(status_code=422, detail=f"{key} 必须是布尔值")
@@ -109,7 +145,10 @@ def _clean_section(name: str, raw) -> dict:
 
 
 def _iso(value):
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def _profile(user: models.AppUser) -> dict:

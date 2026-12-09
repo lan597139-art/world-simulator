@@ -39,6 +39,7 @@ function needsAiKey(url: string) {
       path.startsWith('/api/chat/') ||
       /^\/api\/personas\/[^/]+\/chat$/.test(path) ||
       /^\/api\/writings\/[^/]+\/(analyze|extract)$/.test(path) ||
+      path === '/api/world-library/extract' ||
       /^\/api\/characters\/[^/]+\/biography\/generate$/.test(path)
     )
   } catch {

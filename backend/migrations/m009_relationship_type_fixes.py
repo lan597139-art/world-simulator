@@ -54,7 +54,7 @@ def apply(conn):
                 "c": category,
                 "s": json.dumps(source_allowed),
                 "t": json.dumps(target_allowed),
-                "d": 1 if directional else 0,
+                "d": bool(directional),
                 "o": 900 + order * 10,
                 "now": utcnow(),
             },

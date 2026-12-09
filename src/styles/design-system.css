@@ -208,7 +208,7 @@ html {
   /* ---- 布局尺寸：栏宽 / 高度 / 内容最大宽度 ---- */
   --ws-sidebar-width: 264px;
   --ws-sidebar-collapsed-width: 0px;
-  --ws-nav-height: 68px;
+  --ws-nav-height: 48px;
   --ws-content-max: 1280px;
   --ws-content-max-wide: 1440px;
   --ws-content-pad: 24px;
@@ -613,12 +613,9 @@ html {
 .ws-glass-surface,
 .sim-panel,
 .sim-console,
-.slx-canvas-wrap,
 .slx-node,
-.tlx-page,
 .tlx-head,
 .tlx-controls,
-.tlx-canvas,
 .tlx-item {
   background: var(--workspace-glass-bg) !important;
   -webkit-backdrop-filter: var(--workspace-glass-blur) !important;
@@ -627,12 +624,7 @@ html {
   box-shadow: var(--workspace-glass-shadow) !important;
 }
 
-/* 大型画布本身保持轻玻璃，内部条目统一同一档，不再有纯实色块。 */
-.tlx-page,
-.slx-canvas-wrap {
-  border-radius: 14px;
-}
-.tlx-canvas,
+/* 大型画布（故事线 / 时间线内容区）不套玻璃卡片，直接铺在页面底色上。 */
 .slx-canvas {
   background: transparent !important;
 }
@@ -662,8 +654,7 @@ html {
 
 /* 专业模块的页面底色走玻璃，既透出环境光，也保持卡片边界。 */
 .rel-page,
-.sim-page,
-.slx-page {
+.sim-page {
   background: color-mix(in srgb, var(--glass-frost-bg) 48%, transparent) !important;
   -webkit-backdrop-filter: var(--workspace-glass-blur) !important;
   backdrop-filter: var(--workspace-glass-blur) !important;
@@ -775,14 +766,20 @@ html {
   .tlx-canvas { padding: 14px 12px 28px !important; }
 }
 
-/* 关系与组织的 3D 宇宙画布本身也是一块玻璃工作区。 */
+/* 关系与组织的 3D 宇宙画布直接铺在页面底色上，不套玻璃大卡片。 */
 .rel-universe {
-  border-radius: 14px !important;
   overflow: hidden;
 }
 .rel-universe .scene-container,
 .rel-universe canvas {
   background: transparent !important;
+}
+
+/* 关系与组织页面的卡片不设边框：删除全局 .glass-card 的描边。 */
+.rel-universe .glass-card,
+.rel-universe .glass-panel,
+.rel-universe .glass-frost {
+  border: none !important;
 }
 
 /* 协作邀请与旋转图标 */

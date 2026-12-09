@@ -1,8 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import EventCausalityPanel from '../components/EventCausalityPanel';
 import EventChoicePanel from '../components/EventChoicePanel';
 import EventSandboxModal from '../components/EventSandboxModal';
+import InheritedBadge from '../components/world-creation/InheritedBadge';
+import WorldExtractPanel from '../components/world/WorldExtractPanel';
+import { useExtractFill } from '../worldExtract/useExtractFill';
+import type { ExtractCatalogField, ExtractResult } from '../api/worldLibrary';
 import { ArrowLeft } from 'lucide-react';
+import { listEvents } from '../api/events';
 
 // 新增：剧情线配置表
 const STORYLINE_OPTIONS = [
@@ -19,6 +24,12 @@ const STORYLINE_COLORS: Record<string, { text: string, bg: string, border: strin
   '副本': { text: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.15)', border: '#8b5cf6' },
   '隐线': { text: '#c08a2e', bg: 'rgba(192, 138, 46, 0.15)', border: '#c08a2e' },
 };
+
+// 事件表单的可选值：与下方表单控件保持同一来源，AI 智能填表只针对这些字段。
+const EVENT_DOMAINS = ['资源冲击', '关系扰动', '地位评价', '意义扰动', '控制失效', '机会变化', '慢性压力', '存在转变'];
+const EVENT_POLARITIES = ['威胁', '奖赏', '扩张', '稳定', '腐化'];
+const EVENT_INTENSITIES = ['低', '中', '高'];
+const EVENT_SCALES = ['宏观', '中观', '微观'];
 
 export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 'narrative' }: {
   worldId?: string; onOpenSandbox?: () => void; onNavigate?: (page: string) => void
@@ -54,15 +65,58 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [sandboxEvent, setSandboxEvent] = useState<any | null>(null);
 
+  // AI 智能填表：输入自然语言，直接填入下面这套事件表单。
+  const [fillDescription, setFillDescription] = useState('');
+  const [extractResult, setExtractResult] = useState<ExtractResult | null>(null);
+  const eventBaselineRef = useRef<Record<string, unknown>>({ ...emptyForm });
+  const eventAppliedVersion = useRef(-1);
+
+  const eventFields = useMemo<ExtractCatalogField[]>(() => ([
+    { key: 'name', target: 'event', page: 'events', form: 'event', formKey: 'name', label_zh: '事件名称', label_en: 'Event name', type: 'text', multi: false, options: [] },
+    { key: 'description', target: 'event', page: 'events', form: 'event', formKey: 'description', label_zh: '事件描述', label_en: 'Description', type: 'textarea', multi: false, options: [] },
+    { key: 'story_time', target: 'event', page: 'events', form: 'event', formKey: 'story_time', label_zh: '小说内时间', label_en: 'Story time', type: 'text', multi: false, options: [] },
+    { key: 'domain', target: 'event', page: 'events', form: 'event', formKey: 'domain', label_zh: '事件领域', label_en: 'Domain', type: 'tags', multi: true, options: EVENT_DOMAINS.map((item) => ({ id: item, name_zh: item })) },
+    { key: 'polarity', target: 'event', page: 'events', form: 'event', formKey: 'polarity', label_zh: '事件极性', label_en: 'Polarity', type: 'select', multi: false, options: EVENT_POLARITIES.map((item) => ({ id: item, name_zh: item })) },
+    { key: 'intensity', target: 'event', page: 'events', form: 'event', formKey: 'intensity', label_zh: '事件强度', label_en: 'Intensity', type: 'select', multi: false, options: EVENT_INTENSITIES.map((item) => ({ id: item, name_zh: item })) },
+    { key: 'scale', target: 'event', page: 'events', form: 'event', formKey: 'scale', label_zh: '事件层级', label_en: 'Scale', type: 'select', multi: false, options: EVENT_SCALES.map((item) => ({ id: item, name_zh: item })) },
+    { key: 'storyline', target: 'event', page: 'events', form: 'event', formKey: 'storyline', label_zh: '剧情线', label_en: 'Storyline', type: 'select', multi: false, options: STORYLINE_OPTIONS.map((item) => ({ id: item.value, name_zh: item.label })) },
+    { key: 'location_id', target: 'event', page: 'events', form: 'event', formKey: 'location_id', label_zh: '发生地点', label_en: 'Location', type: 'select', multi: false, options: locations.map((item: any) => ({ id: item.id, name_zh: item.name })) },
+    { key: 'organization_id', target: 'event', page: 'events', form: 'event', formKey: 'organization_id', label_zh: '涉及组织', label_en: 'Organization', type: 'select', multi: false, options: organizations.map((item: any) => ({ id: item.id, name_zh: item.name })) },
+    { key: 'participants', target: 'event', page: 'events', form: 'event', formKey: 'participants', label_zh: '参与人物', label_en: 'Participants', type: 'tags', multi: true, options: characters.map((item: any) => ({ id: item.id, name_zh: item.name })) },
+    { key: 'caused_by', target: 'event', page: 'events', form: 'event', formKey: 'caused_by', label_zh: '前置事件', label_en: 'Caused by', type: 'tags', multi: true, options: events.map((item: any) => ({ id: item.id, name_zh: item.name })) },
+  ]), [locations, organizations, characters, events]);
+
+  const eventFill = useExtractFill({
+    page: 'events',
+    fields: eventFields,
+    result: extractResult,
+    current: formData,
+    baseline: eventBaselineRef.current,
+    // 新建事件时，表单预填的默认值允许被 AI 覆盖；编辑已保存事件时不传。
+    defaults: editingId ? undefined : {
+      polarity: '威胁',
+      intensity: '中',
+      storyline: '主线',
+      scale: '中观',
+    },
+    resolvePath: (field) => field.key,
+    toStateValue: (field, value) => (field.type === 'tags' ? (Array.isArray(value) ? value : [value]) : value),
+    onPatch: (patch) => setFormData((prev) => ({ ...prev, ...patch })),
+    appliedVersion: eventAppliedVersion,
+    onApplied: (patch) => {
+      eventBaselineRef.current = { ...eventBaselineRef.current, ...patch };
+    },
+  });
+
   const loadData = async () => {
     try {
-      const [eventRes, charRes, locRes, orgRes] = await Promise.all([
-        fetch(`http://127.0.0.1:8000/api/events${worldId ? `?world_id=${worldId}` : ''}`),
+      const [eventRows, charRes, locRes, orgRes] = await Promise.all([
+        worldId ? listEvents(worldId) : Promise.resolve([] as any[]),
         fetch(`http://127.0.0.1:8000/api/characters${worldId ? `?world_id=${worldId}` : ''}`),
         fetch(`http://127.0.0.1:8000/api/locations${worldId ? `?world_id=${worldId}` : ''}`),
         fetch(`http://127.0.0.1:8000/api/organizations${worldId ? `?world_id=${worldId}` : ''}`)
       ]);
-      setEvents(await eventRes.json());
+      setEvents(eventRows);
       setCharacters(await charRes.json());
       setLocations(await locRes.json());
       setOrganizations(await orgRes.json());
@@ -76,6 +130,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
     setIsFormOpen(false);
     setEditingId(null);
     setFormData({ ...emptyForm });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldId]);
 
   const handleSave = async () => {
@@ -95,6 +150,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
       
       if (res.ok) {
         await loadData();
+        eventBaselineRef.current = { ...formData };
         if (!editingId) {
           setIsFormOpen(false);
           alert('事件已创建。');
@@ -109,7 +165,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
 
   const handleEdit = (ev: any) => {
     setEditingId(ev.id);
-    setFormData({
+    const next = {
       name: ev.name,
       domain: ev.domain || [],
       polarity: ev.polarity,
@@ -122,13 +178,21 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
       storyline: ev.storyline || '主线', 
       scale: ev.scale || '中观', 
       caused_by: ev.caused_by || []
-    });
+    };
+    setFormData(next);
+    // 已保存的事件内容作为基线：AI 不会覆盖这些已有值。
+    eventBaselineRef.current = { ...next };
+    setFillDescription('');
+    setExtractResult(null);
     setIsFormOpen(true);
   };
 
   const handleCreateNew = () => {
     setEditingId(null);
     setFormData({ ...emptyForm });
+    eventBaselineRef.current = { ...emptyForm };
+    setFillDescription('');
+    setExtractResult(null);
     setIsFormOpen(true);
   };
 
@@ -136,6 +200,9 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
     setIsFormOpen(false);
     setEditingId(null);
     setFormData({ ...emptyForm });
+    eventBaselineRef.current = { ...emptyForm };
+    setFillDescription('');
+    setExtractResult(null);
   };
 
   const handleDelete = async (id: string) => {
@@ -161,7 +228,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
   // ================= 沉浸式表单视图 =================
   if (isFormOpen) {
     return (
-      <div style={{ width: '100%', height: 'calc(100vh - 120px)', overflowY: 'auto', background: 'transparent' }}>
+           <div style={{ width: '100%', height: '100%', minHeight: 'calc(100vh - 64px)', paddingBottom: '80px', overflowY: 'auto', background: 'transparent' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* 顶部操作栏：左侧返回+标题，右侧取消+保存 */}
@@ -185,10 +252,23 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
             </div>
           </div>
 
+          {/* AI 智能填表：位于编辑表单上方，只写空字段，保存仍用下方原有按钮 */}
+          <div style={{ padding: '0 32px' }}>
+            <WorldExtractPanel
+              title={`${modeTitle} · AI 智能填表`}
+              page="events"
+              fields={eventFields}
+              description={fillDescription}
+              onDescriptionChange={setFillDescription}
+              onFill={setExtractResult}
+              outcome={eventFill.outcome}
+            />
+          </div>
+
           {/* 表单主体 */}
-          <div className="glass-card" style={{ padding: '32px' }}>
+          <div style={{ padding: '32px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              
+
               <div style={{ display: 'flex', gap: '24px' }}>
                 <div style={{ flex: 2 }}>
                   <label style={{ fontSize: '13px', color: 'var(--text-main)', fontWeight: 600, display: 'block', marginBottom: '8px' }}>{mode === 'interaction' ? '互动名称' : mode === 'life' ? '经历名称' : '事件名称'}</label>
@@ -303,12 +383,13 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
                 <textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} rows={4}
                   style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', fontSize: '15px', resize: 'vertical' }} placeholder="只记录发生了什么，不写主观感受..." />
               </div>
+
             </div>
           </div>
 
           {/* 事件发展与选择扩展区 */}
           {narrative && editingId && (
-            <div className="glass-card" style={{ padding: '32px' }}>
+            <div style={{ padding: '32px' }}>
               <EventChoicePanel
                 eventId={editingId}
                 eventName={formData.name}
@@ -327,8 +408,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
 
   // ================= 全宽列表视图 =================
   return (
-    <div className="events-page" style={{ padding: '32px', width: '100%', height: 'calc(100vh - 120px)', overflowY: 'auto', background: 'transparent' }}>
-      
+       <div className="events-page" style={{ padding: '32px', paddingBottom: '80px', width: '100%', height: '100%', minHeight: 'calc(100vh - 64px)', overflowY: 'auto', background: 'transparent' }}>
       {/* 只有标题，去掉了右上角的按钮 */}
       <div style={{ marginBottom: '32px' }}>
         <h2 style={{ margin: 0, fontSize: '24px', color: 'var(--text-main)', fontWeight: 600 }}>
@@ -338,6 +418,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
           {narrative ? '故事线管理从这里引用事件，不复制事件数据' : '只记录与人物相关的事实/互动'}
         </span>
       </div>
+
       
       {/* 强制 3 列网格 */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '24px' }}>
@@ -389,7 +470,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
             <div
               key={event.id}
               className="glass-card"
-              onClick={() => handleEdit(event)}
+              onClick={() => { handleEdit(event) }}
               style={{ 
                 padding: '24px', 
                 display: 'flex', 
@@ -415,6 +496,15 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
                     </span>
                     {event.name} 
                   </h3>
+                  <div style={{ marginTop: '4px' }}>
+                    <InheritedBadge
+                      inherited={Boolean(event.inherited)}
+                      inheritedFromWorldId={event.inherited_from_world_id}
+                      isOverride={event.is_override}
+                      lang={'zh'}
+                      compact
+                    />
+                  </div>
                   {event.story_time && <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>⏳ {event.story_time}</div>}
                 </div>
                 
@@ -493,6 +583,7 @@ export default function EventsPage({ worldId, onOpenSandbox, onNavigate, mode = 
           onNavigate={onNavigate}
         />
       )}
+
     </div>
   );
 }

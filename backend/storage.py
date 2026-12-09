@@ -31,6 +31,7 @@ def upload_root() -> Path:
 
 def _s3_client():
     import boto3
+    from botocore.config import Config
 
     endpoint = os.getenv("WS_S3_ENDPOINT", "").strip() or None
     return boto3.client(
@@ -39,6 +40,8 @@ def _s3_client():
         region_name=os.getenv("WS_S3_REGION", "auto").strip() or "auto",
         aws_access_key_id=os.getenv("WS_S3_ACCESS_KEY", "").strip() or None,
         aws_secret_access_key=os.getenv("WS_S3_SECRET_KEY", "").strip() or None,
+        # Supabase / R2 都要求 path-style；否则会拼成 bucket.endpoint 的虚拟主机地址。
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
     )
 
 

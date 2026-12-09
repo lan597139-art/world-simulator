@@ -24,7 +24,10 @@ ROLES = {"editor", "viewer"}
 
 
 def _iso(value) -> str | None:
-    return value.isoformat() if isinstance(value, datetime) else (str(value) if value else None)
+    if isinstance(value, datetime):
+        text = value.isoformat()
+        return text if value.tzinfo else f"{text}+00:00"
+    return str(value) if value else None
 
 
 def _user_brief(db: Session, user_id: str) -> dict:

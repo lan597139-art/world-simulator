@@ -23,7 +23,7 @@ def _parse(value):
 
 
 def apply(conn):
-    worlds = conn.execute(text("SELECT id, createdAt FROM worlds")).fetchall()
+    worlds = conn.execute(text('SELECT id, "createdAt" FROM worlds')).fetchall()
     for world_id, created_at in worlds:
         exists = conn.execute(
             text("SELECT 1 FROM time_settings WHERE world_id=:w"), {"w": world_id}

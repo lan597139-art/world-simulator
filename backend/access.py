@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 import models
 
 WORLD_PATH_RE = re.compile(r"^/api/worlds/([^/]+)(?:/|$)")
+# /api/worlds/ 下的固定段，不是世界 ID，鉴权中间件需跳过。
+WORLD_STATIC_TAILS = {"tree"}
 ENTITY_PATH_RE = re.compile(r"^/api/(characters|events|organizations|organization-units|organization-positions|appointments|relationships|nodes|writings|locations|branches|directions|endings|drafts|choices|event-choices|event-choice-options|event-relations|event-entities|location-types|information-sources|group-memberships|axis-objects|chat/threads|chat/memories|chat/impact|journal/people|journal/relations|diary/entries|stories|spaces|units|story-chapters|story-tree-nodes|story-threads|story-thread-events|story-thread-edges|story-units|story-choices|story-endings|story-rejoins|rules|eras|societies|social-groups|resources|resource-holdings|resource-transactions|perceptions|sandbox-scenarios|relationship-types|ai-grants)/([^/]+)(?:/|$)")
 ENTITY_MODEL_MAP = {
     "characters": "Character",
@@ -113,7 +115,13 @@ def world_role(world: models.World, user_id: str, db: Session | None = None) -> 
 
 
 def world_readable(world: models.World, user_id: str, db: Session | None = None) -> bool:
-    return bool(world.is_official or world_role(world, user_id, db) != "none")
+    if world.is_official:
+        return True
+    if world_role(world, user_id, db) != "none":
+        return True
+    # 云宝工作台是开发者共享的全局人格工作区：普通用户可只读访问，
+    # 写入仍由 world_writable（owner / editor）限制。
+    return bool(world.is_product_workspace and world.product_scene == "yunbao")
 
 
 def world_writable(world: models.World, user_id: str, db: Session | None = None) -> bool:
@@ -154,6 +162,8 @@ def accessible_world_ids(db: Session, request: Request) -> list[str]:
         or_(
             models.World.owner_id == user_id,
             models.World.is_official.is_(True),
+            (models.World.is_product_workspace.is_(True)
+             & (models.World.product_scene == "yunbao")),
             (models.World.owner_id.is_(None) & (user_id == "local")),
             models.World.id.in_(
                 db.query(models.WorldCollaborator.world_id).filter(
@@ -187,7 +197,9 @@ def guard_request_world(request: Request, user_id: str, db: Session) -> JSONResp
     world_id = ""
     match = WORLD_PATH_RE.match(path)
     if match:
-        world_id = match.group(1)
+        candidate = match.group(1)
+        # /api/worlds/tree 等固定段不是世界 ID，跳过鉴权拦截。
+        world_id = "" if candidate in WORLD_STATIC_TAILS else candidate
     if not world_id:
         world_id = (
             request.query_params.get("world_id")

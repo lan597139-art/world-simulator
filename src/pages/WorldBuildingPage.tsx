@@ -1,8 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
-import { initializeWorldBuildingConfig, getWorldBuildingConfig } from '../services/worldBuildingService'
-import { getWorldById } from '../services/worldService'
-import { createWorld, updateWorld, deleteWorld } from '../services/worldService'
+import { initializeWorldBuildingConfig, getWorldBuildingConfig, saveWorldBuildingConfig } from '../services/worldBuildingService'
+import { getAllWorlds, getWorldById, createWorld, updateWorld, deleteWorld } from '../services/worldService'
+import { getWorldSettings } from '../api/structure'
+import { WORLD_RELATION_TYPES, type WorldRelationType } from '../types/world'
 import AxisObjectsPanel from '../components/AxisObjectsPanel'
+import InheritedBadge from '../components/world-creation/InheritedBadge'
+import WorldExtractPanel from '../components/world/WorldExtractPanel'
+import { useExtractFill } from '../worldExtract/useExtractFill'
+import type { ExtractResult } from '../api/worldLibrary'
+import { deepClone, mergeDeep } from '../utils/deepObject'
 
 // =========================================================
 // 1. 数据字典 (已按宏观-中观-微观重新梳理，去除了所有序号)
@@ -505,12 +511,62 @@ const WORLD_LEVELS = [
 // =========================================================
 // 3. 页面主体 (宏观 -> 中观 -> 微观 排布)
 // =========================================================
-export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, product = 'game' }: { worldId: string, onBack?: () => void, onSaved?: (world?: any) => void | Promise<void>, lang: string, product?: string }) {
+
+/** 多级继承（M076）默认继承范围：全量继承，可按需在表单中取消勾选。 */
+const DEFAULT_INHERIT_SCOPE: Record<string, boolean> = {
+  seed: true,
+  structure: true,
+  characters: true,
+  locations: true,
+  organizations: true,
+  relationships: true,
+  events: true,
+  timeline: true,
+  storyline: true,
+  illustrations: true,
+}
+
+/** 继承范围可选模块（与后端 DEFAULT_SCOPE 对齐）。 */
+const INHERIT_SCOPE_KEYS: Array<{ key: string; zh: string; en: string }> = [
+  { key: 'seed', zh: '世界种子', en: 'World seed' },
+  { key: 'structure', zh: '世界结构', en: 'Structure' },
+  { key: 'characters', zh: '人物', en: 'Characters' },
+  { key: 'locations', zh: '地点', en: 'Locations' },
+  { key: 'organizations', zh: '组织', en: 'Organizations' },
+  { key: 'relationships', zh: '关系', en: 'Relationships' },
+  { key: 'events', zh: '事件', en: 'Events' },
+  { key: 'timeline', zh: '时间线', en: 'Timeline' },
+  { key: 'storyline', zh: '故事线', en: 'Storyline' },
+  { key: 'illustrations', zh: '插图', en: 'Illustrations' },
+]
+
+export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, product = 'game', prefillParentId = '' }: { worldId: string, onBack?: () => void, onSaved?: (world?: any) => void | Promise<void>, lang: string, product?: string, prefillParentId?: string }) {
   const [activeSubTab, setActiveSubTab] = useState<string>('era')
   const [config, setConfig] = useState<any>(null)
   const [worldName, setWorldName] = useState('')
   const [inputId, setInputId] = useState(worldId || crypto.randomUUID().slice(0, 8))
-  
+
+  // 平行世界关系（M072）
+  const [relationType, setRelationType] = useState<WorldRelationType>('main')
+  const [parentWorldId, setParentWorldId] = useState('')
+  const [parentWorldOptions, setParentWorldOptions] = useState<any[]>([])
+  // 父世界只读对比：载入父世界自身的层级与关系，仅用于查看/对比，本页不可编辑。
+  const [parentWorldDetailRaw, setParentWorldDetail] = useState<any>(null)
+  // 未选择父世界时对外暴露 null，避免在 effect 中同步写状态。
+  const parentWorldDetail = parentWorldId ? parentWorldDetailRaw : null
+
+  // 多级继承（M076）：按模块继承范围，缺省全量继承。
+  const [inheritScope, setInheritScope] = useState<Record<string, boolean>>({})
+  // 世界种子是否继承自祖先世界（本世界尚无本地种子配置）。
+  const [seedInherited, setSeedInherited] = useState(false)
+  // 世界编辑的 AI 自然语言提取描述。
+  const [fillDescription, setFillDescription] = useState('')
+  // 当前页面的 AI 提取结果。
+  const [extractResult, setExtractResult] = useState<ExtractResult | null>(null)
+  // 最近一次保存（或 AI 已应用）的世界种子基线：用于「不覆盖用户未保存内容」保护。
+  const savedConfigRef = useRef<any>(null)
+  // 已应用的提取版本，避免同一次提取因 config 变化而重复写入。
+  const appliedExtractVersionRef = useRef(-1)
   // ✅ 新增：控制当前显示宏观、中观还是微观
   const [activeLevel, setActiveLevel] = useState<'macro' | 'meso' | 'micro' | 'pressure'>('macro')
   const [stageNavOpen, setStageNavOpen] = useState(false)
@@ -530,27 +586,92 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
       if (worldId) {
         const w = await getWorldById(worldId)
         setWorldName(w?.name || '')
+        setRelationType((w?.relation_type as WorldRelationType) || 'main')
+        setParentWorldId(w?.relation_type && w.relation_type !== 'main' ? w.parent_world_id || '' : '')
+        // 多级继承（M076）：载入已有继承范围，缺省键按全量继承补齐。
+        setInheritScope({ ...DEFAULT_INHERIT_SCOPE, ...((w?.inherit_scope as Record<string, boolean>) || {}) })
+        // 世界种子继承：本世界没有本地种子配置时，后端有效视图会返回 inherited 标记。
+        try {
+          const settings = await getWorldSettings(worldId)
+          setSeedInherited(Boolean(settings?.inherited))
+        } catch {
+          setSeedInherited(false)
+        }
         let cfg = await getWorldBuildingConfig(worldId)
         if (!cfg) cfg = await initializeWorldBuildingConfig(worldId)
+        savedConfigRef.current = deepClone(cfg)
         setConfig(cfg)
       } else {
         setWorldName('')
         setInputId(crypto.randomUUID().slice(0, 8))
-        setConfig({ id: crypto.randomUUID(), worldId: 'temp-id', selections: {}, parameters: {}, updatedAt: new Date().toISOString() })
+        // 从父世界创建子世界：预填父世界并默认为衍生世界。
+        if (prefillParentId) {
+          setRelationType('derivative')
+          setParentWorldId(prefillParentId)
+        } else {
+          setRelationType('main')
+          setParentWorldId('')
+        }
+        setInheritScope({ ...DEFAULT_INHERIT_SCOPE })
+        const tempConfig = { id: crypto.randomUUID(), worldId: 'temp-id', selections: {}, parameters: {}, updatedAt: new Date().toISOString() }
+        savedConfigRef.current = deepClone(tempConfig)
+        setConfig(tempConfig)
       }
     }
     init().catch((error) => {
       // IndexedDB 不可用（隐私模式 / 存储被禁用）时不要让页面卡在 Loading
       console.error('世界建设配置加载失败，使用临时配置', error)
-      setConfig({
+      const fallbackConfig = {
         id: crypto.randomUUID(),
         worldId: worldId || 'temp-id',
         selections: {},
         parameters: {},
         updatedAt: new Date().toISOString(),
-      })
+      }
+      savedConfigRef.current = deepClone(fallbackConfig)
+      setConfig(fallbackConfig)
     })
   }, [worldId])
+
+  // 父世界候选：当前用户可见、未归档未删除、排除自身与产品隐藏工作空间。
+  useEffect(() => {
+    let cancelled = false
+    getAllWorlds(false)
+      .then((all) => {
+        if (cancelled) return
+        setParentWorldOptions(
+          all.filter((w: any) => w.id !== worldId && !w.is_product_workspace && !w.archived_at && !w.deleted_at)
+        )
+      })
+      .catch(() => setParentWorldOptions([]))
+    return () => { cancelled = true }
+  }, [worldId])
+
+  // 父世界只读对比：仅加载父世界的身份与层级信息，不提供任何写入入口。
+  useEffect(() => {
+    if (!parentWorldId) return
+    let cancelled = false
+    getWorldById(parentWorldId)
+      .then((w) => { if (!cancelled) setParentWorldDetail(w || null) })
+      .catch(() => { if (!cancelled) setParentWorldDetail(null) })
+    return () => { cancelled = true }
+  }, [parentWorldId])
+
+  // 当前页面的 AI 提取结果 → 本页世界种子字段填充（不覆盖用户未保存内容）。
+  const { outcome } = useExtractFill({
+    page: 'world-building',
+    result: extractResult,
+    current: (config || {}) as Record<string, unknown>,
+    baseline: savedConfigRef.current,
+    resolvePath: (field) => (field.formKey ? `selections.${field.formKey}` : null),
+    toStateValue: (_field, value) => (Array.isArray(value) ? value : [value]),
+    onPatch: (patch) => setConfig((prev: any) => (prev ? mergeDeep(prev, patch) : prev)),
+    appliedVersion: appliedExtractVersionRef,
+    onApplied: (patch) => {
+      // AI 已写入的字段视为非「用户未保存改动」，并入基线，允许后续提取覆盖 AI 结果。
+      savedConfigRef.current = mergeDeep(savedConfigRef.current || {}, patch)
+    },
+  })
 
   const createKeyRef = useRef('')
 
@@ -563,6 +684,10 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
     setConfig({ ...config, selections: { ...config.selections, [field]: updated } })
   }
 
+  const toggleInheritScope = (key: string) => {
+    setInheritScope((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
     const handleSave = async () => {
     if (!worldName.trim()) return alert(lang === 'zh' ? '❌ 请填写世界名称！' : '❌ Please enter world name!')
 
@@ -571,7 +696,6 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
         selections: config.selections,
         parameters: config.parameters || {}
       }
-      const backgroundStr = JSON.stringify(configData)
 
       // 👇 修改：用 worldId 来判断是新建还是更新，而不是 inputId
       let savedWorld: any = null
@@ -584,8 +708,11 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
             name: worldName,
             description: 'Custom World',
             type: 'fiction',
-            background: backgroundStr,
-            product_scene: product
+            background: '',
+            product_scene: product,
+            relation_type: relationType,
+            parent_world_id: relationType === 'main' ? null : parentWorldId || null,
+            inherit_scope: inheritScope
           }, key)
         } finally {
           createKeyRef.current = ''
@@ -594,13 +721,30 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
         // 如果是编辑现有世界，用 worldId 去更新
         await updateWorld(worldId, {
           name: worldName,
-          background: backgroundStr
+          relation_type: relationType,
+          parent_world_id: relationType === 'main' ? null : parentWorldId || null,
+          inherit_scope: inheritScope
         })
         savedWorld = { id: worldId, name: worldName }
       }
 
+      // 世界种子配置写入 world_settings（后端权威副本），不再塞进 world.background；
+      // background 只承载「创建背景」文本，避免背景页显示一大段 selections JSON。
+      const targetWorldId: string | undefined = worldId || savedWorld?.id
+      if (targetWorldId) {
+        await saveWorldBuildingConfig({
+          id: config?.id || crypto.randomUUID(),
+          worldId: targetWorldId,
+          selections: (configData.selections || {}) as Record<string, string[]>,
+          parameters: (configData.parameters || {}) as Record<string, string | number | boolean>,
+          updatedAt: new Date().toISOString(),
+        })
+      }
+
       // 先让外壳刷新列表并切到新世界，再提示与返回；否则返回后仍显示旧列表。
       await onSaved?.(savedWorld)
+      // 保存成功后刷新基线：此后用户对字段的改动才被视为「未保存」。
+      savedConfigRef.current = deepClone({ selections: configData.selections, parameters: configData.parameters })
       alert(lang === 'zh' ? '世界保存成功！' : 'World saved successfully!')
       
       if (typeof onBack === 'function') {
@@ -631,6 +775,18 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
  return (
     <div style={{ padding: '2rem' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+        {/* 世界编辑：自然语言描述 → AI 针对本页字段结构提取并直接填入现有表单（置于编辑内容上方） */}
+        <WorldExtractPanel
+          lang={lang === 'zh' ? 'zh' : 'en'}
+          title={lang === 'zh' ? '世界设定 · AI 提取' : 'World settings · AI extract'}
+          worldId={worldId}
+          page="world-building"
+          description={fillDescription}
+          onDescriptionChange={setFillDescription}
+          outcome={outcome}
+          onFill={setExtractResult}
+        />
+
         {/* 👇 单行极简头部：阶段导航、名称、ID、删除、保存 👇 */}
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--card-border)' }}>
           {/* 1. 阶段导航胶囊 + 描述（移到最左侧） */}
@@ -687,6 +843,118 @@ export default function WorldBuildingPage({ worldId, onBack, onSaved, lang, prod
           </div>
 
         </div>
+
+        {/* 3.1 世界关系：主世界 / 平行世界 / 同人世界 / 衍生世界 */}
+        <div data-testid="world-relation-row" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', padding: '10px 12px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px' }}>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600, flexShrink: 0 }}>
+            {lang === 'zh' ? '世界关系' : 'World Relation'}
+          </span>
+          <select
+            data-testid="world-relation-type"
+            value={relationType}
+            onChange={(e) => {
+              const next = e.target.value as WorldRelationType
+              setRelationType(next)
+              if (next === 'main') setParentWorldId('')
+            }}
+            style={{ fontSize: '13px', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', background: 'var(--bg-color)', color: 'var(--text-main)' }}
+          >
+            {WORLD_RELATION_TYPES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {lang === 'zh' ? `${r.label} · ${r.description}` : r.label}
+              </option>
+            ))}
+          </select>
+          {relationType !== 'main' && (
+            <select
+              data-testid="world-parent-select"
+              value={parentWorldId}
+              onChange={(e) => setParentWorldId(e.target.value)}
+              style={{ fontSize: '13px', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', background: 'var(--bg-color)', color: 'var(--text-main)' }}
+            >
+              <option value="">{lang === 'zh' ? '请选择父世界' : 'Select parent world'}</option>
+              {parentWorldOptions.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </select>
+          )}
+          {relationType !== 'main' && !parentWorldId && (
+            <span style={{ fontSize: '11px', color: 'var(--danger-color)' }}>
+              {lang === 'zh' ? '请选择父世界' : 'Parent world required'}
+            </span>
+          )}
+          {relationType !== 'main' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: '100%', marginTop: '2px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                {lang === 'zh' ? '继承范围：' : 'Inherit scope:'}
+              </span>
+              {INHERIT_SCOPE_KEYS.map((item) => (
+                <label
+                  key={item.key}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '3px',
+                    fontSize: '11px', cursor: 'pointer',
+                    padding: '2px 7px', borderRadius: '6px',
+                    border: '1px solid var(--card-border)',
+                    background: inheritScope[item.key] ? 'rgba(47, 158, 111, 0.12)' : 'transparent',
+                    color: inheritScope[item.key] ? 'var(--text-main)' : 'var(--text-muted)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(inheritScope[item.key])}
+                    onChange={() => toggleInheritScope(item.key)}
+                    style={{ accentColor: 'var(--primary-color)' }}
+                  />
+                  {lang === 'zh' ? item.zh : item.en}
+                </label>
+              ))}
+            </div>
+          )}
+          {worldId && seedInherited && (
+            <div style={{ width: '100%', marginTop: '4px' }}>
+              <InheritedBadge
+                inherited
+                lang={lang === 'zh' ? 'zh' : 'en'}
+              />
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginLeft: '6px' }}>
+                {lang === 'zh' ? '世界种子继承自祖先世界，保存后将本地化' : 'World seed inherited; saving will localize it'}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {relationType !== 'main' && parentWorldDetail && (
+          <div
+            data-testid="world-parent-readonly"
+            style={{
+              marginTop: 12, padding: '10px 12px', background: 'var(--card-bg)',
+              border: '1px dashed var(--card-border)', borderRadius: 8,
+              display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10,
+            }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
+              {lang === 'zh' ? '父世界设置（只读对比）' : 'Parent world settings (read-only)'}
+            </span>
+            <InheritedBadge
+              inherited
+              inheritedFromWorldId={parentWorldDetail.id}
+              worldName={parentWorldDetail.name}
+              lang={lang === 'zh' ? 'zh' : 'en'}
+              compact
+            />
+            <span style={{ fontSize: 12, color: 'var(--text-main)' }}>{parentWorldDetail.name}</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {lang === 'zh' ? `层级 ${parentWorldDetail.level ?? 0}` : `Level ${parentWorldDetail.level ?? 0}`}
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {WORLD_RELATION_TYPES.find((r) => r.value === parentWorldDetail.relation_type)?.label || parentWorldDetail.relation_type || '-'}
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {lang === 'zh' ? '父世界资源与设定请在父世界内编辑，本页只读，不做复制。' : 'Edit parent world resources inside the parent world; this view is read-only and never copies.'}
+            </span>
+          </div>
+        )}
 
         {/* 4. 展开的横向卡片列表 */}
         {stageNavOpen && (

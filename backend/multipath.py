@@ -1165,10 +1165,7 @@ def _replace_world_entities(db: Session, world: models.World, data: dict) -> Non
             synchronize_session=False
         )
     for table_name, column in lifecycle._SELF_REFS.items():
-        model = getattr(
-            models,
-            {"world_nodes": "WorldNode", "locations": "Location", "organization_units": "OrganizationUnit"}[table_name],
-        )
+        model = getattr(models, lifecycle._SELF_REF_MODELS[table_name])
         db.query(model).filter(model.world_id == world.id).update(
             {getattr(model, column): None}, synchronize_session=False
         )

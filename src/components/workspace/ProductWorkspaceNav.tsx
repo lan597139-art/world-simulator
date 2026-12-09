@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronDown } from 'lucide-react'
 import type { ProductConfig, ProductKey } from '../../product/types'
 import { PAGE_LABELS_EN } from '../../product/labels'
 
@@ -31,6 +34,8 @@ function collectTabs(product: ProductKey, productConfig: ProductConfig, lang: La
     }
     for (const item of group.items) {
       if (creationProduct && !workSelected && WORK_GATED_MODULES.has(item.module)) continue
+      // 世界种子编辑是世界层操作；作品内不重复出现该入口，避免与世界库入口叠加。
+      if (workSelected && item.page === 'world-building') continue
       const page = item.page === 'overview' || (product === 'yunbao' && item.page === 'yunbao') ? 'workspace-home' : item.page
       if (page === 'workspace-home' || HIDDEN_PAGES.has(page)) continue
       if (primaryNav.some((row) => row.page === page)) continue
@@ -39,6 +44,105 @@ function collectTabs(product: ProductKey, productConfig: ProductConfig, lang: La
     }
   }
   return primaryNav
+}
+
+/** 「模拟与写作」合并为一个下拉：01 模拟运行 / 02 写作输出，避免重复占位。 */
+const SIMULATION_OPTIONS: { page: string; zh: string; en: string }[] = [
+  { page: 'simulation', zh: '模拟运行', en: 'Simulation' },
+  { page: 'writing', zh: '写作输出', en: 'Writing' },
+]
+
+/** 下拉菜单宽度，用于靠右时回退定位。 */
+const SIM_MENU_WIDTH = 138
+
+/**
+ * 「模拟与写作」下拉。
+ *
+ * 菜单通过 portal 挂到 body 并以 fixed 定位：内嵌标签栏（`.pw-tabs--inline`）
+ * 是横向滚动容器，其 `overflow: auto` 会裁掉内部绝对定位的下拉，fixed +
+ * portal 让菜单脱离该裁剪容器，点开后始终完整可见。
+ */
+function SimulationDropdown({ lang, activePage, onNavigate }: { lang: Lang; activePage: string; onNavigate: (page: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const measure = () => {
+    const el = triggerRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    let left = rect.left
+    if (left + SIM_MENU_WIDTH > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - SIM_MENU_WIDTH - 8)
+    }
+    setCoords({ left: Math.round(left), top: Math.round(rect.bottom + 5) })
+  }
+
+  useEffect(() => {
+    if (!open) return
+    measure()
+    const onDocPointer = (event: MouseEvent) => {
+      const target = event.target as Node
+      if ((wrapRef.current && wrapRef.current.contains(target)) || (menuRef.current && menuRef.current.contains(target))) return
+      setOpen(false)
+    }
+    const onResize = () => measure()
+    document.addEventListener('mousedown', onDocPointer)
+    window.addEventListener('resize', onResize)
+    window.addEventListener('scroll', onResize, true)
+    return () => {
+      document.removeEventListener('mousedown', onDocPointer)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('scroll', onResize, true)
+    }
+  }, [open])
+
+  const active = activePage === 'simulation' || activePage === 'writing'
+
+  return (
+    <div className="pw-sim" ref={wrapRef}>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={`pw-tab pw-sim-trigger${active ? ' active' : ''}${open ? ' is-open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        {lang === 'zh' ? '模拟与写作' : 'Simulation & Writing'}
+        <ChevronDown size={12} />
+      </button>
+      {open && coords && createPortal(
+        <div
+          ref={menuRef}
+          className="pw-sim-menu"
+          role="listbox"
+          aria-label={lang === 'zh' ? '模拟与写作' : 'Simulation & Writing'}
+          style={{ position: 'fixed', left: coords.left, top: coords.top }}
+        >
+          {SIMULATION_OPTIONS.map((option) => (
+            <button
+              key={option.page}
+              type="button"
+              role="option"
+              aria-selected={activePage === option.page}
+              className={`pw-sim-item${activePage === option.page ? ' active' : ''}`}
+              onClick={() => {
+                onNavigate(option.page)
+                setOpen(false)
+              }}
+            >
+              <span>{lang === 'zh' ? option.zh : option.en}</span>
+              {activePage === option.page && <Check size={12} />}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
 }
 
 export default function ProductWorkspaceNav({
@@ -71,17 +175,21 @@ export default function ProductWorkspaceNav({
 
   const tabs = (
     <nav className={`pw-tabs${inline ? ' pw-tabs--inline' : ''}`} aria-label={lang === 'zh' ? '产品模块' : 'Product modules'}>
-      {primaryNav.map((item) => (
-        <button
-          key={item.page}
-          type="button"
-          className={`pw-tab${isActive(item) ? ' active' : ''}`}
-          onClick={() => onNavigate(item.page)}
-          aria-current={isActive(item) ? 'page' : undefined}
-        >
-          {item.label}
-        </button>
-      ))}
+      {primaryNav.map((item) =>
+        item.page === 'simulation' ? (
+          <SimulationDropdown key={item.page} lang={lang} activePage={activePage} onNavigate={onNavigate} />
+        ) : (
+          <button
+            key={item.page}
+            type="button"
+            className={`pw-tab${isActive(item) ? ' active' : ''}`}
+            onClick={() => onNavigate(item.page)}
+            aria-current={isActive(item) ? 'page' : undefined}
+          >
+            {item.label}
+          </button>
+        ),
+      )}
     </nav>
   )
 

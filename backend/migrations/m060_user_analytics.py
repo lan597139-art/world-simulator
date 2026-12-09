@@ -7,10 +7,11 @@
 
 from sqlalchemy import text
 
+from .util import add_column
+
 VERSION = "M060"
 
 
 def apply(conn):
-    conn.execute(
-        text("ALTER TABLE community_publications ADD COLUMN click_count INTEGER DEFAULT 0")
-    )
+    # 全新库已由模型 create_all 建列，使用 add_column 避免重复加列。
+    add_column(conn, "community_publications", "click_count", "INTEGER DEFAULT 0")

@@ -8,7 +8,7 @@ VERSION = "M033"
 
 
 def apply(conn):
-    add_column(conn, "worlds", "is_product_workspace", "BOOLEAN DEFAULT 0")
+    add_column(conn, "worlds", "is_product_workspace", "BOOLEAN DEFAULT FALSE")
     add_column(conn, "personal_personas", "product_key", "TEXT DEFAULT 'companion'")
     add_column(conn, "diary_entries", "product_key", "TEXT DEFAULT 'diary'")
 

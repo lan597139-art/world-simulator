@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 import models
@@ -19,6 +19,7 @@ from common import (
 from database import get_db
 import access
 from reference_guard import assert_not_referenced
+from world_inheritance import ensure_local_override, is_ancestor, native_rows
 
 router = APIRouter()
 
@@ -53,10 +54,19 @@ def _org_dict(org: models.Organization, counts: Optional[dict] = None) -> dict:
         "society_id": org.society_id,
         "created_at": org.created_at,
         "updated_at": org.updated_at,
+        # 多级继承（M077）：是否继承自祖先世界，以及继承来源。
+        "inherited": bool(getattr(org, "inherited", False)),
+        "inherited_from_world_id": org.inherited_from_world_id,
+        "override_of_id": org.override_of_id,
     }
     if counts is not None:
         data.update(counts)
     return data
+
+
+def _org_payload(db: Session, org: models.Organization, counts: Optional[dict] = None) -> dict:
+    """序列化一行组织（仅本世界原生组织与本地覆盖）。"""
+    return _org_dict(org, counts)
 
 
 def _unit_dict(unit: models.OrganizationUnit) -> dict:
@@ -113,22 +123,25 @@ def _appointment_dict(appt: models.CharacterAppointment) -> dict:
 @router.get("/api/worlds/{world_id}/organizations")
 def list_organizations(world_id: str, db: Session = Depends(get_db)):
     get_world(db, world_id)
-    orgs = (
-        db.query(models.Organization)
-        .filter(models.Organization.world_id == world_id)
-        .order_by(models.Organization.created_at)
-        .all()
+    orgs = native_rows(
+        db, models.Organization, world_id,
+        order_by=models.Organization.created_at,
     )
-    return [_org_dict(org) for org in orgs]
+    return [_org_payload(db, org) for org in orgs]
 
 
 @router.get("/api/organizations")
 def list_organizations_legacy(request: Request, world_id: Optional[str] = None, db: Session = Depends(get_db)):
-    query = db.query(models.Organization)
     if world_id:
-        query = query.filter(models.Organization.world_id == world_id)
-    else:
-        query = query.filter(models.Organization.world_id.in_(access.accessible_world_ids(db, request)))
+        # 本世界组织资源库：仅原生组织与本地覆盖（不做祖先合并）。
+        get_world(db, world_id)
+        orgs = native_rows(
+            db, models.Organization, world_id,
+            order_by=models.Organization.created_at.desc(),
+        )
+        return [_org_payload(db, org) for org in orgs]
+    query = db.query(models.Organization)
+    query = query.filter(models.Organization.world_id.in_(access.accessible_world_ids(db, request)))
     return [_org_dict(org) for org in query.order_by(models.Organization.created_at.desc()).all()]
 
 
@@ -171,8 +184,17 @@ def create_organization(payload: dict, request: Request, db: Session = Depends(g
 
 @router.patch("/api/organizations/{org_id}")
 @router.put("/api/organizations/{org_id}")
-def update_organization(org_id: str, payload: dict = Body(...), db: Session = Depends(get_db)):
+def update_organization(org_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db)):
     org = get_or_404(db, models.Organization, org_id, "组织")
+
+    # 多级继承（M077）：跨世界编辑时把祖先世界的继承组织覆盖到目标世界（写时复制）。
+    payload = dict(payload)
+    target_world_id = str(payload.pop("world_id", "") or "") or (org.world_id or "")
+    if target_world_id and target_world_id != (org.world_id or ""):
+        if not org.world_id or not is_ancestor(db, org.world_id, target_world_id):
+            fail(422, "VALIDATION_ERROR", "只能修改从当前世界继承的组织，不能跨世界修改无关数据")
+        access.assert_world_access(db, target_world_id, request, write=True)
+        org, _ = ensure_local_override(db, models.Organization, org, target_world_id)
     if "headquarters_location_id" in payload and payload["headquarters_location_id"]:
         location = get_or_404(db, models.Location, payload["headquarters_location_id"], "总部地点")
         assert_same_world(location, org.world_id, "总部地点")

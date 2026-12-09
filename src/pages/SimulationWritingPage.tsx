@@ -26,31 +26,6 @@ export default function SimulationWritingPage({
 
   return (
     <div className="sw-page">
-      <div className="sw-stagebar">
-        <div className="sw-stages" role="tablist" aria-label="模拟与写作">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'simulation'}
-            className={`sw-stage${mode === 'simulation' ? ' is-active' : ''}`}
-            onClick={() => setMode('simulation')}
-          >
-            <span>01</span>模拟运行
-          </button>
-          <span className="sw-stage-arrow" aria-hidden="true">→</span>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'writing'}
-            className={`sw-stage${mode === 'writing' ? ' is-active' : ''}`}
-            onClick={() => setMode('writing')}
-          >
-            <span>02</span>写作输出
-          </button>
-        </div>
-        <p>同一套世界、事件与推演结果；模拟完成后直接进入写作。</p>
-      </div>
-
       <div className="sw-body">
         {mode === 'simulation' ? (
           <SimulationPage

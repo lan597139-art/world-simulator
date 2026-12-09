@@ -1,0 +1,137 @@
+/* 世界库编辑页「1 万字描述 → 提取 → 填表」面板 */
+
+.wdf-panel {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--card-border, var(--border-color, #e6e8ef));
+  border-radius: 14px;
+  background: var(--ws-surface-bg, var(--panel-bg, #fbfbfe));
+}
+
+.wdf-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main, #1f2333);
+  cursor: text;
+}
+
+.wdf-counter {
+  flex: none;
+  color: var(--text-muted, #8b90a3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wdf-counter.is-limit {
+  color: #c0392b;
+}
+
+.wdf-textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border, #d8dbea);
+  border-radius: 10px;
+  background: var(--bg-color, #fff);
+  color: var(--text-main, #2a2f45);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.wdf-textarea:focus {
+  outline: none;
+  border-color: var(--primary-color, #2f9e6f);
+  box-shadow: 0 0 0 3px var(--focus-ring, rgba(47, 158, 111, 0.12));
+}
+
+.wdf-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wdf-primary, .wdf-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.wdf-primary {
+  border: none;
+  background: var(--primary-color, #2f9e6f);
+  color: var(--primary-text, #fff);
+}
+
+.wdf-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.wdf-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wdf-ghost {
+  border: 1px solid var(--card-border, #d8dbea);
+  background: transparent;
+  color: var(--text-muted, #6b7280);
+}
+
+.wdf-ghost:hover:not(:disabled) {
+  background: var(--chip-bg, #f2f3f8);
+}
+
+.wdf-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wdf-spin {
+  animation: wdf-spin 1s linear infinite;
+}
+
+@keyframes wdf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wdf-error {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger-color, #b42318) 12%, transparent);
+  color: var(--danger-color, #b42318);
+  font-size: 12px;
+}
+
+.wdf-empty {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-muted, #9aa0b1);
+}
+
+/* 冲突提示下方列出被保留的字段名，保持单行紧凑。 */
+.wdf-kept {
+  margin-top: 4px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* AI 调用失败（余额不足 / Key 无效）时的降级提示。 */
+.wdf-warn {
+  color: var(--warning-color, #b45309);
+}

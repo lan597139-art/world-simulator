@@ -89,8 +89,6 @@ export default function JournalPage({
   const [publications, setPublications] = useState<AuthorPublication[]>([])
   const [permTarget, setPermTarget] = useState<AuthorPublication | null>(null)
   const [permPublicVisible, setPermPublicVisible] = useState(true)
-  const [permExperienceEnabled, setPermExperienceEnabled] = useState(false)
-  const [permExperienceFruit, setPermExperienceFruit] = useState('')
   const [permBusy, setPermBusy] = useState(false)
   const [grantLevel, setGrantLevel] = useState(2)
   const [grantEntryId, setGrantEntryId] = useState('')
@@ -154,8 +152,6 @@ export default function JournalPage({
   const openPermissions = (row: AuthorPublication) => {
     setPermTarget(row)
     setPermPublicVisible(row.public_visible)
-    setPermExperienceEnabled(row.experience_enabled)
-    setPermExperienceFruit(row.experience_fruit === null ? '' : String(row.experience_fruit))
     setLog('')
   }
 
@@ -165,12 +161,10 @@ export default function JournalPage({
     try {
       await updatePublicationPermissions(permTarget.id, {
         public_visible: permPublicVisible,
-        experience_enabled: permExperienceEnabled,
-        experience_fruit: permExperienceFruit === '' ? null : Number(permExperienceFruit),
       })
       setPermTarget(null)
       await listMyPublications().then(setPublications)
-      setLog(permExperienceEnabled ? '灵果体验权限已更新。' : '作品内容权限已更新。')
+      setLog('作品内容权限已更新。')
     } catch (error: any) {
       setLog(`❌ ${error.message || error}`)
     } finally {
@@ -605,27 +599,10 @@ export default function JournalPage({
             <strong style={{ fontSize: 14 }}>作品内容权限 · {permTarget.title}</strong>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
               <input type="checkbox" checked={permPublicVisible} onChange={(event) => setPermPublicVisible(event.target.checked)} />
-              <span>普通公开内容（普通体验可见）</span>
+              <span>公开作品（所有读者可免费阅读，不消耗灵果）</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-              <input type="checkbox" checked={permExperienceEnabled} onChange={(event) => setPermExperienceEnabled(event.target.checked)} />
-              <span>开放灵果体验</span>
-            </label>
-            {permExperienceEnabled ? (
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-                <span>灵果消耗数量</span>
-                <input
-                  className="field"
-                  type="number"
-                  min="0"
-                  value={permExperienceFruit}
-                  onChange={(event) => setPermExperienceFruit(event.target.value)}
-                  placeholder="留空则不开放收费体验"
-                />
-              </label>
-            ) : null}
             <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)' }}>
-              消耗数量与创作者收益规则以产品确认为准；留空时不开放收费体验，不虚构定价。
+              作品内容权限仅控制公开范围，阅读与 OC 体验均不消耗灵果。
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button style={{ ...buttonStyle }} onClick={() => setPermTarget(null)}>关闭</button>

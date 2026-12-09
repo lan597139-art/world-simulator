@@ -1,0 +1,64 @@
+src/components/AIAssistantPanel.tsx(251,3): error TS6133: 'product' is declared but its value is never read.
+src/components/CommunityWorkDetail.tsx(216,75): error TS2339: Property 'id' does not exist on type '{ kind: "public"; work: PublicWork; } | { kind: "world"; id: string; title: string; summary: string; meta: string; } | { kind: "character"; id: string; title: string; summary: string; meta: string; characterId: string; worldId: string; }'.
+  Property 'id' does not exist on type '{ kind: "public"; work: PublicWork; }'.
+src/components/EventChoicePanel.tsx(109,37): error TS6133: 'name' is declared but its value is never read.
+src/components/appearance/AppearancePresetPicker.tsx(2,10): error TS6133: 'Check' is declared but its value is never read.
+src/components/narrative/NarrativeGraphView.tsx(43,7): error TS6133: 'ENTITY_COLOR' is declared but its value is never read.
+src/components/narrative/NarrativeGraphView.tsx(120,10): error TS6133: 'edgeKey' is declared but its value is never read.
+src/components/narrative/NarrativeGraphView.tsx(307,27): error TS6133: 'entity' is declared but its value is never read.
+src/components/settings/LocalWorkspacePanel.tsx(6,42): error TS6133: 'detectLocalConflicts' is declared but its value is never read.
+src/components/settings/LocalWorkspacePanel.tsx(46,9): error TS6198: All destructured elements are unused.
+src/components/social/SocialMessagesPanel.tsx(126,9): error TS6133: 'chatFriends' is declared but its value is never read.
+src/components/social/SocialProfileView.tsx(207,63): error TS2339: Property 'key' does not exist on type 'LevelTitle'.
+src/components/social/SocialProfileView.tsx(208,43): error TS2339: Property 'key' does not exist on type 'LevelTitle'.
+src/components/social/SocialProfileView.tsx(208,65): error TS2339: Property 'key' does not exist on type 'LevelTitle'.
+src/pages/CharacterListPage.tsx(22,3): error TS6133: 'worldName' is declared but its value is never read.
+src/pages/CharacterListPage.tsx(25,3): error TS6133: 'onBack' is declared but its value is never read.
+src/pages/CharacterListPage.tsx(29,3): error TS6133: 'hidePageHeader' is declared but its value is never read.
+src/pages/ChatPage.tsx(115,34): error TS2339: Property 'name' does not exist on type '{}'.
+src/pages/ChatPage.tsx(116,34): error TS2339: Property 'role' does not exist on type '{}'.
+src/pages/ChatPage.tsx(117,28): error TS2345: Argument of type '{}' is not assignable to parameter of type 'SetStateAction<string>'.
+src/pages/ChatPage.tsx(314,9): error TS2353: Object literal may only specify known properties, and 'settings' does not exist in type '{ title?: string | undefined; status?: string | undefined; }'.
+src/pages/MultiPathPage.tsx(398,9): error TS6133: 'saveSixAxis' is declared but its value is never read.
+src/pages/ProductWorkspaceHome.tsx(618,67): error TS2304: Cannot find name 'onEnterWorld'.
+src/pages/SpiritEconomyPage.tsx(546,29): error TS2339: Property 'user_id' does not exist on type 'SpiritTransaction'.
+src/pages/UserCenterPage.tsx(806,49): error TS2339: Property 'creator_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(806,95): error TS2339: Property 'creator_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(809,76): error TS2339: Property 'creator_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(811,70): error TS2339: Property 'creator_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(811,116): error TS2339: Property 'creator_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(817,49): error TS2339: Property 'follower_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(817,96): error TS2339: Property 'follower_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(820,76): error TS2339: Property 'follower_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(822,70): error TS2339: Property 'follower_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(822,117): error TS2339: Property 'follower_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(828,49): error TS2339: Property 'activity_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(828,96): error TS2339: Property 'activity_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(831,76): error TS2339: Property 'activity_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(833,70): error TS2339: Property 'activity_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(833,117): error TS2339: Property 'activity_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(839,49): error TS2339: Property 'activity_reward_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(839,109): error TS2339: Property 'activity_reward_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(842,76): error TS2339: Property 'activity_reward_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(844,70): error TS2339: Property 'active_reward_total' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(850,49): error TS2339: Property 'passive_reward_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(850,108): error TS2339: Property 'passive_reward_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(853,76): error TS2339: Property 'passive_reward_level' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(855,70): error TS2339: Property 'passive_reward_total' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(861,49): error TS2339: Property 'tip_level_given' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(861,103): error TS2339: Property 'tip_level_given' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(864,76): error TS2339: Property 'tip_level_given' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(866,70): error TS2339: Property 'tip_given' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(872,49): error TS2339: Property 'tip_level_received' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(872,106): error TS2339: Property 'tip_level_received' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(875,76): error TS2339: Property 'tip_level_received' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(877,70): error TS2339: Property 'tip_received' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(929,63): error TS2339: Property 'drafts' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(930,63): error TS2339: Property 'total_reads' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(931,63): error TS2339: Property 'total_clicks' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(932,63): error TS2339: Property 'total_likes' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(933,63): error TS2339: Property 'total_favorites' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(934,63): error TS2339: Property 'total_comments' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/UserCenterPage.tsx(1189,56): error TS2339: Property 'total_likes' does not exist on type '{ posts: number | null; works: number | null; followers: number | null; following: number | null; friends: number | null; stats_hidden: boolean; }'.
+src/pages/WorldsPage.tsx(16,3): error TS6133: 'dict' is declared but its value is never read.
+src/pwa/registerSW.ts(39,7): error TS2801: This condition will always return true since this 'Promise<ServiceWorkerRegistration | undefined>' is always defined.

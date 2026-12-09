@@ -17,7 +17,15 @@ def apply(conn):
     conn.exec_driver_sql(
         "UPDATE stories SET updated_at = created_at WHERE updated_at IS NULL"
     )
-    conn.exec_driver_sql(
-        "UPDATE stories SET title = '第 ' || rowid || ' 章' WHERE title IS NULL OR title = ''"
-    )
+    if conn.dialect.name == "postgresql":
+        # PostgreSQL 没有 rowid；用窗口函数按 id 生成章号。
+        conn.exec_driver_sql(
+            "UPDATE stories SET title = '第 ' || ranked.rn || ' 章' "
+            "FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM stories) AS ranked "
+            "WHERE stories.id = ranked.id AND (stories.title IS NULL OR stories.title = '')"
+        )
+    else:
+        conn.exec_driver_sql(
+            "UPDATE stories SET title = '第 ' || rowid || ' 章' WHERE title IS NULL OR title = ''"
+        )
     create_index(conn, "ix_stories_world_updated", "stories", "world_id, updated_at")

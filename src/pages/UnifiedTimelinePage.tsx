@@ -28,15 +28,6 @@ const card: CSSProperties = {
   boxShadow: 'var(--card-shadow)',
 }
 
-const selectStyle: CSSProperties = {
-  padding: '7px 10px',
-  borderRadius: '8px',
-  border: '1px solid var(--card-border)',
-  background: 'transparent',
-  color: 'var(--text-main)',
-  fontSize: '12px',
-}
-
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -71,6 +62,8 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
     location: { id: string; name: string }[]
     resource: api.ResourceItem[]
   }>({ character: [], organization: [], location: [], resource: [] })
+
+  const timelineItems = data?.items || []
 
   const loadEntities = useCallback(async () => {
     if (!worldId) return
@@ -120,7 +113,7 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
 
   const groups = useMemo(() => {
     const map = new Map<string, api.TimelineItem[]>()
-    for (const item of data?.items || []) {
+    for (const item of timelineItems) {
       const key = item.occurred_at ? item.occurred_at.replace('T', ' ').slice(0, 10) : '时间未知'
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(item)
@@ -149,7 +142,6 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
             ? entities.resource
             : []
 
-  /** 打开条目详情：历史看来源事件，事件看因果链 */
   const openDetail = async (item: api.TimelineItem) => {
     setSelected(item)
     setRelations({ incoming: [], outgoing: [] })
@@ -202,21 +194,34 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
   }
 
   return (
-    <div className="tlx-page">
-      <header className="tlx-head">
-        <div className="tlx-head-copy">
-          <span className="tlx-kicker">TIMELINE / XMIND VIEW</span>
-          <strong>{mode === 'life' ? '人生时间线' : mode === 'interaction' ? '互动时间线' : '统一时间线'}</strong>
-        </div>
-        <div className="tlx-head-right">
-          <span className="tlx-world">{worldName || '未选择世界'}</span>
-          <span className="tlx-counts">
-            {data ? `${data.items.length} 条记录` : '加载中'}
-          </span>
-        </div>
-      </header>
-
-      <div className="tlx-controls">
+    // 👈 彻底去除 className="tlx-page"，用 100% 高度和 Flex 接管外层框架留下的空间
+    <div 
+      style={{ 
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%', 
+        width: '100%',
+        margin: 0,
+        padding: 0,
+        overflow: 'hidden',
+        background: 'transparent'
+      }}
+    >
+      {/* 👈 彻底去除 className="tlx-controls"，全内联样式，强制 padding-top 为 0 */}
+      <div 
+        style={{ 
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
+          padding: '0 24px 12px 24px', // 顶部 padding 绝对为 0，直接贴住导航栏
+          margin: 0,
+          flexShrink: 0, 
+          background: 'transparent',
+          position: 'relative',
+          zIndex: 20,
+        }}
+      >
         <div className="tlx-orient">
           <button type="button" className={orientation === 'vertical' ? 'is-on' : ''} onClick={() => setOrientation('vertical')}>↕ 纵向</button>
           <button type="button" className={orientation === 'horizontal' ? 'is-on' : ''} onClick={() => setOrientation('horizontal')}>↔ 横向</button>
@@ -230,7 +235,7 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
         </div>
 
         {scope !== 'world' && (
-          <select className="tlx-select" value={entityId} onChange={(e) => setEntityId(e.target.value)}>
+          <select className="tlx-select" value={entityId} onChange={(e) => setEntityId(e.target.value)} style={{ marginLeft: '8px' }}>
             <option value="">选择{scopes.find((s) => s.key === scope)?.label}</option>
             {options.map((option: any) => (
               <option key={option.id} value={option.id}>
@@ -240,7 +245,7 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
           </select>
         )}
 
-        <div className="tlx-kinds">
+        <div className="tlx-kinds" style={{ marginLeft: 'auto' }}>
           {Object.entries(KIND_META).map(([kind, meta]) => (
             <Chip key={kind} active={kinds.includes(kind)} onClick={() => toggleKind(kind)}>
               {meta.icon} {meta.label}
@@ -251,21 +256,32 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
 
       {error && <div className="tlx-error">{error}</div>}
 
-      <div className="tlx-canvas">
+      {/* 👈 去掉 tlx-canvas 的 className，确保 margin-top 为 0，内容顶格，底部留足距离 */}
+      <div 
+        style={{ 
+          flex: 1, 
+          overflowY: 'auto', 
+          padding: 0,
+          margin: 0,
+          paddingBottom: '150px' // 底部安全区，绝对不遮挡
+        }}
+      >
         {groups.length === 0 ? (
           <div className="tlx-empty">
             <strong>这个范围还没有时间线</strong>
             <span>世界「{worldName || '当前'}」还没有事件、状态变化或资源流水。先去事件库建立第一条记录。</span>
           </div>
         ) : orientation === 'vertical' ? (
-          <div className="tlx-tree">
-            <div className="tlx-root">
+          <div className="tlx-tree" style={{ paddingTop: 0 }}>
+            <div className="tlx-root" style={{ marginTop: 0 }}>
               <span className="tlx-root-mark">◎</span>
               <div>
                 <span className="tlx-root-kicker">WORLD TIMELINE / VERTICAL</span>
                 <strong>{worldName || '当前世界'}</strong>
               </div>
-              <span className="tlx-root-count">{groups.length} 个时间节点</span>
+              <span className="tlx-root-count">
+                {data ? `${timelineItems.length} 条记录 · ${groups.length} 个节点` : '加载中'}
+              </span>
             </div>
 
             <div className="tlx-feed">
@@ -295,7 +311,7 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
             </div>
           </div>
         ) : (
-          <div className="tlx-h-scroll">
+          <div className="tlx-h-scroll" style={{ paddingTop: 0 }}>
             <div className="tlx-h-tree" style={{ width: Math.max(920, dayGroups.length * 286 + 150) }}>
               <div className="tlx-h-root">
                 <span className="tlx-root-mark">◎</span>
@@ -303,6 +319,9 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
                   <span className="tlx-root-kicker">WORLD TIMELINE / HORIZONTAL</span>
                   <strong>{worldName || '当前世界'}</strong>
                 </div>
+                <span className="tlx-root-count" style={{ marginLeft: 'auto' }}>
+                  {data ? `${timelineItems.length} 条记录` : '加载中'}
+                </span>
               </div>
               <div className="tlx-h-axis" />
               {dayGroups.map((day, index) => (
@@ -429,6 +448,7 @@ export default function UnifiedTimelinePage({ worldId, worldName, mode = 'world'
           </div>
         </div>
       )}
+
     </div>
   )
 }

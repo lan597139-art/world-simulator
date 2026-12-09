@@ -10,20 +10,25 @@ type ArchiveItem = {
   archived_at?: string
   word_count?: number
   is_official?: boolean
+  asset_type?: string
+  asset_type_label?: string
 }
 
 type ArchiveData = {
   worlds: ArchiveItem[]
   characters: ArchiveItem[]
   stories: ArchiveItem[]
+  creator_assets: ArchiveItem[]
 }
 
 const API = 'http://127.0.0.1:8000/api'
+const TAB_STORAGE_KEY = 'ws.archiveTab'
 
 const TABS: { key: keyof ArchiveData; type: string; label: string }[] = [
   { key: 'worlds', type: 'world', label: '旧世界' },
   { key: 'characters', type: 'character', label: '封存人物' },
   { key: 'stories', type: 'story', label: '旧章节' },
+  { key: 'creator_assets', type: 'creator_asset', label: '创作者资产' },
 ]
 
 function formatDate(value?: string) {
@@ -32,9 +37,13 @@ function formatDate(value?: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN')
 }
 
-export default function ArchivePage() {
-  const [data, setData] = useState<ArchiveData>({ worlds: [], characters: [], stories: [] })
-  const [tab, setTab] = useState<keyof ArchiveData>('worlds')
+export default function ArchivePage({ embedded = false }: { embedded?: boolean }) {
+  const [data, setData] = useState<ArchiveData>({ worlds: [], characters: [], stories: [], creator_assets: [] })
+  const [tab, setTab] = useState<keyof ArchiveData>(() => {
+    if (embedded) return 'worlds'
+    const stored = sessionStorage.getItem(TAB_STORAGE_KEY)
+    return TABS.some((item) => item.key === stored) ? (stored as keyof ArchiveData) : 'worlds'
+  })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -42,9 +51,19 @@ export default function ArchivePage() {
   const load = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${API}/archive`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      setData(await res.json())
+      const archive = await fetch(`${API}/archive`).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<Pick<ArchiveData, 'worlds' | 'characters' | 'stories'>>
+      })
+      if (embedded) {
+        setData({ ...archive, creator_assets: [] })
+        return
+      }
+      const assets = await fetch(`${API}/creator-assets?view=archive`).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<{ items: ArchiveItem[] }>
+      })
+      setData({ ...archive, creator_assets: assets.items })
       setError('')
     } catch (err: any) {
       setError(String(err.message || err))
@@ -56,6 +75,10 @@ export default function ArchivePage() {
   useEffect(() => { void load() }, [])
 
   useEffect(() => {
+    sessionStorage.removeItem(TAB_STORAGE_KEY)
+  }, [tab])
+
+  useEffect(() => {
     if (data[tab].length > 0) return
     const first = TABS.find((item) => data[item.key].length > 0)
     if (first) setTab(first.key)
@@ -64,7 +87,11 @@ export default function ArchivePage() {
   const restore = async (type: string, id: string) => {
     setBusy(id)
     try {
-      const res = await fetch(`${API}/archive/${type}/${id}/restore`, { method: 'POST' })
+      // 创作者资产走资产库的归档恢复接口，其余走统一归档接口。
+      const path = type === 'creator_asset'
+        ? `${API}/creator-assets/${id}/restore-archive`
+        : `${API}/archive/${type}/${id}/restore`
+      const res = await fetch(path, { method: 'POST' })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`)
       await load()
@@ -78,17 +105,19 @@ export default function ArchivePage() {
   const items = data[tab]
 
   return (
-    <div style={{ padding: '2rem', maxWidth: '1100px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+    <div style={{ padding: embedded ? '0' : '2rem', maxWidth: embedded ? '100%' : '1100px', margin: embedded ? '0' : '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      {!embedded && (
       <header style={{ marginBottom: '20px' }}>
         <div style={{ fontSize: '11px', letterSpacing: '0.16em', color: 'var(--text-muted)' }}>GLOBAL ARCHIVE</div>
         <h1 style={{ margin: '6px 0 8px', fontSize: '26px', color: 'var(--text-main)' }}>全局归档</h1>
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.7 }}>
-          封存旧世界、退场人物和旧章节。归档不是删除，数据完整保留，但不会出现在日常页面，也不会参与当前推演。
+          封存旧世界、退场人物、旧章节与创作者资产。归档不是删除，数据完整保留，但不会出现在日常页面，也不会参与当前推演。
         </p>
       </header>
+      )}
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '18px', flexWrap: 'wrap' }}>
-        {TABS.map((item) => (
+        {(embedded ? TABS.filter((entry) => entry.key !== 'creator_assets') : TABS).map((item) => (
           <button
             key={item.key}
             onClick={() => setTab(item.key)}
@@ -126,7 +155,7 @@ export default function ArchivePage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                   <h3 style={{ margin: 0, fontSize: '16px', color: 'var(--text-main)' }}>{name}</h3>
                   <span style={{ padding: '2px 7px', borderRadius: '20px', background: 'rgba(128,128,128,0.14)', color: 'var(--text-muted)', fontSize: '9px', whiteSpace: 'nowrap' }}>
-                    {meta.label}
+                    {item.asset_type_label || meta.label}
                   </span>
                 </div>
                 {item.description && <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.65 }}>{item.description}</p>}

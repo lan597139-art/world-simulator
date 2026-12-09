@@ -91,7 +91,7 @@ def apply(conn):
     add_column(conn, "event_entities", "participant_role", "TEXT")
     add_column(conn, "event_entities", "impact_type", "TEXT")
     add_column(conn, "event_entities", "impact_level", "TEXT")
-    add_column(conn, "event_entities", "is_confirmed", "BOOLEAN DEFAULT 1")
+    add_column(conn, "event_entities", "is_confirmed", "BOOLEAN DEFAULT TRUE")
     add_column(conn, "event_entities", "description", "TEXT DEFAULT ''")
 
     # 旧数据：affected → impact，其余 → participant
@@ -133,7 +133,7 @@ def apply(conn):
                 "c": category,
                 "s": json.dumps(source_allowed),
                 "t": json.dumps(target_allowed),
-                "d": 1 if directional else 0,
+                "d": bool(directional),
                 "o": order * 10,
                 "now": utcnow(),
             },

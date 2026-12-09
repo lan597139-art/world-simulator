@@ -53,3 +53,19 @@ backend/backups/
 !.verify/cdp_shot.py
 !.verify/token_inheritance_audit.py
 !.verify/token_inheritance_audit_focus.py
+
+# deploy data & secrets
+deploy/data/
+deploy/.env
+
+# 本地数据与上传
+backend/uploads/
+backend/world_simulator.db
+backend/world_simulator.db-wal
+backend/world_simulator.db-shm
+
+# 环境变量
+backend/.env
+
+# 验证截图
+verify/

@@ -42,6 +42,10 @@ export type WorldLite = {
   is_product_workspace?: boolean
   createdAt?: string
   updatedAt?: string
+  /** 多级继承（M076）：主世界 level 0，子世界逐级递增。 */
+  level?: number
+  parent_world_id?: string | null
+  root_world_id?: string | null
 }
 
 export const getWorld = (worldId: string) =>
@@ -102,6 +106,11 @@ export type WorldIllustration = {
   sort_order: number
   created_at?: string | null
   updated_at?: string | null
+  // 来源标记：本世界原生插画 / 继承自祖先世界 / 本地覆盖
+  inherited?: boolean
+  inherited_from_world_id?: string | null
+  override_of_id?: string | null
+  is_override?: boolean
 }
 
 export const listWorldIllustrations = (worldId: string) =>

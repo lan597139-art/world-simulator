@@ -118,7 +118,7 @@ def trash_entity(
     return entry
 
 
-def trash_world(db: Session, world: models.World) -> models.TrashEntry:
+def trash_world(db: Session, world: models.World, *, refunded: bool = False) -> models.TrashEntry:
     world.deleted_at = datetime.utcnow()
     entry = models.TrashEntry(
         world_id=world.id,
@@ -126,7 +126,7 @@ def trash_world(db: Session, world: models.World) -> models.TrashEntry:
         entity_type="world",
         entity_id=world.id,
         name=world.name or world.id,
-        data={"soft": True},
+        data={"soft": True, "refunded": refunded},
         extras={},
     )
     db.add(entry)
@@ -134,7 +134,7 @@ def trash_world(db: Session, world: models.World) -> models.TrashEntry:
     return entry
 
 
-def restore_entry(db: Session, entry: models.TrashEntry):
+def restore_entry(db: Session, entry: models.TrashEntry, user: models.AppUser | None = None):
     model = MODEL_BY_TYPE.get(entry.entity_type)
     if not model:
         raise ValueError("未知的回收站类型")
@@ -144,6 +144,11 @@ def restore_entry(db: Session, entry: models.TrashEntry):
         if not world:
             raise ValueError("世界已不存在，无法恢复")
         world.deleted_at = None
+        # 删除时返还过建界灵植，恢复需重新消耗，避免重复占用创建机会。
+        if (entry.data or {}).get("refunded") and user is not None:
+            from spirit_economy import consume_for_creation
+
+            consume_for_creation(db, user, action="world_create", plant_key="world_seed", ref_id=world.id)
         db.delete(entry)
         db.commit()
         return world
@@ -157,6 +162,12 @@ def restore_entry(db: Session, entry: models.TrashEntry):
     row = model(id=entry.entity_id, **values)
     db.add(row)
     db.flush()
+
+    # 删除时返还过塑人灵植，恢复需重新消耗，避免重复占用创建机会。
+    if (entry.extras or {}).get("refunded") and user is not None and entry.entity_type == "character":
+        from spirit_economy import consume_for_creation
+
+        consume_for_creation(db, user, action="oc_create", plant_key="oc_seed", ref_id=row.id)
 
     nodes = (entry.extras or {}).get("nodes") or []
     node_rows = []

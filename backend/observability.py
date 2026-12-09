@@ -17,7 +17,10 @@ MAX_STACK = 12000
 
 
 def _iso(value):
-    return value.isoformat() if isinstance(value, datetime) else None
+    if not isinstance(value, datetime):
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 @router.post("/api/client-errors")

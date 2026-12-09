@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Loader2, MessageCircle, Send, User, X } from 'lucide-react'
 import { listFriends, type Friend } from '../../api/communitySocial'
 import {
-  getMessageHistory, listConversations, sendDirectMessage,
+  getMessageHistory, getSocialPeer, listConversations, sendDirectMessage,
   type Conversation, type DirectMessage, type SocialAuthor,
 } from '../../api/socialCore'
 import { resolveMediaUrl, uploadMedia } from '../../api/media'
@@ -22,6 +22,11 @@ function toAuthor(friend: Friend): SocialAuthor {
     id: friend.id, username: friend.username, display_name: friend.display_name || friend.username,
     bio: friend.bio || '', avatar: friend.avatar || '', is_owner: Boolean(friend.is_owner),
   }
+}
+
+function peerKind(peerId: string, friends: Friend[], lang: Lang): string {
+  const isFriend = friends.some((item) => item.id === peerId)
+  return isFriend ? (lang === 'zh' ? '好友' : 'Friend') : (lang === 'zh' ? '私信用户' : 'User')
 }
 
 export default function SocialMessagesPanel({
@@ -60,15 +65,28 @@ export default function SocialMessagesPanel({
   }
 
   useEffect(() => {
+    let cancelled = false
     void (async () => {
       const friendRows = await loadLists()
-      if (!initialPeerId) return
+      if (cancelled || !initialPeerId) return
       const known = friendRows.find((item) => item.id === initialPeerId)
       const fromConversation = conversations.find((item) => item.user.id === initialPeerId)?.user
-      if (known) await openPeer(toAuthor(known))
-      else if (fromConversation) await openPeer(fromConversation)
-      onPeerConsumed()
+      if (known) {
+        await openPeer(toAuthor(known))
+      } else if (fromConversation) {
+        await openPeer(fromConversation)
+      } else {
+        // 陌生人会话：用最小用户卡片解析对方身份，后端 _can_dm 会在发送时再次校验。
+        try {
+          const peerAuthor = await getSocialPeer(initialPeerId)
+          if (!cancelled) await openPeer(peerAuthor)
+        } catch (reason) {
+          if (!cancelled) setError(reason instanceof Error ? reason.message : '无法发起该会话')
+        }
+      }
+      if (!cancelled) onPeerConsumed()
     })()
+    return () => { cancelled = true }
     /* eslint-disable-line react-hooks/exhaustive-deps */
   }, [initialPeerId])
 
@@ -137,7 +155,7 @@ export default function SocialMessagesPanel({
             <header className="sc-chat-head">
               <button type="button" className="sc-chat-person" onClick={() => onOpenProfile(peer.id)}>
                 <span className={`sc-avatar${peer.avatar ? ' has-image' : ''}`}>{peer.avatar ? <img src={resolveMediaUrl(peer.avatar)} alt="" /> : (peer.display_name || '?').slice(0, 1)}</span>
-                <span><strong>{peer.display_name || peer.username}</strong><small>@{peer.username} · {lang === 'zh' ? '好友' : 'Friend'}</small></span>
+                <span><strong>{peer.display_name || peer.username}</strong><small>@{peer.username} · {peerKind(peer.id, friends, lang)}</small></span>
               </button>
               <button type="button" className="sc-icon-btn" onClick={() => onOpenProfile(peer.id)} aria-label={lang === 'zh' ? '查看主页' : 'Profile'}><User size={16} /></button>
             </header>

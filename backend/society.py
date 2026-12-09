@@ -123,6 +123,16 @@ def create_group(world_id: str, payload: dict, request: Request, db: Session = D
     return _group_dict(row)
 
 
+@router.patch("/api/social-groups/{group_id}")
+def update_group(group_id: str, payload: dict = Body(...), db: Session = Depends(get_db)):
+    row = get_or_404(db, models.SocialGroup, group_id, "群体")
+    for key in ("name", "group_type", "society_id", "description"):
+        if key in payload:
+            setattr(row, key, payload[key])
+    db.commit()
+    return _group_dict(row)
+
+
 @router.delete("/api/social-groups/{group_id}")
 def delete_group(group_id: str, db: Session = Depends(get_db)):
     row = get_or_404(db, models.SocialGroup, group_id, "群体")

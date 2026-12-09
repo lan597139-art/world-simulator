@@ -12,6 +12,7 @@ export function WorldCreationPage({
   icon,
   error,
   onRetry,
+  toolbar,
   children,
 }: {
   title: string
@@ -19,6 +20,7 @@ export function WorldCreationPage({
   icon?: ReactNode
   error?: string
   onRetry?: () => void
+  toolbar?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -31,6 +33,7 @@ export function WorldCreationPage({
           </h1>
           {subtitle && <p className="wc-sub">{subtitle}</p>}
         </div>
+        {toolbar && <div className="wc-head-toolbar">{toolbar}</div>}
       </div>
       {error && (
         <div className="wc-error" role="alert">

@@ -39,6 +39,23 @@ export type SpiritTransaction = {
   created_at: string
 }
 
+export type CreationAllowance = {
+  world: {
+    limit: number
+    used: number
+    seeds: number
+    remaining: number
+    unlimited: boolean
+  }
+  character: {
+    limit: number | null
+    used: number | null
+    seeds: number
+    remaining: number
+    unlimited: boolean
+  }
+}
+
 export type SpiritSummary = {
   account: {
     user_id: string
@@ -49,6 +66,7 @@ export type SpiritSummary = {
   inventory: SpiritInventoryItem[]
   plants: SpiritPlant[]
   transactions: SpiritTransaction[]
+  creation_allowance: CreationAllowance
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

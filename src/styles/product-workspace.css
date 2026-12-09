@@ -177,17 +177,22 @@
   gap: 2px;
 }
 
-/* 内联模式：嵌入顶栏的产品标签，与面包屑共用同一行，宽度可换行，避免横向溢出。 */
+/* 内联模式：嵌入顶栏的产品标签，与层级导航（往返按钮）共用同一行；
+   不换行、不独占一行，条目过多时在容器内横向滚动。 */
 .pw-tabs--inline {
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin-left: auto;
   height: auto;
   min-height: 30px;
   gap: 2px;
   border-radius: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.pw-tabs--inline::-webkit-scrollbar { display: none; }
 
 /* 内联标签进一步紧凑：更小字号与内边距，保证一行内放得下且不宽。 */
 .pw-tabs--inline .pw-tab {
@@ -298,6 +303,60 @@
 
 .pw-more-menu button:hover {
   background: color-mix(in srgb, var(--text-main) 7%, transparent);
+}
+
+/* 「模拟与写作」合并下拉：标签栏内只有一个入口，展开后选择模拟 / 写作。 */
+.pw-sim {
+  position: relative;
+  flex: none;
+}
+
+.pw-sim-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pw-sim-trigger svg { transition: transform 0.15s ease; }
+
+.pw-sim-trigger.is-open svg { transform: rotate(180deg); }
+
+/* 「模拟与写作」下拉：portal 挂载到 body，fixed 定位由内联坐标给出，
+   z-index 需高于顶栏，避免被内容遮挡。 */
+.pw-sim-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 138px;
+  padding: 5px;
+  border: 1px solid var(--card-border);
+  border-radius: 9px;
+  background: var(--bg-color);
+  box-shadow: 0 16px 40px var(--ws-shadow-md);
+}
+
+.pw-sim-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: var(--text-2xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pw-sim-item:hover {
+  background: color-mix(in srgb, var(--text-main) 7%, transparent);
+}
+
+.pw-sim-item.active {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
 }
 
 /* ============ shared page ============ */
@@ -2400,72 +2459,14 @@
   max-width: 1760px;
   margin: 0 auto;
   padding: 0 24px 20px;
-  min-height: 100%;
+  /* 固定为容器高度而非 min-height：若允许随内容长高，整条 flex 链会被正文
+     撑开，滚动会落到外层 .cc-page-scroll（屏幕最右侧全局滚动条），正文区域
+     反而拿不到独立滚动。固定高度后滚动归属回到正文 .ws-scroll。 */
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 0;
   box-sizing: border-box;
-}
-
-.sw-stagebar {
-  flex: 0 0 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 2px;
-  border-bottom: 1px solid var(--card-border);
-  background: transparent;
-}
-
-.sw-stages {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sw-stage {
-  height: 27px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.sw-stage span {
-  margin-right: 5px;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
-
-.sw-stage.is-active {
-  border-color: var(--text-main);
-  background: var(--text-main);
-  color: var(--bg-color);
-  box-shadow: 0 3px 9px var(--ws-shadow-sm);
-}
-
-.sw-stage.is-active span { color: color-mix(in srgb, var(--bg-color) 62%, transparent); }
-
-.sw-stage-arrow {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.sw-stagebar p {
-  margin: 0 0 0 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-  color: var(--text-muted);
 }
 
 .sw-body {
@@ -2480,14 +2481,6 @@
 
 @media (max-width: 820px) {
   .sw-page { padding: 0 15px 22px; }
-  .sw-stagebar {
-    flex: 0 0 auto;
-    height: auto;
-    min-height: 44px;
-    flex-wrap: wrap;
-    padding: 6px 0;
-  }
-  .sw-stagebar p { display: none; }
   .nav-orb-drawer { width: 164px; }
 }
 
@@ -3117,6 +3110,9 @@
   height: 100%;
   min-height: 620px;
   overflow: hidden;
+  box-sizing: border-box;
+  /* 为吸附在窗口底部的 .ws-pagebar 预留空间，正文与侧栏内容不被压在栏下。 */
+  padding-bottom: 22px;
 }
 
 .wp-library {
@@ -3146,21 +3142,55 @@
   display: none;
 }
 
+/* 专注模式：顶部允许换行，工具栏靠左、标题靠右，避免工具组被挤到右侧。 */
+.wp-shell.is-focus .wp-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.wp-shell.is-focus .wp-head-title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.wp-shell.is-focus .wp-title-input {
+  width: auto;
+  min-width: 120px;
+}
+
+/* 专注模式隐藏分组小标签，减少横向占用，让工具栏更紧凑。 */
+.wp-shell.is-focus .wp-action-label {
+  display: none;
+}
+
+/* 专注模式下正文区域占满，顶部与正文之间留出呼吸感。 */
+.wp-shell.is-focus .wp-main {
+  padding: 14px 24px 18px;
+}
+
 .wp-main {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 14px 20px 16px;
+  padding: 12px 16px 12px;
 }
 
 .wp-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
   flex-wrap: wrap;
+}
+
+/* 工具栏整体靠左，标题占据剩余宽度靠右，避免工具组被挤到右侧。 */
+.wp-head-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
 }
 
 .wp-title-input {
@@ -3170,25 +3200,20 @@
   letter-spacing: 0.01em;
 }
 
-.wp-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
 .wp-view-toggle {
   display: inline-flex;
   align-items: center;
-  padding: 2px;
+  padding: 1px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--ws-surface-bg) 55%, transparent);
+  background: color-mix(in srgb, var(--ws-surface-bg) 38%, transparent);
 }
 
 .wp-view-btn {
-  height: 26px;
-  padding: 0 8px;
+  /* 覆盖全局控件最小高度，使第二层导航按 25% 压缩后的高度呈现。 */
+  height: 30px;
+  min-height: 0;
+  padding: 0 7px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -3207,6 +3232,69 @@
   font-weight: 650;
 }
 
+/* 章节卡片：标题、状态与保存信息收成单行，横向紧凑，避免纵向堆叠过长。 */
+.wp-chapter-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.wp-chapter-card .wp-title-input {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: clamp(18px, 1.8vw, 22px);
+}
+
+.wp-chapter-card .wp-status-chip {
+  flex: 0 0 auto;
+}
+
+.wp-chapter-card .wp-chapter-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wp-chapter-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.wp-chapter-badge {
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+}
+
+/* 富文本格式工具栏：顶部第二层导航，压缩 25%——整体高度、按钮间距与内边距同步收窄。 */
+.wp-format-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 10px;
+  border-bottom: 1px solid var(--card-border);
+  /* 固定在编辑器顶部，不随正文滚动，也不参与 flex 压缩；保持无厚重背景。 */
+  flex: none;
+}
+
+/* 第二层导航按 25% 压缩：覆盖全局控件最小高度，让工具栏按钮贴合压缩后的尺寸。 */
+.wp-format-toolbar button,
+.wp-format-toolbar select {
+  min-height: 0;
+}
+
 .wp-mode-switch {
   display: flex;
   overflow: hidden;
@@ -3219,8 +3307,8 @@
 .wp-more summary {
   display: inline-flex;
   align-items: center;
-  height: 29px;
-  padding: 0 9px;
+  height: 21px;
+  padding: 0 7px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
   color: var(--text-muted);
@@ -3265,6 +3353,83 @@
 
 .wp-more-menu button.is-danger { color: var(--danger-color); }
 
+/* 写作工作台：顶部功能分组与章节状态 */
+.wp-action-groups {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.wp-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wp-action-label {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wp-chip {
+  height: 21px;
+  padding: 0 8px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ws-surface-bg) 55%, transparent);
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wp-chip:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-main) 28%, var(--card-border));
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+}
+
+.wp-chip.is-on {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--primary-text);
+  font-weight: 650;
+}
+
+.wp-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--ws-surface-bg) 55%, transparent);
+}
+
+button.wp-status-chip { cursor: pointer; }
+
+button.wp-status-chip:hover { color: var(--text-main); border-color: color-mix(in srgb, var(--text-main) 30%, var(--card-border)); }
+
+.wp-status-chip.is-writing { color: #2f6fdb; border-color: color-mix(in srgb, #2f6fdb 45%, var(--card-border)); }
+.wp-status-chip.is-review { color: #b06a00; border-color: color-mix(in srgb, #b06a00 45%, var(--card-border)); }
+.wp-status-chip.is-done { color: #1c7a4a; border-color: color-mix(in srgb, #1c7a4a 45%, var(--card-border)); }
+.wp-status-chip.is-archived { color: var(--text-muted); }
+
+@media (max-width: 1280px) {
+  .wp-action-groups { gap: 10px; }
+  .wp-action-label { display: none; }
+}
+
 @media (max-width: 1280px) {
   .wp-library { width: 220px; }
   .wp-side { width: 270px; }
@@ -3272,7 +3437,6 @@
 
 @media (max-width: 1080px) {
   .wp-side { display: none; }
-  .wp-head-actions { gap: 5px; }
 }
 
 @media (max-width: 820px) {
@@ -3980,6 +4144,29 @@
 }
 .vt-chapter:hover .vt-move, .vt-move:focus { opacity: 1; border-color: var(--card-border); background: var(--bg-color); }
 
+.vt-chapter-row { width: 100%; }
+.vt-chapter-row .vt-chapter { border-radius: 7px; }
+.vt-chapter-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.vt-chapter-row:hover .vt-chapter-delete,
+.vt-chapter-delete:focus { opacity: 1; border-color: var(--card-border); }
+.vt-chapter-delete:hover { color: var(--danger-color); background: color-mix(in srgb, var(--danger-color) 10%, transparent); }
+
 .vt-add-chapter {
   display: inline-flex;
   align-items: center;
@@ -4080,7 +4267,7 @@
   padding: 5px 9px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--text-muted); font-size: 10px; cursor: pointer;
 }
-.fb-tabs > button.is-on { border-color: var(--card-border); background: var(--ws-surface-bg); color: var(--text-main); }
+.fb-tabs > button.is-on { border-color: var(--card-border); background: var(--ws-surface-bg); color: var(--text-muted); font-weight: 700; }
 .fb-summary { margin-left: auto; font-size: var(--text-2xs); color: var(--text-muted); }
 .fb-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 20px; }
 .fb-board-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -4089,7 +4276,7 @@
   padding: 4px 8px; border: 1px solid transparent; border-radius: 999px;
   background: transparent; color: var(--text-muted); font-size: var(--text-2xs); cursor: pointer;
 }
-.fb-filters button.is-on { border-color: var(--card-border); background: color-mix(in srgb, var(--text-main) 5%, transparent); color: var(--text-main); }
+.fb-filters button.is-on { border-color: var(--card-border); background: color-mix(in srgb, var(--text-main) 5%, transparent); color: var(--text-muted); font-weight: 700; }
 .fb-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   padding: 6px 11px; border: 1px solid var(--text-main); border-radius: 7px;
@@ -4248,6 +4435,373 @@
 }
 .ad-panel > footer button.is-primary { border-color: var(--text-main); background: var(--text-main); color: var(--bg-color); }
 
+/* ============ 正文纸张：固定工具栏 + 正文独立滚动 + 自适应多页排布 ============ */
+
+/* 正文区域独立纵向滚动，与顶部工具栏、侧栏互不影响。 */
+.ws-scroll {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  /* 左右留白收窄，让正文容器获得更多横向宽度。 */
+  padding: 16px 14px 12px;
+}
+
+/* 多页排布的居中包装层：不参与 zoom，用 flex 居中缩放后的多页容器。
+   safe center 让内容超出可用宽度时从左侧对齐、只向右溢出，横向滚动条始终可达，
+   避免居中导致的左侧内容被裁切且无法滚动查看。 */
+.ws-pages-wrap {
+  display: flex;
+  justify-content: safe center;
+  min-height: 0;
+}
+
+/* 多页排布容器：flex 排布离散页面，窗口尺寸变化时按可用宽度自动换行重排；
+   缩放统一作用在本容器上，页面与文字按纸张比例同步缩放。 */
+.ws-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: safe center;
+  flex: none;
+}
+
+/* 纸张页面：每张页面独立成块，宽度由内联 pageWidthPx 决定。
+   纸张以实心色块填充整张页面（含页边距），色块边界与页面排版边界完全对齐，
+   正文版心直接落在色块内部，不产生字体区域与色块之间的留白。 */
+.ws-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  background: var(--surface-solid, #ffffff);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+}
+
+.ws-page.is-active {
+  border-color: var(--primary-color);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--primary-color);
+}
+
+.ws-page-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ws-page .ws-editor {
+  width: 100%;
+  min-height: 100%;
+}
+
+/* 页面页码：固定在页面底部右侧，随页面数量与顺序自动更新。 */
+.ws-page-no {
+  flex: 0 0 auto;
+  padding: 4px 12px 8px;
+  text-align: right;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  user-select: none;
+}
+
+/* 页面列表（页序）弹层。 */
+.ws-pages-list { position: relative; }
+
+.ws-pages-list > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.ws-pages-list > summary::-webkit-details-marker { display: none; }
+
+.ws-pages-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 5px);
+  z-index: 30;
+  min-width: 260px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--bg-color);
+  box-shadow: 0 16px 40px var(--ws-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* 弹层内按钮为高密度控件：覆盖全局控件最小高度。 */
+.ws-pages-menu button { min-height: 0; }
+
+.ws-pages-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ws-pages-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ws-pages-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: 7px;
+}
+
+.ws-pages-row:hover { background: color-mix(in srgb, var(--text-main) 5%, transparent); }
+
+.ws-pages-row.is-active {
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+}
+
+.ws-pages-row-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ws-pages-row-no {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ws-pages-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-pages-row-ops {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.ws-pages-row-ops button {
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ws-pages-row-ops button:hover:not(:disabled) { color: var(--text-main); }
+
+.ws-pages-row-ops button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* 视图切换：自适应 / 单页 / 双页 / 多页。 */
+.ws-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 1px solid var(--card-border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-color) 60%, transparent);
+}
+
+.ws-view-btn {
+  height: 15px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ws-view-btn:hover { color: var(--text-main); }
+
+.ws-view-btn.is-active {
+  background: var(--primary-color);
+  color: #fff;
+}
+
+/* 底部吸底控制栏：纸张尺寸、页边距、缩放（参考 WPS）。
+   吸附在浏览器窗口底部（position: fixed），不随正文滚动；高度进一步压缩。 */
+.ws-pagebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 2px 10px;
+  border-top: 1px solid var(--card-border);
+  background: color-mix(in srgb, var(--bg-color) 90%, transparent);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  z-index: 30;
+}
+
+/* 底部控制栏为高密度条：覆盖全局控件最小高度，让按钮贴合各自的显式高度。 */
+.ws-pagebar button,
+.ws-pagebar select {
+  min-height: 0;
+}
+
+.ws-pagebar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-pagebar-right { margin-left: auto; }
+
+.ws-pagebar-label {
+  font-size: var(--text-2xs);
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ws-mrg { position: relative; }
+
+.ws-mrg > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.ws-mrg > summary::-webkit-details-marker { display: none; }
+
+.ws-pagebar-field {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.ws-mrg-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 5px);
+  z-index: 30;
+  min-width: 220px;
+  padding: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--bg-color);
+  box-shadow: 0 16px 40px var(--ws-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ws-mrg-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ws-mrg-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+.ws-mrg-chip:hover { color: var(--text-main); }
+
+.ws-mrg-chip.is-active {
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  color: var(--primary-color);
+}
+
+.ws-mrg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.ws-mrg-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.ws-mrg-input input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: var(--text-2xs);
+}
+
+.ws-mrg-input em { font-style: normal; color: var(--text-muted); }
+
+.ws-zoom-btn {
+  min-width: 22px;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ws-zoom-btn:hover { background: color-mix(in srgb, var(--text-main) 6%, transparent); }
+
+.ws-zoom-value {
+  min-width: 44px;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: var(--text-2xs);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ws-zoom-value:hover { background: color-mix(in srgb, var(--text-main) 6%, transparent); }
+
 .wp-shell.is-typewriter .ws-editor { max-width: 760px; margin: 0 auto; width: 100%; }
 .wp-shell.is-typewriter .ws-editor .ProseMirror > * {
   opacity: 0.38;
@@ -4258,9 +4812,10 @@
 .wp-shell.is-immersive .wp-head,
 .wp-shell.is-immersive .wp-library,
 .wp-shell.is-immersive .wp-side,
-.wp-shell.is-immersive .wp-statusbar { display: none !important; }
+.wp-shell.is-immersive .wp-statusbar,
+.wp-shell.is-immersive .wp-chapter-card { display: none !important; }
 .wp-shell.is-immersive .wp-main { max-width: 980px; margin: 0 auto; width: 100%; }
-.wp-shell.is-immersive .ws-editor { padding-top: 8vh !important; padding-bottom: 12vh !important; }
+.wp-shell.is-immersive .ws-page { padding-top: 8vh !important; padding-bottom: 12vh !important; }
 .wp-immersive-exit {
   position: fixed; right: 18px; bottom: 18px; z-index: 1400;
   padding: 7px 11px; border: 1px solid var(--card-border); border-radius: 999px;
@@ -4434,11 +4989,7 @@
 .slx-page {
   display: flex; flex-direction: column; gap: 0;
   height: calc(100vh - 150px); min-height: 640px;
-  border: 1px solid var(--card-border); border-radius: 14px; overflow: hidden;
-  background: color-mix(in srgb, var(--glass-frost-bg) 50%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
-  box-shadow: 0 14px 40px var(--ws-shadow-md), 0 1px 0 var(--ws-rim-strong) inset;
+  overflow: hidden;
   color: var(--text-main);
 }
 .slx-head {
@@ -4558,10 +5109,7 @@
   --tlx-history: var(--ws-pal-green-1);
   --tlx-transaction: var(--ws-pal-amber-15);
   display: flex; flex-direction: column; min-height: 640px; height: calc(100vh - 130px);
-  border: 1px solid var(--card-border); border-radius: 14px; overflow: hidden;
-  background: color-mix(in srgb, var(--glass-frost-bg) 48%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
-  box-shadow: 0 14px 40px var(--ws-shadow-md), 0 1px 0 var(--ws-rim-strong) inset;
+  overflow: hidden;
   color: var(--text-main);
 }
 .tlx-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 16px 22px 12px; border-bottom: 1px solid var(--card-border); background: color-mix(in srgb, var(--glass-frost-bg) 30%, transparent); }
@@ -4839,7 +5387,7 @@
 
 /* 故事树：结构切换 */
 .slx-toolbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.slx-modes { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--card-border); border-radius: 7px; }
+.slx-modes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .slx-modes button { padding: 3px 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); font-size: var(--text-2xs); cursor: pointer; white-space: nowrap; }
 .slx-modes button.is-on { background: var(--text-main); color: var(--bg-color); }
 

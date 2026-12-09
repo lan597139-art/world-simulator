@@ -4,10 +4,14 @@
  * 复用世界本体字段（名称、描述、背景、世界尺度、状态），通过
  * /api/worlds/{id} 保存，不新增冗余数据模型。
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Map } from 'lucide-react'
 import * as api from '../api/worldCreation'
 import { Btn, Card, Field, Select, TextArea, TextInput, WorldCreationPage } from '../components/world-creation/WorldCreationShell'
+import WorldExtractPanel from '../components/world/WorldExtractPanel'
+import { useExtractFill } from '../worldExtract/useExtractFill'
+import type { ExtractResult } from '../api/worldLibrary'
+import { deepClone, mergeDeep } from '../utils/deepObject'
 import '../styles/world-creation.css'
 
 const SCALES = [
@@ -37,6 +41,11 @@ export default function WorldBackgroundPage({ worldId }: { worldId: string }) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [fillDescription, setFillDescription] = useState('')
+  // 最近一次保存（或 AI 已应用）的表单基线：用于「不覆盖用户未保存内容」保护。
+  const savedFormRef = useRef<Record<string, unknown> | null>(null)
+  // 已应用的提取版本，避免同一次提取因 form 变化而重复写入。
+  const appliedExtractVersionRef = useRef(-1)
 
   const load = async () => {
     setLoading(true)
@@ -44,14 +53,16 @@ export default function WorldBackgroundPage({ worldId }: { worldId: string }) {
     try {
       const data = await api.getWorld(worldId)
       setWorld(data)
-      setForm({
+      const loadedForm = {
         name: data.name || '',
         description: data.description || '',
         background: data.background || '',
         world_scale: data.world_scale || 'city',
         status: data.status || 'draft',
         time_status: data.time_status || 'paused',
-      })
+      }
+      savedFormRef.current = deepClone(loadedForm)
+      setForm(loadedForm)
     } catch (err) {
       setError(String((err as Error).message || err))
     } finally {
@@ -61,6 +72,22 @@ export default function WorldBackgroundPage({ worldId }: { worldId: string }) {
 
   useEffect(() => { void load() }, [worldId])
 
+  const [extractResult, setExtractResult] = useState<ExtractResult | null>(null)
+
+  // 当前页面的 AI 提取结果 → 本页世界背景字段填充（不覆盖用户未保存内容）。
+  const { outcome } = useExtractFill({
+    page: 'world-background',
+    result: extractResult,
+    current: form,
+    baseline: savedFormRef.current,
+    resolvePath: (field) => (field.formKey ? field.formKey : null),
+    onPatch: (patch) => setForm((prev) => mergeDeep(prev, patch)),
+    appliedVersion: appliedExtractVersionRef,
+    onApplied: (patch) => {
+      savedFormRef.current = mergeDeep(savedFormRef.current || {}, patch)
+    },
+  })
+
   const save = async () => {
     setSaving(true)
     setError('')
@@ -68,6 +95,7 @@ export default function WorldBackgroundPage({ worldId }: { worldId: string }) {
     try {
       const result = await api.updateWorld(worldId, form)
       if (result.status === 'ok') {
+        savedFormRef.current = deepClone(form)
         setSaved(true)
         window.setTimeout(() => setSaved(false), 2200)
       }
@@ -89,6 +117,17 @@ export default function WorldBackgroundPage({ worldId }: { worldId: string }) {
       {loading && <Card><div className="wc-empty">加载中…</div></Card>}
       {!loading && (
         <>
+          <WorldExtractPanel
+            lang="zh"
+            title="世界背景 · AI 提取"
+            worldId={worldId}
+            page="world-background"
+            description={fillDescription}
+            onDescriptionChange={setFillDescription}
+            outcome={outcome}
+            onFill={setExtractResult}
+          />
+
           <Card title="世界背景">
             <Field label="世界名称">
               <TextInput value={form.name} onChange={(value) => setForm((prev) => ({ ...prev, name: value }))} />

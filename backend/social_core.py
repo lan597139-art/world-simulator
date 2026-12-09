@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Optional
 
@@ -16,12 +17,51 @@ from sqlalchemy.orm import Session
 import models
 from auth import current_user
 from database import get_db
-from user_analytics import user_analytics
+from user_analytics import user_analytics, user_level_progress
 
 router = APIRouter(tags=["social-core"])
 
 CHANNELS = {"content", "social"}
 VISIBILITIES = {"public", "friends", "private"}
+# 话题标签：正文中的 #标签 会被识别为话题，可点击筛选讨论。
+TAG_PATTERN = re.compile(r"#([\w\u4e00-\u9fff][\w\u4e00-\u9fff\-\u3000]{0,23})")
+
+
+def parse_tags(text: str | None) -> list[str]:
+    if not text:
+        return []
+    seen: list[str] = []
+    for match in TAG_PATTERN.finditer(text or ""):
+        tag = match.group(1).strip()
+        if tag and tag not in seen:
+            seen.append(tag)
+    return seen[:8]
+
+
+def _register_hashtags(db: Session, body: str, owner_id: str) -> None:
+    """发布/编辑动态时，把正文中的 #话题 归入广场话题库（M070）。
+
+    已存在的话题直接复用；不存在的自动创建，名称唯一，避免重复建库。
+    """
+    tags = parse_tags(body)
+    if not tags:
+        return
+    existing = {
+        row.name: row
+        for row in db.query(models.CommunityHashtag).filter(
+            models.CommunityHashtag.name.in_(tags)
+        ).all()
+    }
+    now = _now()
+    for name in tags:
+        row = existing.get(name)
+        if row is None:
+            db.add(models.CommunityHashtag(
+                name=name, owner_user_id=owner_id, status="active", post_count=0,
+            ))
+        else:
+            row.updated_at = now
+
 POST_LIMIT = 2000
 MESSAGE_LIMIT = 2000
 
@@ -31,7 +71,10 @@ def _now() -> datetime:
 
 
 def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    text = value.isoformat()
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def _me(request: Request, db: Session) -> models.AppUser:
@@ -70,8 +113,18 @@ def _blocked_by_me(db: Session, viewer_id: str, target_id: str) -> bool:
 
 
 def _privacy(db: Session, user_id: str) -> dict:
+    """读取用户隐私设置，合并默认值，保证可见性三态始终有值。"""
+    from settings import DEFAULT_PRIVACY
+
+    values = dict(DEFAULT_PRIVACY)
     row = db.query(models.UserSettings).filter(models.UserSettings.user_id == user_id).first()
-    return dict(row.privacy or {}) if row else {}
+    if row and isinstance(row.privacy, dict):
+        values.update({key: row.privacy[key] for key in values if key in row.privacy})
+    return values
+
+
+def _visibility(db: Session, user_id: str, key: str) -> str:
+    return str(_privacy(db, user_id).get(key) or "public")
 
 
 def _user_card(row: models.AppUser) -> dict:
@@ -111,6 +164,32 @@ def _following(db: Session, viewer_id: str, target_id: str) -> bool:
     ).first() is not None
 
 
+def _dm_permission(db: Session, user_id: str) -> str:
+    return str(_privacy(db, user_id).get("dm_permission") or "friends")
+
+
+def _can_dm(db: Session, viewer_id: str, target_id: str) -> bool:
+    """私信准入：好友恒可；否则按对方私信权限；陌生人首次私信需对方开启。"""
+    if _friendship(db, viewer_id, target_id):
+        return True
+    permission = _dm_permission(db, target_id)
+    if permission == "everyone":
+        return True
+    if permission == "followers" and _following(db, viewer_id, target_id):
+        return True
+    if _privacy(db, target_id).get("allow_stranger_dm"):
+        prior = (
+            db.query(models.DirectMessage)
+            .filter(
+                models.DirectMessage.sender_id == viewer_id,
+                models.DirectMessage.recipient_id == target_id,
+            )
+            .first()
+        )
+        return prior is None
+    return False
+
+
 def _post_json(db: Session, row: models.SocialPost, viewer_id: str) -> dict:
     author = db.query(models.AppUser).filter(models.AppUser.id == row.author_id).first()
     likes = db.query(func.count(models.SocialPostLike.id)).filter(models.SocialPostLike.post_id == row.id).scalar() or 0
@@ -123,6 +202,7 @@ def _post_json(db: Session, row: models.SocialPost, viewer_id: str) -> dict:
         "id": row.id,
         "author": _user_card(author) if author else None,
         "body": row.body or "",
+        "tags": parse_tags(row.body),
         "media_urls": row.media_urls or [],
         "channels": row.channels or [],
         "visibility": row.visibility or "public",
@@ -236,6 +316,7 @@ def create_post(payload: dict, request: Request, db: Session = Depends(get_db)):
         story_id=str(payload.get("story_id") or "")[:160] or None,
     )
     db.add(row)
+    _register_hashtags(db, row.body or "", viewer.id)
     db.commit()
     db.refresh(row)
     return _post_json(db, row, viewer.id)
@@ -263,6 +344,7 @@ def update_post(post_id: str, payload: dict, request: Request, db: Session = Dep
     if not (row.body or "").strip() and not (row.media_urls or []):
         raise HTTPException(status_code=422, detail="动态需要文字或图片")
     row.updated_at = _now()
+    _register_hashtags(db, row.body or "", viewer.id)
     db.commit()
     return _post_json(db, row, viewer.id)
 
@@ -294,6 +376,12 @@ def like_post(post_id: str, request: Request, db: Session = Depends(get_db)):
     ).first()
     if not exists:
         db.add(models.SocialPostLike(post_id=row.id, user_id=viewer.id))
+        from community_social import _notify
+
+        _notify(
+            db, row.author_id, "post_like", viewer.id, "post", row.id,
+            f"{viewer.display_name or viewer.username} 点赞了你的动态",
+        )
         db.commit()
     return _post_json(db, row, viewer.id)
 
@@ -356,6 +444,21 @@ def create_comment(post_id: str, payload: dict, request: Request, db: Session = 
             raise HTTPException(status_code=422, detail="回复目标不存在")
     comment = models.SocialPostComment(post_id=row.id, author_id=viewer.id, parent_id=parent_id, body=body)
     db.add(comment)
+    from community_social import _notify
+
+    _notify(
+        db, row.author_id, "post_comment", viewer.id, "post", row.id,
+        f"{viewer.display_name or viewer.username} 评论了你的动态", body[:400],
+    )
+    if parent_id:
+        parent = db.query(models.SocialPostComment).filter(
+            models.SocialPostComment.id == parent_id,
+        ).first()
+        if parent and parent.author_id and parent.author_id != row.author_id:
+            _notify(
+                db, parent.author_id, "post_reply", viewer.id, "post_comment", comment.id,
+                f"{viewer.display_name or viewer.username} 回复了你的评论", body[:400],
+            )
     db.commit()
     db.refresh(comment)
     return {
@@ -378,31 +481,91 @@ def delete_comment(comment_id: str, request: Request, db: Session = Depends(get_
     return {"status": "ok"}
 
 
+@router.get("/api/social/users/{user_id}/peer")
+def user_peer(user_id: str, request: Request, db: Session = Depends(get_db)):
+    """私信发起方的最小用户卡片：仅 id / 用户名 / 昵称 / 头像，供会话初始化。
+
+    该接口不做资料可见性判断，以便任意已登录用户在被允许私信时发起会话；
+    是否可发送仍由 _can_dm 在写消息时强制校验。
+    """
+    viewer = _me(request, db)
+    target = _user(db, user_id)
+    return {**_user_card(target), "is_self": viewer.id == target.id}
+
+
 @router.get("/api/social/users/{user_id}/profile")
 def user_profile(user_id: str, request: Request, db: Session = Depends(get_db)):
+    """社交资料页数据：身份、社交数量、等级称号、关系状态与可见性权限。
+
+    刻意不返回用户画像分析（阅读 / 点击 / 互动等内部经营统计）；
+    粉丝 / 关注 / 好友 / 动态 / 个人背景 / 等级的数量与名单分别按可见性放行。
+    """
+    from settings import VISIBILITY_KEYS
+
     viewer = _me(request, db)
     target = _user(db, user_id)
     privacy = _privacy(db, target.id)
     status = _friend_status(db, viewer.id, target.id)
     is_friend = status == "friends"
-    can_view = viewer.id == target.id or is_friend or bool(privacy.get("public_profile", True))
-    posts = []
-    if can_view:
+    is_self = viewer.id == target.id
+    can_view = is_self or is_friend or bool(privacy.get("public_profile", True))
+    visibility = {key: _visibility(db, target.id, key) for key in VISIBILITY_KEYS}
+
+    def count_ok(key: str) -> bool:
+        return visibility[key] in ("public", "count_only")
+
+    def list_ok(key: str) -> bool:
+        return visibility[key] == "public"
+
+    post_rows = []
+    if can_view and list_ok("post_visibility"):
         rows = db.query(models.SocialPost).filter(
             models.SocialPost.author_id == target.id
         ).order_by(models.SocialPost.created_at.desc()).limit(20).all()
-        posts = [_post_json(db, row, viewer.id) for row in rows if _can_view_post(db, row, viewer)]
-    works = []
-    if can_view:
-        for work in db.query(models.CommunityPublication).filter(
+        post_rows = [_post_json(db, row, viewer.id) for row in rows if _can_view_post(db, row, viewer)]
+
+    work_rows = []
+    if can_view and list_ok("post_visibility"):
+        work_rows = db.query(models.CommunityPublication).filter(
             models.CommunityPublication.owner_user_id == target.id,
             models.CommunityPublication.status == "published",
-        ).order_by(models.CommunityPublication.published_at.desc()).limit(12).all():
-            works.append({
-                "id": work.id, "title": work.title, "scene": work.work_type,
-                "category": work.work_type, "cover_url": work.cover or "",
-                "status": work.status,
-            })
+        ).order_by(models.CommunityPublication.published_at.desc()).limit(12).all()
+
+    posts_count = db.query(models.SocialPost).filter(
+        models.SocialPost.author_id == target.id
+    ).count()
+    works_count = db.query(models.CommunityPublication).filter(
+        models.CommunityPublication.owner_user_id == target.id,
+        models.CommunityPublication.status == "published",
+    ).count()
+    follower_count = db.query(models.CommunityFollow).filter(
+        models.CommunityFollow.followee_id == target.id
+    ).count()
+    following_count = db.query(models.CommunityFollow).filter(
+        models.CommunityFollow.follower_id == target.id
+    ).count()
+    friend_count = db.query(models.CommunityFriendship).filter(
+        or_(
+            models.CommunityFriendship.user_a_id == target.id,
+            models.CommunityFriendship.user_b_id == target.id,
+        )
+    ).count()
+
+    levels = []
+    level_visible = visibility["level_visibility"] != "hidden"
+    if level_visible:
+        progress = user_level_progress(db, target.id)
+        for key in ("creator", "follower", "activity", "activity_reward", "passive_reward"):
+            info = progress.get("levels", {}).get(key)
+            if info:
+                # 仅下发等级序号与称号，不下发积分 / 阈值 / 进度等内部数值。
+                levels.append({"key": key, "level": info.get("level"), "label": info.get("label")})
+
+    background_visible = visibility["background_visibility"] != "hidden"
+    author = _user_card(target)
+    if not background_visible:
+        author = {**author, "bio": ""}
+
     pending = db.query(models.CommunityFriendRequest).filter(
         models.CommunityFriendRequest.status == "pending",
         or_(
@@ -413,7 +576,7 @@ def user_profile(user_id: str, request: Request, db: Session = Depends(get_db)):
         ),
     ).first()
     return {
-        "user": _user_card(target),
+        "user": author,
         "friend_status": status,
         "friend_request_id": pending.id if pending else None,
         "friend_request_direction": ("outgoing" if pending.requester_id == viewer.id else "incoming") if pending else None,
@@ -423,32 +586,55 @@ def user_profile(user_id: str, request: Request, db: Session = Depends(get_db)):
         "can_view": can_view,
         "allow_friend_requests": bool(privacy.get("allow_friend_requests", True)),
         "allow_follow": bool(privacy.get("allow_follow", True)),
-        "posts": posts,
-        "works": works,
-        "stats": _profile_stats(db, target.id, viewer.id),
+        "dm_permission": _dm_permission(db, target.id),
+        "allow_stranger_dm": bool(privacy.get("allow_stranger_dm", False)),
+        "posts": post_rows,
+        "works": [
+            {
+                "id": work.id, "title": work.title, "scene": work.work_type,
+                "category": work.work_type, "cover_url": work.cover or "",
+                "status": work.status,
+            }
+            for work in work_rows
+        ],
+        "stats": {
+            "posts": posts_count if count_ok("post_visibility") else None,
+            "works": works_count if count_ok("post_visibility") else None,
+            "followers": follower_count if count_ok("follower_visibility") else None,
+            "following": following_count if count_ok("following_visibility") else None,
+            "friends": friend_count if count_ok("friend_visibility") else None,
+            "stats_hidden": True,
+        },
+        "visibility": {
+            "followers": list_ok("follower_visibility"),
+            "following": list_ok("following_visibility"),
+            "friends": list_ok("friend_visibility"),
+            "posts": list_ok("post_visibility"),
+            "background": background_visible,
+            "levels": level_visible,
+        },
+        "background": author.get("bio", ""),
+        # 等级称号：仅下发 level 与 label，不含积分 / 阈值 / 进度。
+        "levels": levels,
     }
 
 
-def _profile_stats(db: Session, user_id: str, viewer_id: str) -> dict:
-    """对外暴露的用户统计：本人始终可见完整数据，他人需用户开启 show_stats。
+@router.get("/api/social/users/{user_id}/levels")
+def user_levels_detail(user_id: str, request: Request, db: Session = Depends(get_db)):
+    """用户等级进度详情：本人 / 好友 / 公开资料用户可见。
 
-    未开启时只保留公开口径（作品、动态、粉丝、关注、好友与等级），
-    隐藏「用户画像分析」数值，并标记 stats_hidden 供前端隐藏该区块。
+    该接口保留完整进度数值，仅供个人中心等本人或授权场景使用；
+    社交资料页只消费 profile 接口下发的等级称号，不展示经验数值。
     """
-    stats = user_analytics(db, user_id)
-    if user_id == viewer_id or _privacy(db, user_id).get("show_stats", False):
-        return stats
-    return {
-        "works": stats["works"],
-        "posts": stats["posts"],
-        "followers": stats["followers"],
-        "following": stats["following"],
-        "friends": stats["friends"],
-        "creator_level": stats["creator_level"],
-        "follower_level": stats["follower_level"],
-        "activity_level": stats["activity_level"],
-        "stats_hidden": True,
-    }
+    viewer = _me(request, db)
+    target = _user(db, user_id)
+    privacy = _privacy(db, target.id)
+    can_view = viewer.id == target.id or _friendship(db, viewer.id, target.id) or bool(
+        privacy.get("public_profile", True)
+    )
+    if not can_view:
+        return {"can_view": False}
+    return {"can_view": True, **user_level_progress(db, target.id)}
 
 
 @router.get("/api/social/blocks")
@@ -535,8 +721,8 @@ def message_history(user_id: str, request: Request, db: Session = Depends(get_db
     target = _user(db, user_id)
     if blocked_between(db, viewer.id, target.id):
         raise HTTPException(status_code=403, detail="你们之间已拉黑，无法私信")
-    if not _friendship(db, viewer.id, target.id):
-        raise HTTPException(status_code=403, detail="只有好友之间可以私信")
+    if not _can_dm(db, viewer.id, target.id):
+        raise HTTPException(status_code=403, detail="对方不接受你的私信")
     rows = db.query(models.DirectMessage).filter(
         or_(
             (models.DirectMessage.sender_id == viewer.id) & (models.DirectMessage.recipient_id == target.id),
@@ -574,8 +760,8 @@ def send_message(user_id: str, payload: dict, request: Request, db: Session = De
         raise HTTPException(status_code=422, detail="不能给自己发私信")
     if blocked_between(db, viewer.id, target.id):
         raise HTTPException(status_code=403, detail="你们之间已拉黑，无法私信")
-    if not _friendship(db, viewer.id, target.id):
-        raise HTTPException(status_code=403, detail="只有好友之间可以私信")
+    if not _can_dm(db, viewer.id, target.id):
+        raise HTTPException(status_code=403, detail="对方不接受你的私信")
     body = str(payload.get("body") or "").strip()[:MESSAGE_LIMIT]
     image_url = str(payload.get("image_url") or "").strip()[:1000]
     if not body and not image_url:
@@ -605,6 +791,7 @@ HISTORY_TARGET_MODELS = {
     "work": models.CommunityPublication,
     "character": models.Character,
     "world": models.World,
+    "storyline": models.Story,
 }
 
 
@@ -635,13 +822,11 @@ def _favorite_item(db: Session, row: models.UserFavorite) -> dict | None:
 
 
 def _history_item(db: Session, row: models.ViewHistory) -> dict | None:
-    model = HISTORY_TARGET_MODELS.get(row.target_type)
-    if model is None:
+    # 剧情目标可能是 StoryProject 或 Story，统一用 _resolve_target 解析。
+    target = _resolve_target(db, row.target_type, row.target_id)
+    if target is None:
         return None
-    target = _lookup_target(db, model, row.target_id)
-    if not target:
-        return None
-    title = getattr(target, "title", "") or getattr(target, "name", "") or row.target_id
+    title = getattr(target, "title", None) or getattr(target, "name", None) or row.target_id
     return {
         "id": row.id,
         "target_type": row.target_type,
@@ -937,7 +1122,6 @@ def quad_cheer(payload: dict, request: Request, db: Session = Depends(get_db)):
         ).first()
         if not like_exists:
             db.add(models.CommunityLike(publication_id=publication.id, owner_user_id=viewer.id))
-        result["like"] = True
         fav_exists = db.query(models.CommunityFavorite).filter(
             models.CommunityFavorite.publication_id == publication.id,
             models.CommunityFavorite.owner_user_id == viewer.id,
@@ -952,10 +1136,12 @@ def quad_cheer(payload: dict, request: Request, db: Session = Depends(get_db)):
         ).first()
         if not personal_fav:
             db.add(models.UserFavorite(user_id=viewer.id, target_type="work", target_id=target_id))
+        result["like"] = True
         result["favorite"] = True
 
-    # 推荐与免费打赏：统一记录到 UserCheer，重复操作幂等。
-    for kind in ("recommend", "tip"):
+    # 推荐 / 打赏 / 点赞 / 收藏：无论目标类型，统一写入个人互动记录（UserCheer），
+    # 保证个人中心的点赞、收藏、推荐、打赏面板都能反映一键四连。重复操作幂等。
+    for kind in ("recommend", "tip", "like", "favorite"):
         exists = db.query(models.UserCheer).filter(
             models.UserCheer.user_id == viewer.id,
             models.UserCheer.target_type == target_type,
@@ -967,21 +1153,44 @@ def quad_cheer(payload: dict, request: Request, db: Session = Depends(get_db)):
                 user_id=viewer.id, target_type=target_type, target_id=target_id, kind=kind,
             ))
         result[kind] = True
-    if publication is not None:
-        # 点赞 / 收藏同样登记到 UserCheer，便于个人中心统一展示。
-        for kind in ("like", "favorite"):
-            exists = db.query(models.UserCheer).filter(
-                models.UserCheer.user_id == viewer.id,
-                models.UserCheer.target_type == target_type,
-                models.UserCheer.target_id == target_id,
-                models.UserCheer.kind == kind,
-            ).first()
-            if not exists:
-                db.add(models.UserCheer(
-                    user_id=viewer.id, target_type=target_type, target_id=target_id, kind=kind,
-                ))
     db.commit()
     return {"status": "ok", "actions": result}
+
+
+@router.post("/api/social/cheers/toggle")
+def toggle_cheer(payload: dict, request: Request, db: Session = Depends(get_db)):
+    """对任意目标类型切换单个互动动作（点赞 / 收藏 / 推荐 / 打赏）。
+
+    非公开目标（世界 / OC / 创作故事线）没有专属的点赞收藏表，统一复用
+    UserCheer 记录，与一键四连口径一致；重复切换幂等。
+    """
+    viewer = _me(request, db)
+    target_type = str(payload.get("target_type") or "").strip()
+    target_id = str(payload.get("target_id") or "").strip()
+    kind = str(payload.get("kind") or "").strip()
+    if target_type not in ("work", "character", "world", "post", "storyline") or not target_id:
+        raise HTTPException(status_code=422, detail="目标类型或 id 无效")
+    if kind not in ("like", "favorite", "recommend", "tip"):
+        raise HTTPException(status_code=422, detail="互动动作无效")
+    if not _resolve_target(db, target_type, target_id):
+        raise HTTPException(status_code=404, detail="目标内容不存在")
+
+    row = db.query(models.UserCheer).filter(
+        models.UserCheer.user_id == viewer.id,
+        models.UserCheer.target_type == target_type,
+        models.UserCheer.target_id == target_id,
+        models.UserCheer.kind == kind,
+    ).first()
+    if row is not None:
+        db.delete(row)
+        active = False
+    else:
+        db.add(models.UserCheer(
+            user_id=viewer.id, target_type=target_type, target_id=target_id, kind=kind,
+        ))
+        active = True
+    db.commit()
+    return {"status": "ok", "kind": kind, "active": active}
 
 
 @router.get("/api/social/cheers/status")
@@ -1007,3 +1216,31 @@ def cheer_status(request: Request, db: Session = Depends(get_db), target_type: s
                 models.CommunityFavorite.owner_user_id == viewer.id,
             ).first() is not None
     return {"actions": actions}
+
+
+@router.get("/api/social/me/cheers")
+def list_my_cheers(request: Request, db: Session = Depends(get_db)):
+    """我的互动记录：点赞 / 收藏 / 推荐 / 打赏。
+
+    打赏为一键四连中的免费鼓励，不消耗灵果额度，因此不在此列示灵果流水；
+    付费打赏明细统一在灵果资源中心查看。
+    """
+    viewer = _me(request, db)
+    rows = db.query(models.UserCheer).filter(
+        models.UserCheer.user_id == viewer.id,
+    ).order_by(models.UserCheer.created_at.desc()).all()
+    items = []
+    for row in rows:
+        target = _resolve_target(db, row.target_type, row.target_id)
+        title = ""
+        if target is not None:
+            title = getattr(target, "title", None) or getattr(target, "name", None) or ""
+        items.append({
+            "id": row.id,
+            "kind": row.kind,
+            "target_type": row.target_type,
+            "target_id": row.target_id,
+            "title": str(title),
+            "created_at": _iso(row.created_at),
+        })
+    return {"items": items, "total": len(items)}

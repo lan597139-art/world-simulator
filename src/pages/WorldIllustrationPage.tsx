@@ -1,13 +1,16 @@
 /**
- * 插画集：世界相关插画与概念图。
+ * 插画集：以世界为唯一归属的插画资源库。
  *
- * 以网格形式浏览，支持新增、编辑与删除；图片地址可留空。
+ * 本世界插画库只包含本世界原生插画。
+ *
+ * 已移除旧的「作品插画作用域」切换与「仅本世界插画」继承合并开关。
  */
 import { useEffect, useState } from 'react'
 import { ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import * as api from '../api/worldCreation'
 import type { WorldIllustration } from '../api/worldCreation'
 import { Btn, Card, Empty, Field, TextArea, TextInput, WorldCreationPage } from '../components/world-creation/WorldCreationShell'
+import InheritedBadge from '../components/world-creation/InheritedBadge'
 import '../styles/world-creation.css'
 
 const EMPTY_FORM = { title: '', description: '', image_url: '' }
@@ -25,7 +28,8 @@ export default function WorldIllustrationPage({ worldId }: { worldId: string }) 
     setLoading(true)
     setError('')
     try {
-      setItems(await api.listWorldIllustrations(worldId))
+      const rows = await api.listWorldIllustrations(worldId)
+      setItems(rows)
     } catch (err) {
       setError(String((err as Error).message || err))
     } finally {
@@ -85,21 +89,19 @@ export default function WorldIllustrationPage({ worldId }: { worldId: string }) 
     }
   }
 
-  const showEditor = creating || Boolean(editing)
-
   return (
     <WorldCreationPage
       title="插画集"
-      subtitle="世界相关的插画与概念图"
+      subtitle="本世界原生插画"
       icon={<ImagePlus size={16} />}
       error={error}
       onRetry={load}
     >
       <Card
         title={editing ? `编辑插画：${editing.title}` : '新增插画'}
-        aside={showEditor && <Btn onClick={cancel}>取消</Btn>}
+        aside={(creating || Boolean(editing)) && <Btn onClick={cancel}>取消</Btn>}
       >
-        {showEditor ? (
+        {(creating || Boolean(editing)) ? (
           <>
             <Field label="标题">
               <TextInput value={form.title} onChange={(value) => setForm((prev) => ({ ...prev, title: value }))} />
@@ -116,7 +118,7 @@ export default function WorldIllustrationPage({ worldId }: { worldId: string }) 
           </>
         ) : (
           <div style={{ display: 'flex', gap: 10 }}>
-            <Btn kind="primary" onClick={startCreate}><Plus size={13} /> 新增插画</Btn>
+            <Btn kind="primary" onClick={startCreate}><Plus size={13} /> 新增本世界插画</Btn>
           </div>
         )}
       </Card>
@@ -125,22 +127,33 @@ export default function WorldIllustrationPage({ worldId }: { worldId: string }) 
         {loading ? (
           <Empty text="加载中…" />
         ) : items.length === 0 ? (
-          <Empty text="还没有插画，点击上方「新增插画」开始上传。" />
+          <Empty text="还没有插画，点击上方「新增本世界插画」开始上传。" />
         ) : (
           <div className="wc-grid">
-            {items.map((item) => (
-              <div className="wc-media-card" key={item.id}>
-                {item.image_url
-                  ? <img className="wc-media" src={item.image_url} alt={item.title} />
-                  : <div className="wc-media-placeholder">暂无图片</div>}
-                <div className="wc-media-title">{item.title}</div>
-                <div className="wc-media-desc">{item.description || '暂无说明'}</div>
-                <div className="wc-media-actions">
-                  <Btn onClick={() => startEdit(item)}><Pencil size={12} /> 编辑</Btn>
-                  <Btn kind="danger" onClick={() => void remove(item)}><Trash2 size={12} /> 删除</Btn>
+            {items.map((item) => {
+              return (
+                <div className="wc-media-card" key={item.id}>
+                  {item.image_url
+                    ? <img className="wc-media" src={item.image_url} alt={item.title} />
+                    : <div className="wc-media-placeholder">暂无图片</div>}
+                  <div className="wc-media-title">{item.title}</div>
+                  <div className="wc-media-title" style={{ padding: 0, marginTop: '-4px' }}>
+                    <InheritedBadge
+                      inherited={item.inherited}
+                      inheritedFromWorldId={item.inherited_from_world_id}
+                      isOverride={item.is_override}
+                      lang={'zh'}
+                      compact
+                    />
+                  </div>
+                  <div className="wc-media-desc">{item.description || '暂无说明'}</div>
+                  <div className="wc-media-actions">
+                    <Btn onClick={() => startEdit(item)}><Pencil size={12} /> 编辑</Btn>
+                    <Btn kind="danger" onClick={() => void remove(item)}><Trash2 size={12} /> 删除</Btn>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Card>

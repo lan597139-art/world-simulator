@@ -9,22 +9,26 @@
 仅新增列与默认截止，不改动价格、库存或历史流水。
 """
 
+from datetime import timedelta
+
 from sqlalchemy import text
+
+from .util import column_exists, utcnow
 
 VERSION = "M062"
 
 
 def apply(conn):
     # 新建库时 create_all 已带该列，先探测再补充，避免重复列报错。
-    columns = {row[1] for row in conn.execute(text("PRAGMA table_info(spirit_plant_types)"))}
-    if "expires_at" not in columns:
+    if not column_exists(conn, "spirit_plant_types", "expires_at"):
         conn.execute(
-            text("ALTER TABLE spirit_plant_types ADD COLUMN expires_at DATETIME")
+            text("ALTER TABLE spirit_plant_types ADD COLUMN expires_at TIMESTAMP")
         )
     conn.execute(
         text(
             "UPDATE spirit_plant_types "
-            "SET expires_at = datetime('now', '+30 days') "
+            "SET expires_at = :cutoff "
             "WHERE key LIKE 'event_plant_%' AND expires_at IS NULL"
-        )
+        ),
+        {"cutoff": utcnow() + timedelta(days=30)},
     )

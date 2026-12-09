@@ -23,6 +23,7 @@ type Props = {
   onCreateChapter: (volumeId?: string) => void
   onRefresh: () => void
   onToast: (message: string) => void
+  onDeleteChapter?: (chapter: WritingChapter) => void
 }
 
 const ACT_LABELS: Record<StoryAct, string> = {
@@ -50,6 +51,7 @@ function SortableChapter({
   onSelect,
   onMove,
   onToast,
+  onDeleteChapter,
 }: {
   chapter: WritingChapter
   volumes: WritingVolume[]
@@ -57,6 +59,7 @@ function SortableChapter({
   onSelect: () => void
   onMove: (volumeId: string | null) => void
   onToast: (message: string) => void
+  onDeleteChapter?: (chapter: WritingChapter) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `chap:${chapter.id}`,
@@ -106,6 +109,16 @@ function SortableChapter({
           <option key={volume.id} value={volume.id}>{volume.title}</option>
         ))}
       </select>
+      {onDeleteChapter && (
+        <button
+          type="button"
+          className="vt-mini is-danger"
+          title="删除章节"
+          onClick={() => onDeleteChapter(chapter)}
+        >
+          <Trash2 size={11} />
+        </button>
+      )}
     </div>
   )
 }
@@ -123,6 +136,7 @@ function VolumeBlock({
   onRename,
   onDelete,
   onToast,
+  onDeleteChapter,
 }: {
   volume: WritingVolume
   chapters: WritingChapter[]
@@ -136,6 +150,7 @@ function VolumeBlock({
   onRename: (volume: WritingVolume) => void
   onDelete: (volume: WritingVolume) => void
   onToast: (message: string) => void
+  onDeleteChapter?: (chapter: WritingChapter) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `vol:${volume.id}`,
@@ -177,6 +192,7 @@ function VolumeBlock({
                 onSelect={() => onSelect(chapter.id)}
                 onMove={(volumeId) => onMoveChapter(chapter.id, volumeId)}
                 onToast={onToast}
+                onDeleteChapter={onDeleteChapter}
               />
             ))}
           </SortableContext>
@@ -199,6 +215,7 @@ export default function VolumeTree({
   onCreateChapter,
   onRefresh,
   onToast,
+  onDeleteChapter,
 }: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [newTitle, setNewTitle] = useState('')
@@ -348,6 +365,7 @@ export default function VolumeTree({
               onRename={(item) => void renameVolume(item)}
               onDelete={(item) => void deleteVolume(item)}
               onToast={onToast}
+              onDeleteChapter={onDeleteChapter}
             />
           ))}
           <SortableContext items={chapterIds(unfiled)} strategy={verticalListSortingStrategy}>
@@ -367,6 +385,7 @@ export default function VolumeTree({
                       onSelect={() => onSelectChapter(chapter.id)}
                       onMove={(volumeId) => void moveChapter(chapter.id, volumeId)}
                       onToast={onToast}
+                      onDeleteChapter={onDeleteChapter}
                     />
                   ))}
                 </div>

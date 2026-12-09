@@ -15,11 +15,14 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 import models
-from access import current_user_id, get_world_for_request, world_role
+from access import current_user_id, get_world_for_request, world_readable, world_role
+from creative_works import MAIN_WORLD_WORK_GROUPS, SUB_WORLD_WORK_GROUPS
 from database import get_db
+from world_inheritance import ancestor_ids
 
 router = APIRouter(prefix="/api")
 
@@ -28,7 +31,10 @@ MAP_SCALES = {"world", "region", "city", "district", "building", "other"}
 
 
 def _iso(value) -> str | None:
-    return value.isoformat() if isinstance(value, datetime) else (str(value) if value else None)
+    if isinstance(value, datetime):
+        text = value.isoformat()
+        return text if value.tzinfo else f"{text}+00:00"
+    return str(value) if value else None
 
 
 def _clip(value, limit: int) -> str:
@@ -36,7 +42,10 @@ def _clip(value, limit: int) -> str:
 
 
 def _require_read(world: models.World, user_id: str, db: Session) -> None:
-    if world_role(world, user_id, db) == "none":
+    # 官方演示世界对所有人可读，普通用户只读；这里用 world_readable 而非
+    # world_role，避免官方世界的子资源（作品 / 地图 / 插画等）对普通用户 403，
+    # 使官方演示世界的内容对普通账号真正闭环可见。
+    if not world_readable(world, user_id, db):
         raise HTTPException(status_code=403, detail="无权访问该世界")
 
 
@@ -59,7 +68,8 @@ def _map_row(row: models.WorldMap) -> dict:
     }
 
 
-def _illustration_row(row: models.WorldIllustration) -> dict:
+def _illustration_row(row: models.WorldIllustration, db: Session | None = None) -> dict:
+    """插画序列化（本世界原生插画与本地覆盖）。"""
     return {
         "id": row.id,
         "world_id": row.world_id,
@@ -69,6 +79,11 @@ def _illustration_row(row: models.WorldIllustration) -> dict:
         "sort_order": row.sort_order or 0,
         "created_at": _iso(row.created_at),
         "updated_at": _iso(row.updated_at),
+        # 多级继承（M077）：来源世界与本地覆盖来源。
+        "inherited": bool(row.inherited_from_world_id),
+        "is_override": bool(row.is_override),
+        "inherited_from_world_id": row.inherited_from_world_id,
+        "override_of_id": row.override_of_id,
     }
 
 
@@ -84,16 +99,32 @@ def _choice_row(row: models.WorldCocreationChoice) -> dict:
     }
 
 
-def _work_kind(row: models.CreativeWork, main_id: str | None) -> str:
+def _work_kind(row: models.CreativeWork, main_id: str | None, allowed_groups: set[str] | None = None) -> str:
+    """作品分组：优先使用显式存储的 work_group（M068）。
+
+    存量数据已按旧规则回填；仅当分组缺失或非法时，才回退到按分类/场景
+    与主作品判定的旧逻辑，保证历史作品仍能正确归类。传入该世界允许的
+    分组集合时，与新架构层级冲突的历史分组会被归入该世界允许的默认分组，
+    避免作品在该世界作品列表中消失。
+    """
+    group = (row.work_group or "").strip()
+    if group in ("main", "side", "fanfic", "biography"):
+        if allowed_groups and group not in allowed_groups:
+            # 历史分组与新架构冲突：优先归入副作品，否则取该世界允许的首个分组。
+            return "side" if "side" in allowed_groups else sorted(allowed_groups)[0]
+        return group
     category = row.category or ""
     if "同人" in category:
         return "fanfic"
     if "传记" in category or row.scene == "diary":
         return "biography"
-    return "main" if row.id == main_id else "side"
+    fallback = "main" if row.id == main_id else "side"
+    if allowed_groups and fallback not in allowed_groups:
+        return "side" if "side" in allowed_groups else sorted(allowed_groups)[0]
+    return fallback
 
 
-def _work_row(row: models.CreativeWork, main_id: str | None) -> dict:
+def _work_row(row: models.CreativeWork, main_id: str | None, allowed_groups: set[str] | None = None) -> dict:
     return {
         "id": row.id,
         "owner_user_id": row.owner_user_id,
@@ -101,11 +132,13 @@ def _work_row(row: models.CreativeWork, main_id: str | None) -> dict:
         "title": row.title,
         "summary": row.summary or "",
         "category": row.category or "",
+        "work_group": row.work_group or "main",
+        "tags": list(row.tags or []),
         "status": row.status or "draft",
         "cover_url": row.cover_url or "",
         "world_ids": row.world_ids or [],
         "character_ids": row.character_ids or [],
-        "work_kind": _work_kind(row, main_id),
+        "work_kind": _work_kind(row, main_id, allowed_groups),
         "created_at": _iso(row.created_at),
         "updated_at": _iso(row.updated_at),
     }
@@ -202,13 +235,20 @@ def delete_map(world_id: str, map_id: str, request: Request, db: Session = Depen
 def list_illustrations(world_id: str, request: Request, db: Session = Depends(get_db)):
     world = get_world_for_request(db, world_id, request)
     _require_read(world, current_user_id(request), db)
+    # 插画集以世界为唯一归属：仅返回本世界原生插画与本地覆盖。
     rows = (
         db.query(models.WorldIllustration)
         .filter(models.WorldIllustration.world_id == world.id)
+        .filter(
+            or_(
+                models.WorldIllustration.inherited_from_world_id.is_(None),
+                models.WorldIllustration.is_override.is_(True),
+            )
+        )
         .order_by(models.WorldIllustration.sort_order.asc(), models.WorldIllustration.created_at.desc())
         .all()
     )
-    return [_illustration_row(row) for row in rows]
+    return [_illustration_row(row, db) for row in rows]
 
 
 @router.post("/worlds/{world_id}/illustrations")
@@ -228,7 +268,7 @@ def create_illustration(world_id: str, request: Request, payload: dict, db: Sess
     db.add(row)
     db.commit()
     db.refresh(row)
-    return _illustration_row(row)
+    return _illustration_row(row, db)
 
 
 @router.patch("/worlds/{world_id}/illustrations/{illustration_id}")
@@ -255,7 +295,7 @@ def update_illustration(world_id: str, illustration_id: str, request: Request, p
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
-    return _illustration_row(row)
+    return _illustration_row(row, db)
 
 
 @router.delete("/worlds/{world_id}/illustrations/{illustration_id}")
@@ -361,8 +401,9 @@ def list_world_works(world_id: str, request: Request, db: Session = Depends(get_
         models.CreativeWork.status != "archived"
     ).order_by(models.CreativeWork.created_at.asc()).all()
     matched = [row for row in rows if world.id in (row.world_ids or [])]
+    allowed_groups = MAIN_WORLD_WORK_GROUPS if int(world.level or 0) == 0 else SUB_WORLD_WORK_GROUPS
     main_id = matched[0].id if matched else None
-    return [_work_row(row, main_id) for row in matched]
+    return [_work_row(row, main_id, allowed_groups) for row in matched]
 
 
 # ---------------------------------------------------------------------------

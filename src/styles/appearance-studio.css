@@ -88,10 +88,9 @@ html[data-glass-targets~="card"] :is(
   .glass-card, .glass-frost, .glass-panel,
   .ws-glass-surface, .cc-card, .cw-card,
   .sim-page,
-  .slx-card, .slx-canvas-wrap, .slx-node,
-  .tlx-page, .tlx-head, .tlx-controls, .tlx-canvas, .tlx-item,
+  .slx-card, .slx-node,
+  .tlx-head, .tlx-controls, .tlx-item,
   .world-data-shell, .world-data-surface, .world-data-orgs,
-  .rel-universe,
   .settings-material-card, .settings-card,
   .ct-section, .ct-toolbar,
   .cm-section, .cm-toolbar,
@@ -102,7 +101,7 @@ html[data-glass-targets~="card"] :is(
   .wb-level-nav,
   .nav-orb, .nav-orb-drawer,
   .slx-head, .slx-toolbar, .slx-library, .slx-detail, .slx-event, .slx-branch, .slx-leaf,
-  .rel-page, .slx-page,
+  .rel-page,
   .relx-canvas, .relx-panel, .relx-entity-card, .relx-legend,
   .uc-card,
   .cw-hero-stats, .cw-cover-scene, .cw-cover-status,
@@ -190,7 +189,6 @@ html[data-glass-targets~="card"] :is(
   .pw-tab.active,
   .nav-orb-item.is-active,
   .sim-view-btn.is-on,
-  .sw-stage.is-active,
   .wp-view-btn.is-on,
   .tlx-chip.is-on,
   .tlx-orient button.is-on,
@@ -487,8 +485,8 @@ html[data-text-background="true"][data-text-scopes~="body"] main :where(p, li, b
   top: 72px;
   right: 16px;
   z-index: 1501;
-  width: min(420px, calc(100vw - 24px));
-  max-height: min(790px, calc(100vh - 92px));
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -513,35 +511,16 @@ html[data-text-background="true"][data-text-scopes~="body"] main :where(p, li, b
   to { opacity: 1; transform: none; }
 }
 
-.ws-studio-head {
+.ws-studio-tabbar {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 16px 16px 13px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--text-main) 10%, transparent);
   flex: 0 0 auto;
 }
-.ws-studio-head-copy { flex: 1; min-width: 0; }
-.ws-studio-eyebrow {
-  font-size: var(--text-2xs);
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.ws-studio-title {
-  margin: 3px 0 0;
-  font-size: 17px;
-  line-height: 1.2;
-  font-weight: 650;
-  color: var(--text-main);
-}
-.ws-studio-sub {
-  margin: 5px 0 0;
-  font-size: 10.5px;
-  line-height: 1.55;
-  color: var(--text-muted);
-}
-.ws-studio-icon-btn {
+.ws-studio-close {
+  flex: 0 0 auto;
   width: 28px;
   height: 28px;
   display: grid;
@@ -769,7 +748,8 @@ html[data-text-background="true"][data-text-scopes~="body"] main :where(p, li, b
   padding: 4px;
   border-radius: 11px;
   background: color-mix(in srgb, var(--text-main) 6%, transparent);
-  margin-top: 10px;
+  flex: 1;
+  min-width: 0;
 }
 .ws-studio-tabs button {
   flex: 1;
@@ -788,7 +768,16 @@ html[data-text-background="true"][data-text-scopes~="body"] main :where(p, li, b
   box-shadow: var(--ws-shadow-sm), 0 1px 0 var(--ws-rim-strong) inset;
 }
 
-.ws-studio-tab-body { padding-top: 12px; }
+.ws-studio-tab-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 内容收窄：左右留出内边距，避免字段与滑条贴满面板宽度。 */
+  padding: 12px 20px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-main) 22%, transparent) transparent;
+}
 .ws-studio-field { margin: 0 0 12px; }
 .ws-studio-field-head {
   display: flex;
@@ -840,8 +829,9 @@ html[data-text-background="true"][data-text-scopes~="body"] main :where(p, li, b
 }
 .ws-studio-range {
   width: 100%;
+  max-width: 210px;
+  margin: 2px auto 0;
   height: 18px;
-  margin: 0;
   accent-color: var(--primary-color);
   cursor: pointer;
 }
@@ -1164,10 +1154,10 @@ html[data-glass-targets~="liquid"] .cc-scene-card::after {
 html[data-ws-pick="1"] :is(
   .cc-scene-card, .cc-card, .cw-card,
   .glass-card, .glass-frost, .glass-panel, .ws-glass-surface,
-  .tlx-page, .tlx-head, .tlx-controls, .tlx-canvas, .tlx-item,
+  .tlx-head, .tlx-controls, .tlx-item,
   .sim-page, .sim-panel, .sim-console,
-  .slx-page, .slx-card, .slx-canvas-wrap, .slx-node,
-  .events-page, .rel-page, .world-data-page, .world-data-shell, .rel-universe,
+  .slx-card, .slx-node,
+  .events-page, .rel-page, .world-data-page, .world-data-shell,
   .cc-nav-item, .sidebar-nav-item, .app-sidebar, .cc-sidebar, .app-topbar, .cc-topbar,
   .settings-card, .settings-material-card
 ) {
@@ -1189,7 +1179,7 @@ html[data-ws-pick="1"] :is(
 }
 
 /* ------------------------------------------------------------------ *
- * UNIFIED UI DESIGN STUDIO — 模块组件样式
+ * 统一 UI 设计工作室 — 模块组件样式
  * ------------------------------------------------------------------ */
 
 /* 模块标签：图标 + 名称竖排 */

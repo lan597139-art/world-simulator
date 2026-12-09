@@ -9,6 +9,7 @@ export type PageKey =
   | 'home'
   | 'user-center'
   | 'community'
+  | 'community-reader'
   | 'settings'
   | 'community-social'
   | 'spirit-economy'
@@ -34,8 +35,6 @@ export type PageKey =
   | 'world-cocreation'
   | 'world-community'
   | 'world-structure'
-  | 'archive'
-  | 'trash'
   | 'time-machine'
   | 'diary'
   | 'personas'
@@ -45,5 +44,6 @@ export type PageKey =
   | 'information-sources'
   | 'creator-assets'
   | 'works'
+  | 'user-profile'
 
 export type Lang = 'zh' | 'en'

@@ -63,6 +63,10 @@
   border: 1px solid color-mix(in srgb, var(--primary-color) 25%, var(--card-border));
 }
 .settings-toggle-list { display: grid; gap: 0; border-top: 1px solid var(--card-border); }
+.settings-section-title {
+  margin: 22px 0 2px; font-size: 11px; font-weight: 650; letter-spacing: .06em;
+  color: var(--text-muted);
+}
 .settings-toggle-row {
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
   padding: 12px 0; border-bottom: 1px solid var(--card-border);

@@ -13,7 +13,7 @@
 等级阈值当前为通用分档，属可调整的展示口径，不涉及创作者收益规则。
 """
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from models import (
@@ -55,6 +55,24 @@ TIP_LEVELS = [
     (3, '慷慨', 600),
     (4, '热忱', 1500),
     (5, '慈善', 4000),
+]
+
+# 活跃奖励等级：按「主动行为获得」的灵果累计分档（签到、任务、邀请等服务端发放）。
+ACTIVITY_REWARD_LEVELS = [
+    (1, '初获', 0),
+    (2, '勤勉', 100),
+    (3, '热忱', 400),
+    (4, '丰饶', 1200),
+    (5, '大成', 3000),
+]
+
+# 被动奖励等级：按「被动获得」的灵果累计分档（他人打赏 / 赠送）。
+PASSIVE_REWARD_LEVELS = [
+    (1, '初识', 0),
+    (2, '有缘', 100),
+    (3, '受欢迎', 500),
+    (4, '人气', 1500),
+    (5, '顶流', 4000),
 ]
 
 # 活跃等级：按参与痕迹合计分档。
@@ -122,8 +140,63 @@ def tip_level_info(amount: int) -> dict:
     return _tier(int(amount or 0), TIP_LEVELS)
 
 
+def activity_reward_level_info(total: int) -> dict:
+    return _tier(int(total or 0), ACTIVITY_REWARD_LEVELS)
+
+
+def passive_reward_level_info(total: int) -> dict:
+    return _tier(int(total or 0), PASSIVE_REWARD_LEVELS)
+
+
+def _tiers_json(levels) -> list:
+    return [{"level": level, "label": label, "threshold": threshold} for level, label, threshold in levels]
+
+
+def _active_reward_total(db: Session, user_id: str) -> tuple:
+    """主动行为获得的灵果合计与来源明细（服务端发放记录）。"""
+    rows = db.query(
+        SpiritTransaction.fruit_amount, SpiritTransaction.ref_type
+    ).filter(
+        SpiritTransaction.user_id == user_id,
+        SpiritTransaction.kind == 'reward',
+        SpiritTransaction.fruit_amount > 0,
+    ).all()
+    breakdown: dict = {}
+    total = 0
+    for amount, ref_type in rows:
+        value = int(amount or 0)
+        if value <= 0:
+            continue
+        key = str(ref_type or 'reward')
+        breakdown[key] = breakdown.get(key, 0) + value
+        total += value
+    return total, breakdown
+
+
+def _passive_reward_total(db: Session, user_id: str) -> tuple:
+    """被动获得的灵果合计与来源明细；排除自我打赏/赠送与站长调整。"""
+    rows = db.query(
+        SpiritTransaction.fruit_amount, SpiritTransaction.ref_type
+    ).filter(
+        SpiritTransaction.user_id == user_id,
+        SpiritTransaction.kind.in_(['tip', 'gift']),
+        SpiritTransaction.fruit_amount > 0,
+        SpiritTransaction.counterparty_user_id != user_id,
+    ).all()
+    breakdown: dict = {}
+    total = 0
+    for amount, ref_type in rows:
+        value = int(amount or 0)
+        if value <= 0:
+            continue
+        key = 'tip' if ref_type == 'tip' else 'gift'
+        breakdown[key] = breakdown.get(key, 0) + value
+        total += value
+    return total, breakdown
+
+
 def user_analytics(db: Session, user_id: str) -> dict:
-    """汇总用户创作与互动数据，并给出创作等级、粉丝等级。"""
+    """汇总用户创作与互动数据，并给出创作 / 关注 / 活跃 / 活跃奖励 / 被动奖励等级。"""
     published_ids = select(CommunityPublication.id).where(
         CommunityPublication.owner_user_id == user_id,
         CommunityPublication.status == 'published',
@@ -148,14 +221,18 @@ def user_analytics(db: Session, user_id: str) -> dict:
         CommunityPublication.owner_user_id == user_id,
         CommunityPublication.status == 'published',
     ).scalar() or 0
+    # 防作弊：自己对本人作品的点赞 / 收藏 / 评论不计入活跃指标，避免自我刷量。
     total_likes = db.query(func.count(CommunityLike.id)).filter(
-        CommunityLike.publication_id.in_(published_ids)
+        CommunityLike.publication_id.in_(published_ids),
+        CommunityLike.owner_user_id != user_id,
     ).scalar() or 0
     total_favorites = db.query(func.count(CommunityFavorite.id)).filter(
-        CommunityFavorite.publication_id.in_(published_ids)
+        CommunityFavorite.publication_id.in_(published_ids),
+        CommunityFavorite.owner_user_id != user_id,
     ).scalar() or 0
     total_comments = db.query(func.count(CommunityComment.id)).filter(
-        CommunityComment.publication_id.in_(published_ids)
+        CommunityComment.publication_id.in_(published_ids),
+        CommunityComment.owner_user_id != user_id,
     ).scalar() or 0
     friends = db.query(func.count(CommunityFriendship.id)).filter(
         or_(
@@ -164,10 +241,12 @@ def user_analytics(db: Session, user_id: str) -> dict:
         )
     ).scalar() or 0
     followers = db.query(func.count(CommunityFollow.id)).filter(
-        CommunityFollow.followee_id == user_id
+        CommunityFollow.followee_id == user_id,
+        CommunityFollow.follower_id != user_id,
     ).scalar() or 0
     following = db.query(func.count(CommunityFollow.id)).filter(
-        CommunityFollow.follower_id == user_id
+        CommunityFollow.follower_id == user_id,
+        CommunityFollow.followee_id != user_id,
     ).scalar() or 0
     posts = db.query(func.count(SocialPost.id)).filter(
         SocialPost.author_id == user_id
@@ -188,6 +267,26 @@ def user_analytics(db: Session, user_id: str) -> dict:
     ).all()
     tip_given = sum(abs(int(row[0])) for row in tip_rows if int(row[0]) < 0)
     tip_received = sum(int(row[0]) for row in tip_rows if int(row[0]) > 0)
+    active_reward_total, active_reward_breakdown = _active_reward_total(db, user_id)
+    passive_reward_total, passive_reward_breakdown = _passive_reward_total(db, user_id)
+
+    # 防作弊审计：被排除的自我互动量，便于透明核对指标口径。
+    self_likes = db.query(func.count(CommunityLike.id)).filter(
+        CommunityLike.publication_id.in_(published_ids),
+        CommunityLike.owner_user_id == user_id,
+    ).scalar() or 0
+    self_favorites = db.query(func.count(CommunityFavorite.id)).filter(
+        CommunityFavorite.publication_id.in_(published_ids),
+        CommunityFavorite.owner_user_id == user_id,
+    ).scalar() or 0
+    self_comments = db.query(func.count(CommunityComment.id)).filter(
+        CommunityComment.publication_id.in_(published_ids),
+        CommunityComment.owner_user_id == user_id,
+    ).scalar() or 0
+    self_follows = db.query(func.count(CommunityFollow.id)).filter(
+        CommunityFollow.follower_id == user_id,
+        CommunityFollow.followee_id == user_id,
+    ).scalar() or 0
 
     creator = creator_level_info(works, int(total_reads))
     follower = follower_level_info(int(followers))
@@ -203,6 +302,14 @@ def user_analytics(db: Session, user_id: str) -> dict:
         logins=int(login_days),
         checkins=int(checkin_count),
     )
+    activity_reward = activity_reward_level_info(active_reward_total)
+    passive_reward = passive_reward_level_info(passive_reward_total)
+    anti_cheat = {
+        'self_likes': int(self_likes),
+        'self_favorites': int(self_favorites),
+        'self_comments': int(self_comments),
+        'self_follows': int(self_follows),
+    }
     return {
         'works': int(works),
         'drafts': int(drafts),
@@ -224,6 +331,13 @@ def user_analytics(db: Session, user_id: str) -> dict:
         'activity_level': activity,
         'tip_level_given': tip_level_info(tip_given),
         'tip_level_received': tip_level_info(tip_received),
+        'active_reward_total': int(active_reward_total),
+        'passive_reward_total': int(passive_reward_total),
+        'active_reward_breakdown': active_reward_breakdown,
+        'passive_reward_breakdown': passive_reward_breakdown,
+        'activity_reward_level': activity_reward,
+        'passive_reward_level': passive_reward,
+        'anti_cheat': anti_cheat,
     }
 
 
@@ -248,10 +362,53 @@ def user_levels(db: Session, user_id: str) -> dict:
     }
 
 
+def user_level_progress(db: Session, user_id: str) -> dict:
+    """用户等级进度详情：五类等级、当前档位、阈值与指标明细、防作弊口径。"""
+    analytics = user_analytics(db, user_id)
+    creator = analytics['creator_level']
+    follower = analytics['follower_level']
+    activity = analytics['activity_level']
+    activity_reward = analytics['activity_reward_level']
+    passive_reward = analytics['passive_reward_level']
+    return {
+        'user_id': user_id,
+        'metrics': {
+            'works': analytics['works'],
+            'drafts': analytics['drafts'],
+            'total_reads': analytics['total_reads'],
+            'total_clicks': analytics['total_clicks'],
+            'total_likes': analytics['total_likes'],
+            'total_favorites': analytics['total_favorites'],
+            'total_comments': analytics['total_comments'],
+            'friends': analytics['friends'],
+            'followers': analytics['followers'],
+            'following': analytics['following'],
+            'posts': analytics['posts'],
+            'login_days': analytics['login_days'],
+            'checkin_count': analytics['checkin_count'],
+            'tip_given': analytics['tip_given'],
+            'tip_received': analytics['tip_received'],
+            'active_reward_total': analytics['active_reward_total'],
+            'passive_reward_total': analytics['passive_reward_total'],
+            'active_reward_breakdown': analytics['active_reward_breakdown'],
+            'passive_reward_breakdown': analytics['passive_reward_breakdown'],
+        },
+        'levels': {
+            'creator': {**creator, 'tiers': _tiers_json(CREATOR_LEVELS)},
+            'follower': {**follower, 'tiers': _tiers_json(FOLLOWER_LEVELS)},
+            'activity': {**activity, 'tiers': _tiers_json(ACTIVITY_LEVELS)},
+            'activity_reward': {**activity_reward, 'tiers': _tiers_json(ACTIVITY_REWARD_LEVELS)},
+            'passive_reward': {**passive_reward, 'tiers': _tiers_json(PASSIVE_REWARD_LEVELS)},
+        },
+        'anti_cheat': analytics['anti_cheat'],
+    }
+
+
 def _iso(value):
     if not value:
         return None
-    return value.isoformat(sep=" ", timespec="seconds")
+    text = value.isoformat(sep=" ", timespec="seconds")
+    return text if value.tzinfo else f"{text}+00:00"
 
 
 def user_activity_overview(db: Session, q: str = "", limit: int = 100) -> list:

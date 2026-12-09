@@ -86,6 +86,13 @@ def _bootstrap_yunbao(
     )
 
 
+def ensure_yunbao_workspace(db: Session) -> models.World:
+    """幂等创建云宝工作空间世界，保证新库首次启动即可读取。"""
+    world = _yunbao_world(db, _owner(db))
+    db.commit()
+    return world
+
+
 def ensure_yunbao_instance(db: Session, user: models.AppUser) -> models.PersonaInstance:
     """获取当前用户的云宝实例；普通用户与所有者共享定义但不共享实例。"""
     row = ensure_yunbao(db)

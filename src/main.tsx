@@ -13,9 +13,11 @@ import AuthGate from './components/AuthGate'
 import { installApiOriginBridge } from './api/config'
 import { applyAppearance, loadAppearance } from './utils/appearance'
 import { installErrorReporting } from './utils/errorReporting'
+import { registerSW } from './pwa/registerSW'
 
 installApiOriginBridge()
 installErrorReporting()
+registerSW()
 applyAppearance(loadAppearance())
 
 createRoot(document.getElementById('root')!).render(

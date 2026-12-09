@@ -32,9 +32,7 @@ import type { ProductConfig, ProductKey, ProductMatrix } from './product/types'
 import type { CreationAssetKey, CreationScene, CreationToolKey } from './pages/CreationCenterPage'
 import type { UserAssetTarget } from './pages/UserCenterPage'
 
-/* 页面级组件按需懒加载：首屏只拉取外壳与当前页，重型依赖
-   （three / 3d-force-graph / @tiptap / react-zoom-pan-pinch / @dnd-kit 等）
-   在进入对应页面时才加载，避免整站打进单个 3.85MB 包拖垮首屏。 */
+/* 页面级组件按需懒加载 */
 const WorldsPage = lazy(() => import('./pages/WorldsPage'))
 const WorldBuildingPage = lazy(() => import('./pages/WorldBuildingPage'))
 const CharacterListPage = lazy(() => import('./pages/CharacterListPage'))
@@ -55,9 +53,7 @@ const WorldIllustrationPage = lazy(() => import('./pages/WorldIllustrationPage')
 const WorldCocreationPage = lazy(() => import('./pages/WorldCocreationPage'))
 const WorldCommunityPage = lazy(() => import('./pages/WorldCommunityPage'))
 const WorldStructurePage = lazy(() => import('./pages/WorldStructurePage'))
-const ArchivePage = lazy(() => import('./pages/ArchivePage'))
 const CreatorAssetsPage = lazy(() => import('./pages/CreatorAssetsPage'))
-const TrashPage = lazy(() => import('./pages/TrashPage'))
 const JournalPage = lazy(() => import('./pages/JournalPage'))
 const TimeMachinePage = lazy(() => import('./pages/TimeMachinePage'))
 const PersonaPage = lazy(() => import('./pages/PersonaPage'))
@@ -69,7 +65,9 @@ const CreationCenterPage = lazy(() => import('./pages/CreationCenterPage'))
 const ProductWorkspaceHome = lazy(() => import('./pages/ProductWorkspaceHome'))
 const UserCenterPage = lazy(() => import('./pages/UserCenterPage'))
 const CommunityPage = lazy(() => import('./pages/CommunityPage'))
+const CommunityReaderPage = lazy(() => import('./pages/CommunityReaderPage'))
 const CommunitySocialPage = lazy(() => import('./pages/CommunitySocialPage'))
+const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const WorksPage = lazy(() => import('./pages/WorksPage'))
 const SpiritEconomyPage = lazy(() => import('./pages/SpiritEconomyPage'))
@@ -113,7 +111,7 @@ function pageLabel(key: PageKey, dict: Record<string, string>, lang: string): st
   if (lang === 'en') return PAGE_LABELS_EN[key] || dict[key] || key
   const map: Partial<Record<PageKey, string>> = {
     'user-center': '个人中心 / 个人管理',
-    community: '作品集 / 发现',
+    community: '探索',
     overview: dict.overview,
     'world-building': dict.worldBuilding,
     'world-structure': dict.worldStructure || '世界结构',
@@ -133,8 +131,6 @@ function pageLabel(key: PageKey, dict: Record<string, string>, lang: string): st
     simulation: dict.simulation,
     storyline: '故事线管理',
     writing: dict.writing,
-    'archive': '归档库',
-    'trash': '回收站',
     'creator-assets': '创作者资产库',
     works: '我的作品',
     'time-machine': '时光机',
@@ -157,27 +153,32 @@ const initialParams = new URLSearchParams(window.location.search)
 const initialWorldId = initialParams.get('world') || sessionStorage.getItem('ws.worldId') || ''
 const initialProduct = getStoredProduct()
 const hasWorkbenchLink = ['product', 'page', 'world'].some((key) => initialParams.has(key))
+const profilePathMatch = window.location.pathname.match(/^\/users\/([^/]+)\/?$/)
+const initialProfileUser = profilePathMatch ? decodeURIComponent(profilePathMatch[1]) : (initialParams.get('user') || '')
 const WORKSPACE_PRODUCTS: ProductKey[] = ['game', 'literature', 'companion', 'diary', 'yunbao']
 const CREATION_PRODUCTS: ProductKey[] = ['game', 'literature']
 const usesWorkspaceShell = (key: ProductKey) => WORKSPACE_PRODUCTS.includes(key)
-// 创作中心（游戏 / 文学）不再展示「工作区总览」，进入即落到「世界库」。
 const creationLanding = (key: ProductKey): PageKey =>
   CREATION_PRODUCTS.includes(key) ? 'world-management' : 'workspace-home'
 const fallbackProductConfig = productByKey(FALLBACK_MATRIX.products, initialProduct)
 const fallbackHome = (usesWorkspaceShell(initialProduct) ? creationLanding(initialProduct) : fallbackProductConfig.home) as PageKey
 const SIDEBAR_COLLAPSED_KEY = 'ws.sidebarCollapsed.v2'
 
-const initialPage: PageKey = hasWorkbenchLink
-  ? ((initialParams.get('page') as PageKey) || fallbackHome)
-  : 'home'
+const initialPage: PageKey = initialProfileUser
+  ? 'user-profile'
+  : hasWorkbenchLink
+    ? ((initialParams.get('page') as PageKey) || fallbackHome)
+    : 'home'
 const WORLD_FREE_PAGES: PageKey[] = [
-  'home', 'user-center', 'community', 'community-social', 'settings', 'workspace-home', 'overview', 'world-management', 'world-building', 'diary', 'archive', 'trash',
+  'home', 'user-center', 'community', 'community-reader', 'community-social', 'settings', 'workspace-home', 'overview', 'world-management', 'world-building', 'diary',
   'information-sources', 'personas', 'yunbao-seed', 'memories', 'companion-runtime', 'yunbao',
-  'creator-assets', 'works', 'spirit-economy',
+  'creator-assets', 'works', 'spirit-economy', 'user-profile',
 ]
 
+const BOTTOM_BAR_HIDDEN_PAGES: PageKey[] = ['relationships', 'world-management', 'timeline', 'storyline']
+
 function isGlobalPage(page: PageKey): boolean {
-  return page === 'home' || page === 'user-center' || page === 'community' || page === 'community-social' || page === 'spirit-economy' || page === 'settings' || page === 'creator-assets' || page === 'works'
+  return page === 'home' || page === 'user-center' || page === 'community' || page === 'community-reader' || page === 'community-social' || page === 'user-profile' || page === 'spirit-economy' || page === 'settings' || page === 'creator-assets' || page === 'works'
 }
 
 function readStoredAuthUser(): AuthUser | null {
@@ -190,8 +191,9 @@ function readStoredAuthUser(): AuthUser | null {
 }
 
 export default function App() {
-  // 全局中心页（含消费体验中心）不依赖世界上下文，直接采用 URL/初始页；
-  // 其余页面缺少世界时回到产品首页，避免空白。
+  // 👈 新增：全局控制设计工作室显隐的状态
+  const [isStudioOpen, setIsStudioOpen] = useState(false)
+
   const [activePage, setActivePage] = useState<PageKey>(
     !initialWorldId && !WORLD_FREE_PAGES.includes(initialPage) && !isGlobalPage(initialPage) ? fallbackHome : initialPage
   )
@@ -200,13 +202,19 @@ export default function App() {
     if (product === 'yunbao') sessionStorage.setItem('ws.yunbaoWorkspace', '1')
     else sessionStorage.removeItem('ws.yunbaoWorkspace')
   }, [product])
+  
+  useEffect(() => {
+    if (activePage !== 'community-reader') return
+    setReaderWorkId((prev) => prev || sessionStorage.getItem('ws.readerWork') || new URLSearchParams(window.location.search).get('work') || '')
+  }, [activePage])
+
   const [productMatrix, setProductMatrix] = useState<ProductMatrix>(FALLBACK_MATRIX)
   const [productError, setProductError] = useState('')
   const productConfig = productByKey(productMatrix.products, product)
   const navigationProductConfig = useMemo(() => navigationConfig(productConfig), [productConfig])
-  const [selectedWorldId, setSelectedWorldId] = useState<string | null>(null) // 用于建设页
+  const [selectedWorldId, setSelectedWorldId] = useState<string | null>(null)
   const [creatingWorld, setCreatingWorld] = useState(false)
-  const [worksEntryScene, setWorksEntryScene] = useState<WorkScene | null>(null)
+  const [prefillParentWorldId, setPrefillParentWorldId] = useState('')
   const [lang, setLang] = useState<Language>(() => loadLanguage())
   const dict = t[lang]
 
@@ -221,9 +229,7 @@ export default function App() {
     applyDocumentLanguage(lang)
   }, [lang])
 
-  // ✅ 核心状态：当前所在的世界
   const [currentWorldId, setCurrentWorldId] = useState<string>(initialWorldId)
-  // ✅ 核心状态：当前选中的具体作品；未选中时共创及后续工作工具导航不出现。
   const [currentWorkId, setCurrentWorkId] = useState<string>(() => sessionStorage.getItem('ws.workId') || '')
   const [focusCharacterId, setFocusCharacterId] = useState<string | null>(null)
   const [focusYunbao, setFocusYunbao] = useState(false)
@@ -236,6 +242,9 @@ export default function App() {
   const [aiAccessOpen, setAiAccessOpen] = useState(false)
   const [hasPersonalAi, setHasPersonalAi] = useState(() => hasPersonalAiKey())
   const [navStack, setNavStack] = useState<PageKey[]>([])
+  const [profileUserId, setProfileUserId] = useState<string>(initialProfileUser)
+  const [messagePeerId, setMessagePeerId] = useState<string>(initialParams.get('message') || '')
+  const profileUserIdRef = useRef<string>(initialProfileUser)
   const [authUser, setAuthUser] = useState<AuthUser | null>(readStoredAuthUser)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1' } catch { return false }
@@ -243,19 +252,14 @@ export default function App() {
   const [navAutoHidden, setNavAutoHidden] = useState(false)
   const navHiddenRef = useRef(false)
   const autoCollapseRef = useRef(false)
-  // 窄屏自动收起是否仍生效：回到宽屏时据此恢复展开，避免窄屏状态污染桌面偏好。
   const restoreOnWideRef = useRef(false)
   const contentScrollRef = useRef<HTMLDivElement>(null)
 
-  // 统一响应式断点：平板/移动端把侧边栏转为抽屉。
   const isNarrow = useIsNarrow()
   const [sidebarDrawerOpen, setSidebarDrawerOpen] = useState(false)
   const openNav = () => setSidebarDrawerOpen(true)
   const closeNav = () => setSidebarDrawerOpen(false)
 
-  /* 抽屉行为（窄屏导航）：切页自动关闭、ESC 关闭、打开时锁背景滚动、
-     打开聚焦首个导航项、关闭把焦点还给顶栏开关。
-     只由 drawerState 驱动，避免各页面各写一套关闭逻辑。 */
   useEffect(() => {
     if (!sidebarDrawerOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -276,13 +280,11 @@ export default function App() {
     }
   }, [sidebarDrawerOpen])
 
-  // 路由或产品变化后，抽屉必须收起——否则新页面会被遮在抽屉后面。
   useEffect(() => {
     setSidebarDrawerOpen(false)
   }, [activePage, product])
 
   useEffect(() => {
-    // 窄屏自动收起属于临时布局，不写入用户偏好。
     if (autoCollapseRef.current) {
       autoCollapseRef.current = false
       return
@@ -290,12 +292,10 @@ export default function App() {
     try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed ? '1' : '0') } catch { /* ignore */ }
   }, [sidebarCollapsed])
 
-  // 窄屏自动收起全局侧边栏，避免中等窗口只剩一条被裁切的主区域。
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1024px)')
     const apply = () => {
       if (!media.matches) {
-        // 回到宽屏：只撤销「窄屏自动收起」，用户手动折叠的状态保持。
         if (restoreOnWideRef.current) {
           restoreOnWideRef.current = false
           setSidebarCollapsed(false)
@@ -314,7 +314,6 @@ export default function App() {
     return () => media.removeEventListener?.('change', apply)
   }, [])
 
-  // 工作区二级导航：下滚隐藏，上滚恢复。
   useEffect(() => {
     navHiddenRef.current = false
     setNavAutoHidden(false)
@@ -362,7 +361,6 @@ export default function App() {
         if (!alive) return
         applyExperience(settings.preferences)
         if (hasStoredLanguage()) {
-          // 用户在登录页或侧边栏显式选择过语言；本地选择优先，并同步到账号。
           if (settings.preferences.language !== lang) {
             void updateSettings({ preferences: { language: lang } }).catch(() => { /* 离线保留本地 */ })
           }
@@ -392,6 +390,44 @@ export default function App() {
     if (page === current) return
     setNavStack((prev) => [...prev, current].slice(-50))
     setActivePage(page)
+  }
+
+  const [readerWorkId, setReaderWorkId] = useState('')
+  const openReader = (publicId: string) => {
+    if (!publicId) return
+    sessionStorage.setItem('ws.readerWork', publicId)
+    setReaderWorkId(publicId)
+    navigate('community-reader')
+  }
+
+  const navigateUser = (userId: string) => {
+    if (!userId) return
+    if (activePageRef.current === 'user-profile' && profileUserIdRef.current === userId) return
+    setNavStack((prev) => [...prev, activePageRef.current].slice(-50))
+    profileUserIdRef.current = userId
+    setProfileUserId(userId)
+    setActivePage('user-profile')
+    window.history.pushState({}, '', `/users/${encodeURIComponent(userId)}`)
+  }
+
+  const closeProfile = () => {
+    profileUserIdRef.current = ''
+    setProfileUserId('')
+    if (navStack.length > 0) {
+      const next = navStack[navStack.length - 1]
+      setNavStack((prev) => prev.slice(0, -1))
+      setActivePage(next)
+    } else {
+      setActivePage('community-social')
+    }
+  }
+
+  const openMessages = (userId: string) => {
+    if (!userId) return
+    setMessagePeerId(userId)
+    setNavStack((prev) => [...prev, activePageRef.current].slice(-50))
+    setActivePage('community-social')
+    window.history.pushState({}, '', `?page=community-social&message=${encodeURIComponent(userId)}`)
   }
 
   const goBack = () => {
@@ -427,15 +463,14 @@ export default function App() {
     sessionStorage.removeItem('ws.worldName')
   }
 
-  /** 世界创建/编辑统一入口：空 id 明确进入“新建”状态，避免回退到当前世界。 */
-  const openWorldBuilding = (id?: string) => {
+  const openWorldBuilding = (id?: string, prefillParentId?: string) => {
     const nextId = id || ''
     setCreatingWorld(!nextId)
     setSelectedWorldId(nextId)
+    setPrefillParentWorldId(prefillParentId || '')
     navigate('world-building')
   }
 
-  /** 保存世界后刷新列表并切换到新世界，保证顶栏、总览与列表立即看到结果。 */
   const handleWorldSaved = async (world?: { id: string; name: string; product_scene?: string | null }) => {
     let nextList: any[] = []
     try {
@@ -455,14 +490,6 @@ export default function App() {
   }
 
   const handleCreationScene = (scene: CreationScene) => {
-    if (scene === 'comic') {
-      setWorksEntryScene('comic')
-      setActivePage('works')
-      setNavStack([])
-      window.setTimeout(() => document.querySelector('.cc-page-scroll')?.scrollTo({ top: 0 }), 0)
-      return
-    }
-    setWorksEntryScene(null)
     void switchProduct(scene)
   }
 
@@ -481,38 +508,35 @@ export default function App() {
     const current = allWorldsList.find((item) => item.id === currentWorldId)
     if (currentWorldId && (!current || current.product_scene !== nextKey)) clearProductWorld()
     setActivePage(usesWorkspaceShell(nextKey) ? creationLanding(nextKey) : next.home as PageKey)
-    // 自动工作空间由下方 effect 统一创建，避免切换时重复 POST。
   }
 
   const openWorkSpace = (scene: WorkScene, worldId?: string) => {
-    if (scene === 'comic') {
-      setWorksEntryScene('comic')
-      setActivePage('works')
-      return
-    }
-    const next = productByKey(productMatrix.products, scene)
-    storeProduct(scene)
-    setProduct(scene)
+    // 仍提供入口的创作场景都属于产品键；已移除的历史场景不会走到这里。
+    const key = scene as ProductKey
+    const next = productByKey(productMatrix.products, key)
+    storeProduct(key)
+    setProduct(key)
     setProductError('')
     setNavStack([])
     setCreatingWorld(false)
     setFocusCharacterId(null)
     setFocusYunbao(false)
     const world = worldId ? allWorldsList.find((item) => item.id === worldId) : undefined
-    if (world && world.product_scene === scene) applyProductWorld(world)
-    setActivePage(usesWorkspaceShell(scene) ? creationLanding(scene) : next.home as PageKey)
+    if (world && world.product_scene === key) applyProductWorld(world)
+    setActivePage(usesWorkspaceShell(key) ? creationLanding(key) : next.home as PageKey)
     window.setTimeout(() => document.querySelector('.cc-page-scroll')?.scrollTo({ top: 0 }), 0)
   }
 
   const openWorkNarrative = (scene: WorkScene, worldId: string, page: 'storyline' | 'writing') => {
-    storeProduct(scene)
-    setProduct(scene)
+    const key = scene as ProductKey
+    storeProduct(key)
+    setProduct(key)
     setProductError('')
     setNavStack([])
     setFocusCharacterId(null)
     setFocusYunbao(false)
     const world = allWorldsList.find((item) => item.id === worldId)
-    if (world && world.product_scene === scene) applyProductWorld(world)
+    if (world) applyProductWorld(world)
     setActivePage(page)
     window.setTimeout(() => document.querySelector('.cc-page-scroll')?.scrollTo({ top: 0 }), 0)
   }
@@ -549,7 +573,6 @@ export default function App() {
       return
     }
     if (target === 'works') {
-      setWorksEntryScene(null)
       setNavStack([])
       setFocusCharacterId(null)
       setFocusYunbao(false)
@@ -607,7 +630,6 @@ export default function App() {
       openYunbao()
       return
     }
-    // 兜底：未识别的导航目标回到创作中心，绝不静默跳到无关页面。
     setNavStack([])
     setActivePage('home')
   }
@@ -619,7 +641,7 @@ export default function App() {
   const handleOpenAsset = (asset: CreationAssetKey) => {
     if (asset === 'worlds') openProductPage('game', 'world-management')
     else if (asset === 'characters') openProductPage('game', 'character-management')
-    else { setWorksEntryScene(null); setActivePage('works') }
+    else { setActivePage('works') }
   }
 
   const ensureAssetWorld = (): boolean => {
@@ -639,11 +661,9 @@ export default function App() {
       return
     }
     if (target === 'works') {
-      setWorksEntryScene(null)
       setActivePage('works')
       return
     }
-    // 人物与剧情都属于具体工作台；未选世界时先进入首个真实世界，避免被路由守卫打回世界管理。
     if (!ensureAssetWorld()) {
       openProductPage('game', 'world-management')
       return
@@ -657,7 +677,6 @@ export default function App() {
   }
 
   const openYunbao = () => {
-    // 云宝已从 AI 伴侣产品迁出，是独立的全局专业工作台。
     setFocusCharacterId(null)
     setFocusYunbao(false)
     openProductPage('yunbao', 'workspace-home')
@@ -692,7 +711,6 @@ export default function App() {
     }
   }
 
-  // 伴侣/日记产品没有世界管理：首次进入自动准备隐藏工作空间，不让用户配置世界。
   useEffect(() => {
     if (isGlobalPage(activePage) || !productConfig.auto_workspace) return
     const current = allWorldsList.find((item) => item.id === currentWorldId)
@@ -706,15 +724,6 @@ export default function App() {
     return () => { cancelled = true }
   }, [product, productConfig.auto_workspace, allWorldsList.length, activePage])
 
-  // 云宝是开发者私有工作台；非所有者不能通过 URL 进入。
-  useEffect(() => {
-    if (product !== 'yunbao' || !authUser || authUser.is_owner) return
-    setProductError('云宝工作台仅限开发者访问')
-    setProduct('game')
-    setActivePage('home')
-  }, [product, authUser])
-
-  // 产品级路由守卫：未开放模块不可通过 URL、快捷键或遗留入口直接进入。
   useEffect(() => {
     if (isGlobalPage(activePage)) return
     if (activePage === 'workspace-home' && usesWorkspaceShell(product)) {
@@ -738,12 +747,10 @@ export default function App() {
   useEffect(() => {
     if (isGlobalPage(activePage)) return
     if (productConfig.auto_workspace && !currentWorldId) {
-      // 防止空白：正在创建工作空间时显示产品首页的空状态，而不是通用世界页。
       if (activePage === 'world-management') setActivePage(usesWorkspaceShell(product) ? creationLanding(product) : productConfig.home as PageKey)
     }
   }, [product, productConfig, currentWorldId, activePage])
 
-  // 全局 AI 助手：路由切换时同步页面上下文，助手面板统一读取。
   useEffect(() => {
     setAssistantPage({
       page: activePage,
@@ -753,17 +760,37 @@ export default function App() {
     })
   }, [activePage, currentWorldId, currentWorldName, lang])
 
-  // 外观按“产品 + 页面 + 世界”独立保存；切换页面立即应用该页配置。
   useEffect(() => {
     applyAppearance(loadAppearance())
   }, [product, activePage, currentWorldId])
 
   useEffect(() => {
+    const onPop = () => {
+      const match = window.location.pathname.match(/^\/users\/([^/]+)\/?$/)
+      if (match) {
+        const id = decodeURIComponent(match[1])
+        profileUserIdRef.current = id
+        setProfileUserId(id)
+        setActivePage('user-profile')
+      } else if (activePageRef.current === 'user-profile') {
+        profileUserIdRef.current = ''
+        setProfileUserId('')
+        setActivePage('community-social')
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  useEffect(() => {
+    if (activePage === 'user-profile') {
+      if (profileUserId) window.history.replaceState(null, '', `/users/${encodeURIComponent(profileUserId)}`)
+      return
+    }
     if (activePage === 'home') {
       window.history.replaceState(null, '', window.location.pathname)
       return
     }
-    // 全局中心页（含消费体验中心）统一写 ?page=，与 isGlobalPage 同源，避免新增页面漏配。
     if (isGlobalPage(activePage)) {
       window.history.replaceState(null, '', `${window.location.pathname}?page=${activePage}`)
       return
@@ -791,7 +818,6 @@ export default function App() {
           setCurrentWorldName(found.name)
           sessionStorage.setItem('ws.worldName', found.name)
         } else {
-          // 缓存的世界已被删除：清掉失效状态，避免进入一个不存在的世界导致整页空白
           setCurrentWorldId('')
           setCurrentWorldName('')
           setCurrentWorkId('')
@@ -805,7 +831,6 @@ export default function App() {
     })
   }, [])
 
-  // ✅ 进入世界：锁定全局状态，并跳转到人物管理
   function handleEnterWorld(id: string) {
     const world = allWorldsList.find(w => w.id === id);
     if (world) {
@@ -818,7 +843,6 @@ export default function App() {
       setCurrentWorldName(world.name);
       sessionStorage.setItem('ws.worldId', id);
       sessionStorage.setItem('ws.worldName', world.name);
-      // 切换世界后作品选择失效：清空后先回到「作品」页重新选择。
       setCurrentWorkId('');
       sessionStorage.removeItem('ws.workId');
       sessionStorage.removeItem('ws.workName');
@@ -827,13 +851,34 @@ export default function App() {
     }
   }
 
-  // ✅ 选中具体作品：锁定当前工作对象，解锁共创及后续工作工具导航。
   function handleEnterWork(work: { id: string; title: string }) {
     setCurrentWorkId(work.id);
     sessionStorage.setItem('ws.workId', work.id);
   }
 
-  // ✅ 退出世界：清空状态，回到书架
+  function handleOpenWork(work: { id: string; title: string; scene: string; world_ids?: string[] }) {
+    setCurrentWorkId(work.id);
+    sessionStorage.setItem('ws.workId', work.id);
+    if (work.title) sessionStorage.setItem('ws.workName', work.title);
+    const scene = work.scene as WorkScene;
+    const linked = (work.world_ids || [])
+      .map((id) => allWorldsList.find((item) => item.id === id))
+      .find(Boolean);
+    if (linked) applyProductWorld(linked);
+    const worldId = linked ? linked.id : currentWorldId;
+    if ((scene === 'game' || scene === 'literature') && worldId) {
+      openWorkNarrative(scene, worldId, 'writing');
+      return;
+    }
+    openWorkSpace(scene, worldId);
+  }
+
+  function handleClearWork() {
+    setCurrentWorkId('');
+    sessionStorage.removeItem('ws.workId');
+    sessionStorage.removeItem('ws.workName');
+  }
+
   function handleExitWorld() {
     setCurrentWorldId("");
     setCurrentWorldName("");
@@ -852,10 +897,9 @@ export default function App() {
     'world-map': '🗺', 'world-works': '📚', 'world-illustration': '🎨',
     'world-cocreation': '🤝', 'world-community': '💬', relationships: '⛓', events: '◇',
     timeline: '⏱', simulation: '▷', storyline: '☰', writing: '▤',
-    'time-machine': '⏳', archive: '▣', trash: '♻', personas: '✦', memories: '◉',
+    'time-machine': '⏳', personas: '✦', memories: '◉',
     'companion-runtime': '◌', 'information-sources': '⌕', diary: '✎',
   }
-  // 创作中心按「选中具体作品」收口导航：未选中作品时隐藏共创与后续工作工具。
   const workGatedModules = new Set(['world-community'])
   const isCreationProduct = product === 'game' || product === 'literature'
   const navigation: { title: string; items: { key: PageKey; label: string; icon: string }[] }[] = productConfig.nav_groups
@@ -883,28 +927,39 @@ export default function App() {
   const isProductWorkspace = !isGlobalShell && usesWorkspaceShell(product)
   const isYunbaoWorkspace = isProductWorkspace && product === 'yunbao'
 
-  // 全站统一面包屑：由真实产品导航结构派生，随路由自动更新。
   const crumbs = buildBreadcrumb({ page: activePage, product, productConfig, lang })
 
-  return (
+  // 事件页仅接受 narrative / interaction / life 三种模式，其余值回落到默认 narrative。
+  const eventsMode = productConfig.modes.events
+  const eventsPageMode = eventsMode === 'narrative' || eventsMode === 'interaction' || eventsMode === 'life' ? eventsMode : undefined
+
+  return activePage === 'community-reader' ? (
+    <CommunityReaderPage
+      lang={lang}
+      workId={readerWorkId}
+      onBack={() => navigate('community')}
+      onOpenProfile={navigateUser}
+    />
+  ) : (
     <div className="app-shell" style={{ display: 'flex', height: '100vh', overflow: 'hidden', backgroundColor: 'transparent' }}>
       
       {(isGlobalShell || isProductWorkspace) && (
         <CreationCenterSidebar
           lang={lang}
           active={activePage}
+          hideBottomBar={BOTTOM_BAR_HIDDEN_PAGES.includes(activePage)}
           onNavigate={handleHomeNav}
           onToggleLang={() => changeLanguage(lang === 'zh' ? 'en' : 'zh')}
           onCollapse={() => (isNarrow ? closeNav() : setSidebarCollapsed(true))}
           collapsed={isNarrow ? false : sidebarCollapsed}
           drawerOpen={isNarrow && sidebarDrawerOpen}
           narrow={isNarrow}
-          canAccessYunbao={Boolean(authUser?.is_owner)}
           user={authUser}
           backendStatus={backendStatus}
           hasPersonalAi={hasPersonalAi}
           onOpenAi={() => setAiAccessOpen(true)}
           onOpenSettings={() => handleHomeNav('settings')}
+          onOpenStudio={() => setIsStudioOpen(true)}
           onOpenIdentity={() => handleHomeNav('identity')}
           onLogout={() => { void authLogout().then(() => window.location.reload()) }}
           onBackToProducts={isProductWorkspace ? () => handleHomeNav('home') : undefined}
@@ -975,7 +1030,6 @@ export default function App() {
               {productError && <div style={{ marginTop: 6, fontSize: 'var(--text-2xs)', color: 'var(--danger-color)', lineHeight: 1.5 }}>{productError}</div>}
             </div>
 
-            {/* 隐藏产品工作空间不允许退出；普通世界可返回书架 */}
             {currentWorldId && !productConfig.auto_workspace && (
               <div style={{ padding: '0 1rem', marginBottom: '1rem' }}>
                 <button onClick={handleExitWorld} style={{ width: '100%', padding: '10px', background: 'rgba(128,128,128,0.1)', color: 'var(--text-main)', border: '1px solid var(--card-border)', borderRadius: '8px', cursor: 'pointer', fontSize: 12, textAlign: 'left', display: 'flex', gap: '8px' }}>
@@ -1175,11 +1229,13 @@ export default function App() {
               onOpenAsset={handleOpenAsset}
               onOpenWorld={handleEnterWorld}
               onOpenLibrary={() => handleHomeNav('creator-assets')}
+              onOpenWork={handleOpenWork}
             />
           ) : activePage === 'user-center' ? (
             <UserCenterPage
               lang={lang}
               user={authUser}
+              onOpenProfile={navigateUser}
               onUserUpdated={handleUserUpdated}
               onOpenAsset={handleOpenUserAsset}
               onOpenWorks={() => handleOpenUserAsset('works')}
@@ -1194,25 +1250,37 @@ export default function App() {
               onOpenAiSettings={() => setAiAccessOpen(true)}
               onLogout={() => { void authLogout().then(() => window.location.reload()) }}
             />
+          ) : activePage === 'user-profile' ? (
+            <UserProfilePage
+              userId={profileUserId}
+              lang={lang}
+              currentUserId={authUser?.id || ''}
+              onOpenProfile={navigateUser}
+              onClose={closeProfile}
+              onOpenMessages={openMessages}
+            />
           ) : activePage === 'community-social' ? (
             <CommunitySocialPage
               lang={lang}
               currentUserId={authUser?.id}
+              onOpenProfile={navigateUser}
+              pendingMessagePeer={messagePeerId}
+              onPendingMessageConsumed={() => setMessagePeerId('')}
             />
           ) : activePage === 'community' ? (
             <CommunityPage
               lang={lang}
               user={authUser}
+              onOpenProfile={navigateUser}
               onOpenWorkbench={() => handleOpenUserAsset('works')}
               onOpenWorld={() => handleOpenUserAsset('worlds')}
               onOpenCharacters={() => handleOpenUserAsset('characters')}
-              onOpenStorylines={() => handleOpenUserAsset('storylines')}
-              onOpenIdentity={() => { setNavStack([]); setActivePage('user-center') }}
               onOpenChat={openCenterChat}
               onOpenRelationships={() => openCenterGamePage('relationships')}
               onOpenEvents={() => openCenterGamePage('events')}
               onOpenMemories={() => openProductPage('yunbao', 'memories')}
               onOpenSimulation={() => openCenterGamePage('simulation')}
+              onOpenReader={openReader}
             />
           ) : activePage === 'workspace-home' && isYunbaoWorkspace ? (
             <YunbaoOverviewPage onNavigate={(page) => navigate(page as PageKey)} />
@@ -1242,15 +1310,16 @@ export default function App() {
               readOnly={product === 'yunbao' && !!authUser && !authUser.is_owner}
               currentWorldId={currentWorldId}
               onEnterWorld={handleEnterWorld}
-              onOpenWorldBuilding={(id) => openWorldBuilding(id)}
+              onOpenWorldBuilding={(id, parentId) => openWorldBuilding(id, parentId)}
             />
           ) : activePage === 'world-building' ? (
             <WorldBuildingPage 
               lang={lang as 'zh' | 'en'} 
               worldId={creatingWorld ? '' : (selectedWorldId || currentWorldId || '')} 
               product={product}
-              onSaved={handleWorldSaved}
-              onBack={() => { setCreatingWorld(false); goBack() }} 
+              prefillParentId={creatingWorld ? prefillParentWorldId : ''}
+              onSaved={(w) => { setPrefillParentWorldId(''); return handleWorldSaved(w) }}
+              onBack={() => { setCreatingWorld(false); setPrefillParentWorldId(''); goBack() }} 
             />
           ) : activePage === 'character-management' ? (
             <CharacterListPage 
@@ -1273,7 +1342,13 @@ export default function App() {
           ) : activePage === 'world-map' ? (
             <WorldMapPage worldId={currentWorldId} />
           ) : activePage === 'world-works' ? (
-            <WorldWorksPage worldId={currentWorldId} onSelectWork={handleEnterWork} />
+            <WorldWorksPage
+              worldId={currentWorldId}
+              onSelectWork={handleEnterWork}
+              currentWorkId={currentWorkId}
+              onEnterWorkbench={handleOpenWork}
+              onClearWork={handleClearWork}
+            />
           ) : activePage === 'world-illustration' ? (
             <WorldIllustrationPage worldId={currentWorldId} />
           ) : activePage === 'world-cocreation' ? (
@@ -1281,7 +1356,10 @@ export default function App() {
           ) : activePage === 'world-community' ? (
             <WorldCommunityPage worldId={currentWorldId} />
           ) : activePage === 'world-structure' ? (
-            <WorldStructurePage worldId={currentWorldId} worldName={currentWorldName} />
+            <WorldStructurePage
+              worldId={currentWorldId}
+              worldName={currentWorldName}
+            />
           ) : activePage === 'spirit-economy' ? (
             <SpiritEconomyPage lang={lang} user={authUser} />
           ) : activePage === 'works' ? (
@@ -1290,14 +1368,9 @@ export default function App() {
               userName={authUser?.display_name || authUser?.username || ''}
               onOpenScene={openWorkSpace}
               onOpenNarrative={openWorkNarrative}
-              initialScene={worksEntryScene}
             />
           ) : activePage === 'creator-assets' ? (
             <CreatorAssetsPage worldId={currentWorldId} />
-          ) : activePage === 'archive' ? (
-            <ArchivePage />
-          ) : activePage === 'trash' ? (
-            <TrashPage />
           ) : activePage === 'time-machine' ? (
             <TimeMachinePage worldId={currentWorldId} worldName={currentWorldName} />
           ) : activePage === 'relationships' ? (
@@ -1321,7 +1394,7 @@ export default function App() {
           ) : activePage === 'information-sources' ? (
             <InformationSourcesPage worldId={currentWorldId} />
           ) : activePage === 'events' ? (
-            <EventsPage worldId={currentWorldId} mode={productConfig.modes.events} onOpenSandbox={() => navigate('multipath')} onNavigate={(page) => navigate(page as PageKey)} />
+            <EventsPage worldId={currentWorldId} mode={eventsPageMode} onOpenSandbox={() => navigate('multipath')} onNavigate={(page) => navigate(page as PageKey)} />
           ) : activePage === 'simulation' ? (
             (product === 'game' || product === 'literature') ? (
               <SimulationWritingPage
@@ -1372,15 +1445,17 @@ export default function App() {
         onSaved={() => setHasPersonalAi(hasPersonalAiKey())}
       />
       <AIAssistantPanel product={product} onNavigate={(page) => { if (page === 'personas') openYunbao(); else navigate(page as PageKey) }} onOpenYunbao={openYunbao} />
+      
       <UnifiedDesignStudio
         lang={lang}
         onLangChange={changeLanguage}
+        externalOpen={isStudioOpen}
+        onExternalClose={() => setIsStudioOpen(false)}
       />
     </div>
   )
 }
 
-/** 懒加载页面时的占位，避免切页时出现空白。 */
 function PageLoading({ label }: { label: string }) {
   return (
     <div style={{ display: 'grid', placeItems: 'center', minHeight: '56vh', color: 'var(--text-muted)', fontSize: 13, letterSpacing: '.04em' }}>
@@ -1389,7 +1464,6 @@ function PageLoading({ label }: { label: string }) {
   )
 }
 
-// ================= 01 总览页面组件 =================
 function OverviewPage({
   onNavigate, lang, dict, product, productConfig,
 }: {
