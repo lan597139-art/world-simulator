@@ -5,12 +5,18 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.py": {
-      "includeFiles": ["backend/**", "shared/**"],
+      "includeFiles": "{backend/**,shared/**}",
       "maxDuration": 60
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
