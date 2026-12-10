@@ -2,7 +2,9 @@
  * 事件 API 客户端：事件库。
  */
 
-const API_BASE = 'http://127.0.0.1:8000/api'
+import { API_ORIGIN } from './config'
+
+const API_BASE = `${API_ORIGIN}/api`
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {

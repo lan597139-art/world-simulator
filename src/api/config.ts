@@ -18,13 +18,12 @@ export const LEGACY_API_ORIGIN = 'http://127.0.0.1:8000'
  */
 export const PRODUCTION_API_ORIGIN = 'https://api.psyengine.top'
 
-const configured = (
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.PROD ? PRODUCTION_API_ORIGIN : '')
-)
+const configured = (import.meta.env.VITE_API_BASE_URL || '')
   .trim()
   .replace(/\/+$/, '')
-export const API_ORIGIN = configured || LEGACY_API_ORIGIN
+// 生产环境默认同源（前端与 /api 部署在同一个 Vercel 项目）；
+// 本地开发继续指向 127.0.0.1:8000。
+export const API_ORIGIN = configured || (import.meta.env.PROD ? '' : LEGACY_API_ORIGIN)
 
 function needsAiKey(url: string) {
   try {
@@ -104,7 +103,8 @@ function withRequestHeaders(url: string, init?: RequestInit): RequestInit | unde
 
 export function installApiOriginBridge() {
   const nativeFetch = window.fetch.bind(window)
-  const rewrite = (url: string) => (configured ? url.replace(/^http:\/\/127\.0\.0\.1:8000/, configured) : url)
+  const target = configured || (import.meta.env.PROD ? '' : LEGACY_API_ORIGIN)
+  const rewrite = (url: string) => url.replace(/^http:\/\/127\.0\.0\.1:8000/, target)
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     if (typeof input === 'string') {
       const url = rewrite(input)

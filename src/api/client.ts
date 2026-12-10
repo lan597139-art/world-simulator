@@ -1,4 +1,6 @@
-const API_BASE_URL = "http://127.0.0.1:8000";
+import { API_ORIGIN } from './config'
+
+const API_BASE_URL = API_ORIGIN
 
 export async function checkBackendHealth() {
   try {
