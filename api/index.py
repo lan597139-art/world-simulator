@@ -14,7 +14,7 @@ if BACKEND not in sys.path:
 os.environ.setdefault("WS_VERCEL", "1")
 # Vercel 函数文件系统只读，上传与临时文件只能落 /tmp；本地存储仅用于过渡。
 os.environ.setdefault("WS_UPLOAD_DIR", "/tmp/uploads")
-os.environ.setdefault("WS_STORAGE_BACKEND", "local")
+os.environ.setdefault("WS_STORAGE_BACKEND", "db")
 # 生产环境绝不启用服务端共享 Key：AI 一律 BYOK。
 os.environ.setdefault("AI_SERVER_KEY_ENABLED", "false")
 
