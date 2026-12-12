@@ -69,7 +69,9 @@ def registration_enabled() -> bool:
 
 
 def invite_required() -> bool:
-    return os.getenv("WS_INVITE_REQUIRED", "1").strip().lower() not in {"0", "false", "no", "off"}
+    # 邀请码是否强制必填。默认开放注册（不强制）；只有显式设置
+    # WS_INVITE_MANDATORY=1 时才强制要求填写邀请码。提供邀请码时仍会校验并发放奖励。
+    return os.getenv("WS_INVITE_MANDATORY", "").strip().lower() in {"1", "true", "yes"}
 
 
 def email_mode() -> str:
@@ -475,7 +477,10 @@ def register(payload: dict, db: Session = Depends(get_db)):
     email = _check_email(payload.get("email"))
     password = _check_password(payload.get("password"))
     display_name = str(payload.get("display_name") or username)[:80]
-    invite = _validate_invite(db, payload.get("invite_code") or "") if invite_required() else None
+    raw_code = str(payload.get("invite_code") or "").strip()
+    if invite_required() and not raw_code:
+        raise HTTPException(status_code=422, detail="请输入开发者邀请码")
+    invite = _validate_invite(db, raw_code) if raw_code else None
     mode = email_mode()
     if mode == "off":
         user = _create_registered_user(
