@@ -6,13 +6,15 @@ import {
   authSetup,
   authStatus,
   authVerifyRegistration,
+  authForgotPassword,
+  authResetPassword,
   type AuthStatus,
 } from '../api/auth'
 import { AUTH_USER_KEY, clearAuthToken } from '../api/authToken'
 import { updateSettings } from '../api/settings'
 import { loadLanguage, saveLanguage, applyDocumentLanguage, tr, type Lang } from '../i18n'
 
-type Phase = 'loading' | 'login' | 'register' | 'verify' | 'setup' | 'ready'
+type Phase = 'loading' | 'login' | 'register' | 'forgot' | 'verify' | 'setup' | 'ready'
 
 const input: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px',
@@ -130,6 +132,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [forgotId, setForgotId] = useState('')
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(window.location.search).get('reset') || '')
 
   const resetSecrets = () => {
     setPassword('')
@@ -177,6 +181,34 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       await authLogin({ username: username.trim(), password })
       resetSecrets()
       await enter()
+    } catch (err: any) {
+      setError(friendlyError(err))
+    } finally { setBusy(false) }
+  }
+
+  const submitForgot = async () => {
+    setError(''); setNotice('')
+    if (!forgotId.trim()) { setError(tr(lang, '请输入邮箱或用户名', 'Please enter your email or username')); return }
+    setBusy(true)
+    try {
+      await authForgotPassword(forgotId.trim())
+      setNotice(tr(lang, '如果该账号存在，重置邮件已发送；请查收邮箱。', 'If that account exists, a reset email has been sent. Check your inbox.'))
+      setPhase('login')
+    } catch (err: any) {
+      setError(friendlyError(err))
+    } finally { setBusy(false) }
+  }
+
+  const submitReset = async () => {
+    setError(''); setNotice('')
+    if (!resetToken) { setError(tr(lang, '重置链接无效', 'Invalid reset link')); return }
+    if (!validatePasswords()) return
+    setBusy(true)
+    try {
+      await authResetPassword(resetToken, password)
+      resetSecrets()
+      setResetToken('')
+      setNotice(tr(lang, '密码已重置，请用新密码登录', 'Password reset. Sign in with your new password.'))
     } catch (err: any) {
       setError(friendlyError(err))
     } finally { setBusy(false) }
@@ -267,13 +299,21 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const isSetup = phase === 'setup'
   const isRegister = phase === 'register'
   const isVerify = phase === 'verify'
-  const title = isSetup ? copy.setupTitle
-    : isVerify ? copy.verifyTitle
-      : isRegister ? copy.registerTitle : copy.loginTitle
-  const subtitle = isSetup ? copy.setupSub
-    : isVerify ? copy.verifySub
-      : isRegister ? copy.registerSub
-        : copy.loginSub
+  const isForgot = phase === 'forgot'
+  const isReset = Boolean(resetToken)
+  const isAuthForm = !isSetup && !isVerify && !isReset
+  const title = isReset ? tr(lang, '重置密码', 'Reset password')
+    : isSetup ? copy.setupTitle
+      : isVerify ? copy.verifyTitle
+        : isRegister ? copy.registerTitle
+          : isForgot ? tr(lang, '找回密码', 'Forgot password')
+            : copy.loginTitle
+  const subtitle = isReset ? tr(lang, '设置一个新密码，登录后也可随时修改。', 'Set a new password. You can change it anytime after signing in.')
+    : isSetup ? copy.setupSub
+      : isVerify ? copy.verifySub
+        : isRegister ? copy.registerSub
+          : isForgot ? tr(lang, '输入你的邮箱或用户名，我们会发送一个重置链接。', 'Enter your email or username and we will send a reset link.')
+            : copy.loginSub
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', background: 'transparent' }}>
@@ -295,7 +335,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         </div>
         <p style={{ margin: 0, fontSize: '11.5px', lineHeight: 1.7, color: 'var(--text-muted)' }}>{subtitle}</p>
 
-        {!isSetup && !isVerify && (
+        {isAuthForm && (
           <div style={{ display: 'flex', gap: '4px', padding: '3px', border: '1px solid var(--card-border)', borderRadius: '8px', background: 'rgba(128,128,128,0.06)' }}>
             <button type="button" onClick={() => { setPhase('login'); setError(''); setNotice('') }} style={{ flex: 1, padding: '7px', border: 0, borderRadius: '6px', background: phase === 'login' ? 'var(--text-main)' : 'transparent', color: phase === 'login' ? 'var(--bg-color)' : 'var(--text-muted)', fontSize: '11px', cursor: 'pointer' }}>{copy.login}</button>
             <button type="button" disabled={status?.registration_enabled === false} onClick={() => { setPhase('register'); setError(''); setNotice('') }} style={{ flex: 1, padding: '7px', border: 0, borderRadius: '6px', background: phase === 'register' ? 'var(--text-main)' : 'transparent', color: phase === 'register' ? 'var(--bg-color)' : 'var(--text-muted)', fontSize: '11px', cursor: status?.registration_enabled === false ? 'not-allowed' : 'pointer', opacity: status?.registration_enabled === false ? 0.45 : 1 }}>{copy.register}</button>
@@ -321,7 +361,18 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           </>
         )}
 
-        {!isVerify && (
+        {isReset && (
+          <>
+            <div><span style={label}>{tr(lang, '新密码', 'New password')}</span><input value={password} onChange={(e) => setPassword(e.target.value)} placeholder={copy.passwordHint} type="password" autoComplete="new-password" style={input} onKeyDown={(e) => { if (e.key === 'Enter') void submitReset() }} /></div>
+            <div><span style={label}>{copy.confirmPassword}</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={copy.confirmHint} type="password" autoComplete="new-password" style={input} onKeyDown={(e) => { if (e.key === 'Enter') void submitReset() }} /></div>
+          </>
+        )}
+
+        {isForgot && (
+          <div><span style={label}>{copy.usernameOrEmail}</span><input value={forgotId} onChange={(e) => setForgotId(e.target.value)} placeholder={copy.usernameOrEmail} autoComplete="email" style={input} onKeyDown={(e) => { if (e.key === 'Enter') void submitForgot() }} /></div>
+        )}
+
+        {!isVerify && !isReset && !isForgot && (
           <>
             {phase === 'login' && <div><span style={label}>{copy.usernameOrEmail}</span><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={copy.usernameOrEmail} autoComplete="username" style={input} onKeyDown={(e) => { if (e.key === 'Enter') void submitLogin() }} /></div>}
             <div><span style={label}>{copy.password}</span><input value={password} onChange={(e) => setPassword(e.target.value)} placeholder={isSetup || isRegister ? copy.passwordHint : copy.password} type="password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} style={input} onKeyDown={(e) => { if (e.key === 'Enter') void (isSetup ? submitSetup() : isRegister ? submitRegister() : submitLogin()) }} /></div>
@@ -347,11 +398,18 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         {notice && <div style={{ fontSize: '11px', color: 'var(--text-main)', lineHeight: 1.6 }}>{notice}</div>}
         {error && <div style={{ fontSize: '11px', color: 'var(--danger-color)', lineHeight: 1.6 }}>{error}</div>}
 
-        <button type="button" disabled={busy || (isVerify ? !verificationCode.trim() : isSetup || isRegister ? !username.trim() || !email.trim() && isRegister : !username.trim() || !password)}
-          onClick={() => void (isVerify ? submitVerify() : isSetup ? submitSetup() : isRegister ? submitRegister() : submitLogin())}
+        <button type="button" disabled={busy}
+          onClick={() => void (isVerify ? submitVerify() : isReset ? submitReset() : isSetup ? submitSetup() : isRegister ? submitRegister() : isForgot ? submitForgot() : submitLogin())}
           style={{ ...primaryButton, opacity: busy ? 0.6 : 1, cursor: busy ? 'wait' : 'pointer' }}>
-          {busy ? copy.processing : isVerify ? copy.completeRegistration : isSetup ? copy.initialize : isRegister ? copy.submitRegistration : copy.login}
+          {busy ? copy.processing : isVerify ? copy.completeRegistration : isReset ? tr(lang, '重置密码', 'Reset password') : isSetup ? copy.initialize : isRegister ? copy.submitRegistration : isForgot ? tr(lang, '发送重置邮件', 'Send reset email') : copy.login}
         </button>
+
+        {!isReset && isForgot && (
+          <button type="button" style={linkButton} onClick={() => { setPhase('login'); setError(''); setNotice('') }}>{tr(lang, '← 返回登录', '← Back to login')}</button>
+        )}
+        {isAuthForm && !isRegister && !isForgot && (
+          <button type="button" style={linkButton} onClick={() => { setPhase('forgot'); setError(''); setNotice('') }}>{tr(lang, '忘记密码？', 'Forgot password?')}</button>
+        )}
 
         {!isSetup && !isVerify && status?.registration_enabled === false && (
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', lineHeight: 1.6 }}>{copy.registrationClosed}</div>

@@ -139,6 +139,18 @@ class MediaBlob(Base):
     created_at = Column(DateTime, default=_now)
 
 
+class PasswordReset(Base):
+    """邮箱找回密码的一次性令牌。"""
+
+    __tablename__ = "password_resets"
+
+    token_hash = Column(String, primary_key=True)
+    user_id = Column(String, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=_now)
+
+
 class World(Base):
     __tablename__ = "worlds"
 

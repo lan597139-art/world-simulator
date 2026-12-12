@@ -41,6 +41,8 @@ PUBLIC_PATHS = {
     "/api/auth/register",
     "/api/auth/register/verify",
     "/api/auth/register/resend",
+    "/api/auth/forgot-password",
+    "/api/auth/reset-password",
     "/api/settings/about",
     "/api/creator-assets/public",
 }
@@ -611,6 +613,103 @@ def update_profile(payload: dict, request: Request, db: Session = Depends(get_db
     db.commit()
     db.refresh(user)
     return _row(user)
+
+
+RESET_MINUTES = 30
+
+
+def _public_url() -> str:
+    return os.getenv("WS_PUBLIC_URL", "https://world-simulator-elht.vercel.app").rstrip("/")
+
+
+def _send_reset_email(to: str, token: str) -> None:
+    mode = email_mode()
+    link = f"{_public_url()}/?reset={token}"
+    if mode == "off":
+        raise HTTPException(status_code=503, detail="邮件服务未配置，无法发送重置邮件")
+    if mode == "dev":
+        logger.warning("[auth-dev] password reset link for %s: %s", to, link)
+        print(f"[auth-dev] password reset link for {to}: {link}", flush=True)
+        return
+    host = os.getenv("WS_SMTP_HOST", "").strip()
+    sender = os.getenv("WS_SMTP_FROM", "").strip()
+    if not host or not sender:
+        raise HTTPException(status_code=503, detail="邮件服务未配置，请联系开发者")
+    port = int(os.getenv("WS_SMTP_PORT", "587"))
+    username = os.getenv("WS_SMTP_USER", "").strip()
+    password = os.getenv("WS_SMTP_PASSWORD", "")
+    use_ssl = os.getenv("WS_SMTP_SSL", "").strip().lower() in {"1", "true", "yes"}
+    use_tls = os.getenv("WS_SMTP_TLS", "1").strip().lower() in {"1", "true", "yes"}
+    message = EmailMessage()
+    message["Subject"] = "世界模拟器 · 重置密码"
+    message["From"] = sender
+    message["To"] = to
+    message.set_content(
+        f"我们收到了重置密码的请求。\n"
+        f"点击以下链接重置密码（{RESET_MINUTES} 分钟内有效）：\n{link}\n\n"
+        "如果无法点击，请复制链接到浏览器打开。\n"
+        "如果不是你本人操作，请忽略这封邮件。"
+    )
+    try:
+        smtp = smtplib.SMTP_SSL(host, port, timeout=15) if use_ssl else smtplib.SMTP(host, port, timeout=15)
+        with smtp:
+            if not use_ssl and use_tls:
+                smtp.starttls()
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+    except Exception:
+        logger.exception("failed to send reset email to %s", to)
+        raise HTTPException(status_code=502, detail="重置邮件发送失败，请稍后重试")
+
+
+@router.post("/api/auth/forgot-password")
+def forgot_password(payload: dict, db: Session = Depends(get_db)):
+    """按邮箱或用户名发送一次性重置链接；对外一律返回同一条消息。"""
+    identifier = str(payload.get("identifier") or payload.get("email") or "").strip()
+    if not identifier:
+        raise HTTPException(status_code=422, detail="请输入邮箱或用户名")
+    user = db.query(models.AppUser).filter(
+        or_(models.AppUser.email == identifier.lower(), models.AppUser.username == identifier)
+    ).first()
+    if user and user.email:
+        token = secrets.token_urlsafe(24)
+        db.add(models.PasswordReset(
+            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            user_id=user.id,
+            expires_at=datetime.utcnow() + timedelta(minutes=RESET_MINUTES),
+        ))
+        db.commit()
+        _send_reset_email(user.email, token)
+    return {"status": "ok"}
+
+
+@router.post("/api/auth/reset-password")
+def reset_password(payload: dict, db: Session = Depends(get_db)):
+    token = str(payload.get("token") or "").strip()
+    new = str(payload.get("password") or "")
+    if not token:
+        raise HTTPException(status_code=422, detail="重置链接无效")
+    if len(new) < 8:
+        raise HTTPException(status_code=422, detail="密码至少 8 个字符")
+    if len(new) > 200:
+        raise HTTPException(status_code=422, detail="密码过长")
+    record = db.query(models.PasswordReset).filter(
+        models.PasswordReset.token_hash == hashlib.sha256(token.encode()).hexdigest()
+    ).first()
+    if not record or record.used or record.expires_at <= datetime.utcnow():
+        raise HTTPException(status_code=400, detail="重置链接无效或已过期")
+    user = db.get(models.AppUser, record.user_id)
+    if not user:
+        raise HTTPException(status_code=400, detail="重置链接无效")
+    user.password_hash = hash_password(new)
+    user.updated_at = datetime.utcnow()
+    record.used = True
+    db.query(models.AuthSession).filter(models.AuthSession.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.commit()
+    return {"status": "ok", "message": "密码已重置，请用新密码登录"}
 
 
 @router.post("/api/auth/change-password")

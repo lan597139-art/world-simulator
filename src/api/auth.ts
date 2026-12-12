@@ -119,6 +119,18 @@ export async function authResendRegistration(registrationId: string) {
   })
 }
 
+export async function authForgotPassword(identifier: string) {
+  return request<{ status: string }>('/auth/forgot-password', {
+    method: 'POST', body: JSON.stringify({ identifier }),
+  })
+}
+
+export async function authResetPassword(token: string, password: string) {
+  return request<{ status: string; message: string }>('/auth/reset-password', {
+    method: 'POST', body: JSON.stringify({ token, password }),
+  })
+}
+
 export async function authLogout() {
   try { await request<{ status: string }>('/auth/logout', { method: 'POST', body: '{}' }) } catch { /* clear anyway */ }
   localStorage.removeItem(AUTH_TOKEN_KEY)
