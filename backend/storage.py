@@ -18,7 +18,7 @@ LOCAL_PREFIX = "/uploads/creator_assets"
 
 def backend_name() -> str:
     explicit = os.getenv("WS_STORAGE_BACKEND", "").strip().lower()
-    if explicit in {"local", "s3"}:
+    if explicit in {"local", "s3", "db"}:
         return explicit
     return "s3" if os.getenv("WS_S3_BUCKET", "").strip() else "local"
 
@@ -72,6 +72,30 @@ def save(key: str, data: bytes, content_type: str = "") -> dict:
             "storage": "s3",
             "storage_key": object_key,
         }
+    if backend_name() == "db":
+        from database import SessionLocal
+        from models import MediaBlob
+
+        with SessionLocal() as session:
+            blob = session.get(MediaBlob, key)
+            if blob is None:
+                session.add(
+                    MediaBlob(
+                        key=key,
+                        content_type=content_type or "application/octet-stream",
+                        data=data,
+                    )
+                )
+            else:
+                blob.data = data
+                if content_type:
+                    blob.content_type = content_type
+            session.commit()
+        return {
+            "file_url": f"{LOCAL_PREFIX}/{key}",
+            "storage": "db",
+            "storage_key": key,
+        }
     path = upload_root() / "creator_assets" / key
     path.write_bytes(data)
     return {
@@ -87,6 +111,16 @@ def delete(file_url: str) -> None:
         return
     if file_url.startswith(LOCAL_PREFIX + "/"):
         name = Path(file_url).name
+        if backend_name() == "db":
+            from database import SessionLocal
+            from models import MediaBlob
+
+            with SessionLocal() as session:
+                blob = session.get(MediaBlob, name)
+                if blob is not None:
+                    session.delete(blob)
+                    session.commit()
+            return
         path = upload_root() / "creator_assets" / name
         if path.exists():
             path.unlink()

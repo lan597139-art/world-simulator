@@ -74,7 +74,7 @@ from supplement_demo import seed_supplement_demo
 from storyline import router as storyline_router
 from chat import router as chat_router
 from creator_assets import router as creator_assets_router
-from storage import upload_root
+from storage import upload_root, backend_name
 from platform_tools import router as platform_tools_router
 from moderation import router as moderation_router
 from observability import router as observability_router
@@ -99,7 +99,24 @@ if IS_SQLITE:
     run_migrations()
 
 app = FastAPI(title="世界模拟器 API", version="1.1.0")
-app.mount("/uploads", StaticFiles(directory=str(upload_root())), name="uploads")
+if backend_name() == "db":
+    # 受限环境（如无持久盘、无对象存储）把文件二进制存 PostgreSQL，按 key 读出。
+    from fastapi import Response
+
+    from database import SessionLocal
+    from models import MediaBlob
+
+    @app.get("/uploads/creator_assets/{path:path}")
+    def _media_blob(path: str):
+        key = path.split("/", 1)[0]
+        with SessionLocal() as session:
+            blob = session.get(MediaBlob, key)
+        if blob is None:
+            return Response(status_code=404)
+        return Response(content=blob.data, media_type=blob.content_type or "application/octet-stream")
+
+else:
+    app.mount("/uploads", StaticFiles(directory=str(upload_root())), name="uploads")
 
 _default_origins = [
     "http://localhost:5173",

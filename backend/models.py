@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     Float,
     Integer,
+    LargeBinary,
     ForeignKey,
     Index,
     UniqueConstraint,
@@ -125,6 +126,17 @@ class PendingRegistration(Base):
 
 # 世界与父世界的关系类型（M072 平行世界关系）。
 WORLD_RELATION_TYPES = ("main", "alternate", "fanfic", "derivative")
+
+
+class MediaBlob(Base):
+    """DB 存储后端：把上传文件二进制存进 PostgreSQL（无对象存储的受限环境）。"""
+
+    __tablename__ = "media_blobs"
+
+    key = Column(String, primary_key=True)
+    content_type = Column(String, default="application/octet-stream")
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime, default=_now)
 
 
 class World(Base):
