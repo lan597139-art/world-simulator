@@ -3,11 +3,33 @@ import { getCharacterRuntime, updateCharacterRuntime, type CharacterLayer, type 
 import { API_ORIGIN } from '../api/config'
 import { recordMediaAsset, resolveMediaUrl, uploadMedia } from '../api/media'
 import WorldExtractPanel from '../components/world/WorldExtractPanel'
+import CharacterBasicProfile from '../components/character/CharacterBasicProfile'
+import CharacterEngineProfile from '../components/character/CharacterEngineProfile'
+import CharacterSandboxProfile from '../components/character/CharacterSandboxProfile'
+import CharacterMechanismProfile from '../components/character/CharacterMechanismProfile'
 import { useExtractFill } from '../worldExtract/useExtractFill'
 import { useExtractCatalog } from '../worldExtract/catalog'
 import { combineOutcomes } from '../worldExtract/apply'
 import type { ExtractResult } from '../api/worldLibrary'
-import { deepClone, mergeDeep, isEmptyValue } from '../utils/deepObject'
+import { BASIC_PROFILE_EMPTY, normalizeBasicProfile } from '../character/basicProfile'
+import {
+  createInitialDominance,
+  createInitialEngineProfile,
+  normalizeDominance,
+  normalizeEngineProfile,
+} from '../character/engineProfile'
+import {
+  createInitialSandboxData,
+  normalizeSandboxData,
+} from '../character/sandboxProfile'
+import {
+  createInitialMechanismData,
+  normalizeMechanismData,
+  MECHANISM_LAYER_MAP,
+  MECHANISM_LAYER_IDS_BY_LENGTH,
+  type MechanismLayerId,
+} from '../character/mechanismProfile'
+import { deepClone, mergeDeep, isEmptyValue, setByPath } from '../utils/deepObject'
 import '../styles/character-media.css'
 // ================= 基础表单组件 =================
 function TextField({ label, value, onChange, placeholder }: { label: string, value: string, onChange: (v: string) => void, placeholder?: string }) {
@@ -110,140 +132,6 @@ const ENGINE_LABELS: Record<string, string> = {
   T: '超越 / 意义',
 }
 
-const OVTDE_META = {
-  V: { label: '锚定 (Validation)', desc: '安全、归属、持续承载' },
-  O: { label: '秩序 (Order)', desc: '可控、规则、闭环' },
-  D: { label: '动能 (Dynamics)', desc: '突破、推进、跃迁' },
-  E: { label: '扩张 (Expansion)', desc: '机会、资源、自由度' },
-  T: { label: '超越 (Transcendence)', desc: '规律、真相、意义' }
-}
-
-const INITIAL_ENGINE_STATE = { val: 50, definition: '', desire: '', threat: '', resources: '', needs: '', impact: '', behavior: '', over: '', under: '', custom: '' }
-
-const L_LAYERS_META = [
-  { id: 'L0', name: '环境层', role: '外部规则、压强与阻力', duty: '提供压强、阻力和中断优先级。不是背景，是做功的边界。', rules: '物理极限、社会共识、法律、阶级惯性不可商量；逆着 L0 做功损耗剧增。', structures: '外部压强、不可改变的限制。', specificFields: [{ key: 'physEnv', label: '物理环境' }, { key: 'socialEnv', label: '社会环境' }, { key: 'legalConstraints', label: '法律与制度约束' }, { key: 'classLimits', label: '阶级与行业限制' }, { key: 'externalPressure', label: '外部压强' }, { key: 'mainResistance', label: '主要阻力' }, { key: 'conditions', label: '可借势、避让或换位的条件' }] },
-  { id: 'L1', name: '势能层', role: '系统唯一的通用燃料池', duty: '提供生存与高级算力的能量，思考、忍痛、社交共用一个池子。', rules: '生存维护耗能多，高阶思维先停机。', structures: '浅层生理电量、深层核心势能。', specificFields: [{ key: 'shallowEnergy', label: '浅层生理电量' }, { key: 'deepEnergy', label: '深层核心势能' }, { key: 'autoPilot', label: '低能自动驾驶模式' }, { key: 'highEngagement', label: '高投入模式' }, { key: 'energyConsumption', label: '能量消耗表现' }, { key: 'energyRecovery', label: '能量恢复方式' }] },
-  { id: 'L2', name: '硬件层', role: '身体与神经的承载极限', duty: '决定吞吐和精度。软件修不好过热的硬件。', rules: '睡眠是唯一的全面清理；情绪是硬件读数。', structures: '身体承载、神经承载、感官敏感。', specificFields: [{ key: 'bodyLoad', label: '身体承载能力' }, { key: 'neuroLoad', label: '神经承载能力' }, { key: 'sensorySensitivity', label: '感官敏感情况' }, { key: 'overload', label: '过载表现' }, { key: 'l2Crash', label: 'L2 先崩的表现' }, { key: 'l3Crash', label: 'L3 先崩的表现' }, { key: 'bodyRecovery', label: '身体恢复方式' }] },
-  { id: 'L2.5', name: '防御层', role: '信号预渲染与防御反应', duty: '位于 L2 与 L3 之间，信号进入 L3 之前先做预渲染。', rules: '防御有预设方向（内/外归因），有代价。', structures: '内归因、外归因、防御机制类型。', specificFields: [{ key: 'internalAttribution', label: '内归因（自我审判）' }, { key: 'externalAttribution', label: '外归因（环境审判）' }, { key: 'defenseTypes', label: '防御机制类型' }, { key: 'triggerSignals', label: '防御触发信号' }, { key: 'misrendering', label: '信号误渲染表现' }, { key: 'defenseCost', label: '防御产生的代价' }, { key: 'releaseConditions', label: '防御解除条件' }] },
-  { id: 'L3', name: '算力层', role: '审计、拆解、调度与路径选择', duty: '中央调度。把 L5 脚本转译成可执行动作。', rules: '快路径省电，慢路径耗能；受控悬置合法，空转是故障。', structures: '快慢路径、悬置、空转、内耗。', specificFields: [{ key: 'fastPath', label: '快路径' }, { key: 'slowPath', label: '慢路径' }, { key: 'suspension', label: '受控悬置' }, { key: 'spinning', label: '空转故障' }, { key: 'entanglement', label: '纠结' }, { key: 'rectification', label: '单向整流' }, { key: 'internalFriction', label: '内耗表现' }, { key: 'meaningCutoff', label: '意义断供' }, { key: 'workspaceOverflow', label: '工作台溢出' }, { key: 'handling', label: '处理方式' }] },
-  { id: 'L4', name: '执行层', role: '与现实接触并产生实际位移', duty: '系统与现实碰撞的唯一接触面。', rules: '没有通过 L4 输出的，一律记为未发生。', structures: '维持、位移、绑定、单调。', specificFields: [{ key: 'maintenance', label: '维持表现' }, { key: 'displacement', label: '位移表现' }, { key: 'binding', label: '绑定表现' }, { key: 'monotony', label: '单调表现' }, { key: 'executionResistance', label: '执行阻力' }, { key: 'failureSignals', label: '执行失败信号' }, { key: 'actualAction', label: '人物实际行动案例' }] },
-  { id: 'L5', name: '脚本层', role: '历史沉积与预制行为脚本', duty: '时间维度上的历史沉积，只存不做功。', rules: '一切来自 L5 的行为，实为 L3 为省电调用的预制脚本。', structures: '历史资产、人格索引、废渣残留、不可访问部分。', specificFields: [{ key: 'historicalAssets', label: '历史资产' }, { key: 'personaIndex', label: '人格索引' }, { key: 'wasteResidue', label: '废渣残留' }, { key: 'inaccessible', label: '不可访问部分' }, { key: 'oldScript', label: '旧脚本内容' }, { key: 'oldScriptTrigger', label: '旧脚本触发条件' }, { key: 'isScriptValid', label: '当前是否仍然有效' }, { key: 'scriptImpact', label: '对当前行为的影响' }] },
-  { id: 'L6', name: '主权层', role: '身份边界、放行与否决', duty: '最高权限，不产生内容，只输出裁决。', rules: '只输出放行或否决，KPI 是身份不丢失。', structures: '硬主权、软主权、辐射主权。', specificFields: [{ key: 'hardSovereignty', label: '硬主权（排他）' }, { key: 'softSovereignty', label: '软主权（准入）' }, { key: 'radiantSovereignty', label: '辐射主权（覆盖）' }, { key: 'consistencyAudit', label: '自洽审计' }, { key: 'boundaryAudit', label: '边界审计' }, { key: 'energyAudit', label: '能量审计' }, { key: 'timelinessAudit', label: '时效审计' }, { key: 'passConditions', label: '放行条件' }, { key: 'vetoConditions', label: '否决条件' }, { key: 'failureManifestation', label: '主权失效表现' }] },
-  { id: 'L7', name: '裁剪层', role: '连接切断与最后一道断路器', duty: '物理断路器，最后手段，不可回滚。', rules: '只因结构性危险启动，不因痛苦启动。', structures: '主权穿透、能量出血、非自洽运行、执行失效。', specificFields: [{ key: 'triggerBackground', label: '触发背景' }, { key: 'cutConnection', label: '被裁剪的连接方式' }, { key: 'auditRecord', label: '裁剪前的审计记录' }, { key: 'postCutState', label: '裁剪后的状态' }, { key: 'feedback', label: '裁剪有效性反馈' }] }
-]
-
-/** 机制层 id，按长度降序，确保 `L2.5` 先于 `L2` 被匹配。 */
-const MECHANISM_LAYER_IDS = L_LAYERS_META.map((layer) => layer.id).sort((a, b) => b.length - a.length)
-
-const SANDBOX_META = [
-  {
-    id: 'PN', name: '物理底盘', sub: '生理叙事', coreQuestion: '人物有没有足够的现实资源活下去，并且活得踏实？',
-    theory: '人物作为生物体存在的物质基础，包括作息、饮食、睡眠、居所、金钱、现金流和现实资源。',
-    stable: '物理底盘健康、稳固。现金流与现实资源处于可控状态，生活空间有序，为高级算力输出提供生物学防护基础。',
-    overload: '持续疲惫、身体报警、资源紧张、生活空间失控。对额外消耗变得敏感、易怒和抗拒。',
-    fields: [
-      { key: 'basicResources', label: '基本生活资源', type: 'text', placeholder: '居所、饮食、衣物、交通、其他' },
-      { key: 'bodyRoutine', label: '身体与作息', type: 'text', placeholder: '睡眠、饮食规律、日常活动、身体状态' },
-      { key: 'economy', label: '经济条件', type: 'text', placeholder: '收入、现金流、储蓄、负债、经济自主程度' },
-      { key: 'resourceStability', label: '资源稳定性', type: 'radio', options: ['稳定', '波动', '紧张', '严重不足'] },
-      { key: 'livingSpace', label: '生活空间', type: 'radio', options: ['稳定', '有序', '拥挤', '失控', '频繁迁移'] },
-      { key: 'pressure', label: '当前主要压力来源', type: 'text' },
-      { key: 'availableResources', label: '可调用的现实资源', type: 'text' },
-    ]
-  },
-  {
-    id: 'AN', name: '能力进化', sub: '自我叙事 · 单机系统', coreQuestion: '脱离外部组织和身份标签之后，人物凭借自身能力能够独立完成什么？',
-    theory: '人物个人能力的沉淀层，记录学过什么、做成过什么、项目和履历，以及对自己能否解决问题的能力判断。',
-    stable: '技能沉淀稳定推进，依靠自身方法论和能力复用，从现实中获得确定的成长反馈。',
-    overload: '能力焦虑、履历断层、自我怀疑、长期缺少正反馈，逃避需要证明自身能力的场合。',
-    fields: [
-      { key: 'eduBg', label: '教育背景', type: 'text' },
-      { key: 'profSkill', label: '专业技能', type: 'text' },
-      { key: 'pracExp', label: '实践经验', type: 'text' },
-      { key: 'projExp', label: '项目经历', type: 'text' },
-      { key: 'workExp', label: '工作履历', type: 'text' },
-      { key: 'independentTask', label: '可独立完成的事务', type: 'text' },
-      { key: 'methodology', label: '已形成的方法论', type: 'text' },
-      { key: 'strengths', label: '能力优势', type: 'text' },
-      { key: 'weaknesses', label: '能力短板', type: 'text' },
-      { key: 'growthDir', label: '能力成长方向', type: 'text' },
-      { key: 'bottleneck', label: '当前能力瓶颈', type: 'text' },
-      { key: 'feedback', label: '正反馈来源', type: 'text' },
-    ]
-  },
-  {
-    id: 'RN', name: '深度连接', sub: '关系叙事 · 局域网', coreQuestion: '人物有哪些真正稳定、可信任、可以相互支持的深度关系？',
-    theory: '人物与他人之间的深度信任网络，包括伴侣、密友、长期合伙人等愿意托付后背的关系，通过陪伴、共情和双向承诺维系。',
-    stable: '深度信任网络运行顺畅，拥有低摩擦的亲密依附或长期合作关系，边界清晰，能够分享情感支持。',
-    overload: '孤独、被误解、被困在消耗型关系中，过度付出得不到回应，或者为了维持关系形式而沉默。',
-    fields: [
-      { key: 'relDistribution', label: '关系数量与分布', type: 'text' },
-      { key: 'trustTargets', label: '核心信任对象', type: 'text' },
-      { key: 'relStability', label: '关系稳定程度', type: 'radio', options: ['极其稳固', '相对稳定', '存在裂痕', '随时断裂'] },
-      { key: 'mutualSupport', label: '相互支持程度', type: 'radio', options: ['极度互助', '礼尚往来', '单向付出', '形同陌路'] },
-      { key: 'boundary', label: '关系边界', type: 'text' },
-      { key: 'mainPressure', label: '主要关系压力', type: 'text' },
-      { key: 'availableSupport', label: '可获得的支持', type: 'text' },
-    ]
-  },
-  {
-    id: 'IN', name: '社会舞台', sub: '社会叙事 · 广域网', coreQuestion: '人物在社会结构中处于什么位置，拥有什么样的身份、影响力和社会资源？',
-    theory: '人物在群体中的坐标和影响力，包括身份标签、话语权、人脉圈层、组织位置和公众评价。',
-    stable: '能够在社会结构中定位自身位置，在组织中获得适当的生态位，并有效利用社会评价和影响力。',
-    overload: '被边缘化、被贴错标签、被舆论裹挟，过度在意他人评价而反复修正行为，或因评价伤害而拒绝融入群体。',
-    fields: [
-      { key: 'socialId', label: '社会身份/职业身份', type: 'text' },
-      { key: 'orgBelonging', label: '组织归属', type: 'text' },
-      { key: 'classPos', label: '所处阶层或社会位置', type: 'text' },
-      { key: 'circle', label: '所属圈层', type: 'text' },
-      { key: 'connections', label: '人脉资源', type: 'text' },
-      { key: 'influence', label: '社会影响力', type: 'radio', options: ['举足轻重', '小有名气', '透明边缘', '声名狼藉'] },
-      { key: 'discourse', label: '话语权', type: 'radio', options: ['一锤定音', '有一席之地', '只能服从', '人微言轻'] },
-      { key: 'publicEval', label: '公众评价/社会声誉', type: 'text' },
-      { key: 'powerPos', label: '组织内的权力位置', type: 'text' },
-      { key: 'socialPressure', label: '主要社会压力', type: 'text' },
-    ]
-  },
-  {
-    id: 'MN', name: '意义导航', sub: '宏大叙事 · 统摄层', coreQuestion: '人物为什么而活，什么值得投入，什么事情不能妥协？',
-    theory: '人物精神世界的顶层设计，包括价值观、人生终极目标、值得做的事情和不可妥协的原则。',
-    stable: '精神范式高度自洽，人生愿景清晰，为其他沙盒提供方向指引。',
-    overload: '空虚、迷茫、原有目标失效，信念出现空窗期，可能抓住短期消费或其他替代目标填补空洞。',
-    fields: [
-      { key: 'coreValues', label: '核心价值观', type: 'text' },
-      { key: 'lifeGoal', label: '人生目标', type: 'text' },
-      { key: 'longVision', label: '长期愿景', type: 'text' },
-      { key: 'ultimateQuest', label: '终极追求', type: 'text' },
-      { key: 'uncompromise', label: '不可妥协的原则', type: 'text' },
-      { key: 'beliefs', label: '重要信念', type: 'text' },
-      { key: 'spiritSupport', label: '精神支撑来源', type: 'text' },
-      { key: 'meaningSource', label: '人生意义来源', type: 'text' },
-      { key: 'valueConflict', label: '价值冲突', type: 'text' },
-      { key: 'currentDilemma', label: '当前意义困境', type: 'text' },
-    ]
-  },
-  {
-    id: 'FN', name: '系统运转', sub: '功能叙事 · 共识层', coreQuestion: '人物通过什么规则、流程和机制维持生活与工作稳定运行？',
-    theory: '人物建立起来的规则和流程，包括工作方法、协作机制、商业模式、日常生活习惯等能够持续运行的客观结构。',
-    stable: '功能结构低损耗运转，现实经验被编码为可复用机制，反馈闭环稳定。',
-    overload: '混乱、低效，被旧规则困住。明知机制需要调整，却因为重建成本和不确定性迟迟无法改变。',
-    fields: [
-      { key: 'dailyRoutine', label: '日常生活机制', type: 'text' },
-      { key: 'workflow', label: '工作流程', type: 'text' },
-      { key: 'decisionProc', label: '决策流程', type: 'text' },
-      { key: 'timeMgmt', label: '时间管理方式', type: 'text' },
-      { key: 'taskMgmt', label: '任务管理方式', type: 'text' },
-      { key: 'collab', label: '协作机制', type: 'text' },
-      { key: 'orgMgmt', label: '组织管理机制', type: 'text' },
-      { key: 'bizModel', label: '商业模式或经营机制', type: 'text' },
-      { key: 'fixedHabits', label: '已形成的固定习惯', type: 'text' },
-      { key: 'ruleExecution', label: '规则执行方式', type: 'text' },
-      { key: 'systemStability', label: '机制稳定程度', type: 'radio', options: ['极其稳定', '一般稳定', '经常变动', '濒临崩溃'] },
-      { key: 'systemBottleneck', label: '现有系统的主要瓶颈', type: 'text' },
-    ]
-  }
-]
-
 const TIME_PRESETS = [
   { id: 'poverty', name: '极度时间贫困', desc: '除工作外几乎没有私人时间' }, { id: 'redundancy', name: '极度时间冗余', desc: '每天大量时间无所事事' },
   { id: 'night_owl', name: '昼夜颠倒', desc: '夜间工作者、夜行动物' }, { id: 'racing', name: '分秒必争', desc: '精确到分钟的时间安排' },
@@ -342,11 +230,9 @@ useEffect(() => {
         return res.json();
       })
       .then(data => {
-        // 1. 基础档案
-        const loadedBasic = { ...(data.basic_profile || {}) }
-        if (data.basic_profile) {
-          setCharData(prev => ({ ...prev, ...loadedBasic, name: loadedBasic.name || data.name || prev.name }))
-        }
+        // 1. 基础档案：归一化为新结构，保留历史键、补齐新字段，旧数据缺失时显示为空。
+        const loadedBasic = normalizeBasicProfile(data.basic_profile, data.name || '')
+        setCharData(prev => ({ ...prev, ...loadedBasic }))
         // 基线只取接口返回的已保存数据，避免混入切换人物前的残留状态，导致空字段被误判为「用户改动」。
         charBaselineRef.current = deepClone(loadedBasic)
         
@@ -354,21 +240,23 @@ useEffect(() => {
         if (data.world_id) setSelectedWorldId(data.world_id);
         if (data.persona_type === 'self') setPersonaType('self');
 
-        // 3. 五引擎与主导关系
-        ovtdeBaselineRef.current = deepClone(data.engines?.ovtde || {})
-        dominanceBaselineRef.current = deepClone(data.engines?.dominance || { mode: [], engines: [], description: '' })
-        if (data.engines) {
-          if (data.engines.ovtde) setOvtdeData(data.engines.ovtde);
-          if (data.engines.dominance) setDominance(data.engines.dominance);
-        }
+        // 3. 五引擎与主导关系：归一化后写入，旧档案缺失新字段时显示为空。
+        const loadedOvtde = normalizeEngineProfile(data.engines?.ovtde)
+        const loadedDominance = normalizeDominance(data.engines?.dominance)
+        ovtdeBaselineRef.current = deepClone(loadedOvtde)
+        dominanceBaselineRef.current = deepClone(loadedDominance)
+        setOvtdeData(loadedOvtde)
+        setDominance(loadedDominance)
 
-        // 4. 机制层
-        mechanismBaselineRef.current = deepClone(data.defense_mechanisms || {})
-        if (data.defense_mechanisms) setMechanismData(prev => ({ ...prev, ...data.defense_mechanisms }));
+        // 4. 机制层：归一化后写入，旧档案缺失新字段时显示为空。
+        const loadedMechanism = normalizeMechanismData(data.defense_mechanisms || {})
+        mechanismBaselineRef.current = deepClone(loadedMechanism)
+        setMechanismData(loadedMechanism)
 
-        // 5. 沙盒层
-        sandboxBaselineRef.current = deepClone(data.reality_conditions || {})
-        if (data.reality_conditions) setSandboxData(prev => ({ ...prev, ...data.reality_conditions }));
+        // 5. 沙盒层：归一化后写入，旧档案缺失新字段时显示为空。
+        const loadedSandbox = normalizeSandboxData(data.reality_conditions || {})
+        sandboxBaselineRef.current = deepClone(loadedSandbox)
+        setSandboxData(loadedSandbox)
 
         // 6. 思想钢印
         individualBaselineRef.current = deepClone(data.thought_imprints || {})
@@ -523,21 +411,15 @@ useEffect(() => {
     setIsEventImportModalOpen(false);
   };
   // ✅ 01 基础档案（必须放在函数体内的最上面）
-  const [charData, setCharData] = useState<Record<string, any>>({
-    name: '', code: '', avatar: '', portraits: [], species: '', age: '', gender: '',
-    world: '', nation: '', org: '', socialClass: '', profession: '', role: '',
-    appearance: '', education: '', degree: '', intro: '', background: ''
-  })
+  // 初始结构来自 basicProfile 的默认档案，保证新旧字段都有明确映射、旧数据可读。
+  const [charData, setCharData] = useState<Record<string, any>>({ ...BASIC_PROFILE_EMPTY })
   const [fillDescription, setFillDescription] = useState('')
   // 当前页面的 AI 提取结果（所有模块共用，各填充钩子按自己的子表单过滤）。
   const [extractResult, setExtractResult] = useState<ExtractResult | null>(null)
-  const avatarInputRef = useRef<HTMLInputElement>(null)
-  const portraitsInputRef = useRef<HTMLInputElement>(null)
   const [mediaBusy, setMediaBusy] = useState(false)
   const [mediaError, setMediaError] = useState('')
   const [previewUrls, setPreviewUrls] = useState<string[]>([])
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
-  const portraitUrls: string[] = Array.isArray(charData.portraits) ? charData.portraits : []
   const openImagePreview = (urls: string[], index: number) => {
     if (!urls[index]) return
     setPreviewUrls(urls)
@@ -567,7 +449,6 @@ useEffect(() => {
       setMediaError(error instanceof Error ? error.message : String(error))
     } finally {
       setMediaBusy(false)
-      if (avatarInputRef.current) avatarInputRef.current.value = ''
     }
   }
   const uploadCharacterPortraits = async (files?: FileList | null) => {
@@ -588,64 +469,69 @@ useEffect(() => {
       setMediaError(error instanceof Error ? error.message : String(error))
     } finally {
       setMediaBusy(false)
-      if (portraitsInputRef.current) portraitsInputRef.current.value = ''
     }
   }
   const removePortrait = (url: string) => setCharData(prev => ({ ...prev, portraits: (Array.isArray(prev.portraits) ? prev.portraits : []).filter((item: string) => item !== url) }))
-  const updateChar = (field: string, val: string) => setCharData(prev => ({ ...prev, [field]: val }))
+  const updateChar = (field: string, val: any) => setCharData(prev => ({ ...prev, [field]: val }))
 
   // 02 引擎
-  const [ovtdeData, setOvtdeData] = useState<Record<string, typeof INITIAL_ENGINE_STATE>>({
-    O: { ...INITIAL_ENGINE_STATE, val: 60 }, V: { ...INITIAL_ENGINE_STATE, val: 75 }, D: { ...INITIAL_ENGINE_STATE, val: 85 }, E: { ...INITIAL_ENGINE_STATE, val: 45 }, T: { ...INITIAL_ENGINE_STATE, val: 90 }
-  })
-  const defaultOvtdeRef = useRef(ovtdeData)
-  const [activeEngine, setActiveEngine] = useState<string | null>('O')
+  const [ovtdeData, setOvtdeData] = useState<Record<string, any>>(() => createInitialEngineProfile())
   const updateOvtde = (key: string, field: string, val: any) => setOvtdeData(prev => ({ ...prev, [key]: { ...prev[key], [field]: val } }))
-  const [dominance, setDominance] = useState({ mode: [] as string[], engines: [] as string[], description: '' })
+  const [dominance, setDominance] = useState<Record<string, any>>(() => createInitialDominance())
+  const updateDominance = (field: string, value: any) => setDominance(prev => ({ ...prev, [field]: value }))
 
-  // 03 机制层
-  const [mechanismData, setMechanismData] = useState<Record<string, any>>(
-    L_LAYERS_META.reduce((acc, layer) => ({ ...acc, [layer.id]: { actualPerformance: '', custom: '', specificData: {} } }), {})
-  )
+  // 03 机制层（L0-L7 人物运行模式）
+  const [mechanismData, setMechanismData] = useState<Record<string, any>>(() => createInitialMechanismData())
   const defaultMechanismRef = useRef(mechanismData)
   const [activeLayer, setActiveLayer] = useState<string | null>('L0')
-  const updateMechanism = (layerId: string, field: string, val: any, isSpecific = false) => {
+  // 按相对路径写回层级字段，兼容嵌套对象（如 `env.economy`）与历史字段（`specificData.*`）。
+  const updateMechanismField = (layerId: string, fieldKey: string, val: any) => {
     setMechanismData(prev => {
-      const layer = prev[layerId]
-      if (isSpecific) return { ...prev, [layerId]: { ...layer, specificData: { ...layer.specificData, [field]: val } } }
-      return { ...prev, [layerId]: { ...layer, [field]: val } }
+      const layer = { ...(prev[layerId] || {}) }
+      setByPath(layer, fieldKey, val)
+      return { ...prev, [layerId]: layer }
+    })
+  }
+  const updateMechanismExceptionField = (fieldKey: string, val: any) => {
+    setMechanismData(prev => {
+      const exception = { ...(prev.exception || {}) }
+      setByPath(exception, fieldKey, val)
+      return { ...prev, exception }
     })
   }
 
   // 04 沙盒层
-  const [sandboxData, setSandboxData] = useState<Record<string, any>>(
-    SANDBOX_META.reduce((acc, box) => ({ ...acc, [box.id]: { fields: {}, actualPerformance: '', overloadPerformance: '', custom: '', relations: [] } }), {})
-  )
+  const [sandboxData, setSandboxData] = useState<Record<string, any>>(() => createInitialSandboxData())
   const defaultSandboxRef = useRef(sandboxData)
   const [activeSandbox, setActiveSandbox] = useState<string | null>('PN')
-  
-  const updateSandboxField = (boxId: string, fieldKey: string, val: string) => {
-    setSandboxData(prev => ({ ...prev, [boxId]: { ...prev[boxId], fields: { ...prev[boxId].fields, [fieldKey]: val } } }))
+
+  // 按字段存放位置写回沙盒状态，兼容 fields / tags / 整体表现 / 沙盒级文本。
+  const updateSandboxField = (boxId: string, fieldKey: string, val: any, store: 'fields' | 'tags' | 'performance' | 'box' = 'fields') => {
+    setSandboxData(prev => {
+      const box = { ...(prev[boxId] || {}) }
+      if (store === 'tags') box.tags = { ...(box.tags || {}), [fieldKey]: val }
+      else if (store === 'performance' || store === 'box') box[fieldKey] = val
+      else box.fields = { ...(box.fields || {}), [fieldKey]: val }
+      return { ...prev, [boxId]: box }
+    })
   }
-  const updateSandboxText = (boxId: string, field: string, val: string) => {
-    setSandboxData(prev => ({ ...prev, [boxId]: { ...prev[boxId], [field]: val } }))
+
+  const updateSandboxRecords = (boxId: string, recordsKey: string, records: Record<string, any>[]) => {
+    setSandboxData(prev => ({ ...prev, [boxId]: { ...(prev[boxId] || {}), records: { ...(prev[boxId]?.records || {}), [recordsKey]: records } } }))
   }
-  const addRelation = (boxId: string) => {
-    setSandboxData(prev => ({ ...prev, [boxId]: { ...prev[boxId], relations: [...prev[boxId].relations, { id: Date.now().toString(), name: '', type: '', desc: '' }] } }))
+
+  const updateSandboxRelations = (boxId: string, relations: Record<string, any>[]) => {
+    setSandboxData(prev => ({ ...prev, [boxId]: { ...(prev[boxId] || {}), relations } }))
   }
-  const updateRelation = (boxId: string, relId: string, field: string, val: string) => {
-    setSandboxData(prev => ({ ...prev, [boxId]: { ...prev[boxId], relations: prev[boxId].relations.map((r: any) => r.id === relId ? { ...r, [field]: val } : r) } }))
-  }
-  const removeRelation = (boxId: string, relId: string) => {
-    setSandboxData(prev => ({ ...prev, [boxId]: { ...prev[boxId], relations: prev[boxId].relations.filter((r: any) => r.id !== relId) } }))
-  }
-  const getSandboxStatus = (boxId: string) => {
-    const data = sandboxData[boxId]
-    const hasFields = Object.values(data.fields).some(v => v !== '')
-    const hasTexts = data.actualPerformance !== '' || data.overloadPerformance !== '' || data.custom !== ''
-    const hasRelations = data.relations && data.relations.length > 0
-    if (hasFields || hasTexts || hasRelations) return '部分填写'
-    return '未填写'
+
+  const updateSandboxEngineLink = (boxId: string, engineKey: string, field: string, val: any) => {
+    setSandboxData(prev => {
+      const box = { ...(prev[boxId] || {}) }
+      const links = { ...(box.engineLinks || {}) }
+      links[engineKey] = { ...(links[engineKey] || { role: '', note: '' }), [field]: val }
+      box.engineLinks = links
+      return { ...prev, [boxId]: box }
+    })
   }
 
      // 05 个体特征
@@ -1057,11 +943,10 @@ useEffect(() => {
   const currentModule = CHARACTER_MODULES.find(item => item.id === activeModule)!
 
   const applyLayerSnapshot = (snap: CharacterLayer) => {
-    const ovtde = (snap.engines?.ovtde || {}) as Record<string, typeof INITIAL_ENGINE_STATE>
-    const nextOvtde = { ...cloneLayer(defaultOvtdeRef.current), ...cloneLayer(ovtde) }
-    const nextDominance = cloneLayer((snap.engines?.dominance || { mode: [], engines: [], description: '' }) as { mode: string[]; engines: string[]; description: string })
-    const nextMechanism = { ...cloneLayer(defaultMechanismRef.current), ...cloneLayer((snap.defense_mechanisms || {}) as Record<string, any>) }
-    const nextSandbox = { ...cloneLayer(defaultSandboxRef.current), ...cloneLayer((snap.reality_conditions || {}) as Record<string, any>) }
+    const nextOvtde = cloneLayer(normalizeEngineProfile(snap.engines?.ovtde || {}))
+    const nextDominance = cloneLayer(normalizeDominance(snap.engines?.dominance))
+    const nextMechanism = cloneLayer(normalizeMechanismData({ ...(defaultMechanismRef.current || {}), ...((snap.defense_mechanisms || {}) as Record<string, any>) }))
+    const nextSandbox = cloneLayer(normalizeSandboxData({ ...(defaultSandboxRef.current || {}), ...((snap.reality_conditions || {}) as Record<string, any>) }))
     const nextIndividual = { ...cloneLayer(defaultIndividualRef.current), ...cloneLayer((snap.thought_imprints || {}) as any) }
     // 切换编辑层视为「已保存基线」，避免把上一层的未保存改动误判为需保护。
     ovtdeBaselineRef.current = deepClone(nextOvtde)
@@ -1097,8 +982,8 @@ useEffect(() => {
     try {
       const view = await updateCharacterRuntime(characterId, {
         engines: { ovtde: ovtdeData as any, dominance: dominance as any },
-        defense_mechanisms: mechanismData,
-        reality_conditions: sandboxData,
+        defense_mechanisms: normalizeMechanismData(mechanismData),
+        reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
         main_color: runtimeInfo.main_color,
         reason: growthReason.trim() || '作者校准当前运行态',
@@ -1120,10 +1005,10 @@ useEffect(() => {
       setGrowthReason('')
       setGrowthEvents([])
       // 运行态保存成功，运行层字段基线刷新为已保存值。
-      ovtdeBaselineRef.current = deepClone(view.runtime.engines?.ovtde || {})
-      dominanceBaselineRef.current = deepClone(view.runtime.engines?.dominance || { mode: [], engines: [], description: '' })
-      mechanismBaselineRef.current = deepClone(view.runtime.defense_mechanisms || {})
-      sandboxBaselineRef.current = deepClone(view.runtime.reality_conditions || {})
+      ovtdeBaselineRef.current = deepClone(normalizeEngineProfile(view.runtime.engines?.ovtde || {}))
+      dominanceBaselineRef.current = deepClone(normalizeDominance(view.runtime.engines?.dominance))
+      mechanismBaselineRef.current = deepClone(normalizeMechanismData(view.runtime.defense_mechanisms || {}))
+      sandboxBaselineRef.current = deepClone(normalizeSandboxData(view.runtime.reality_conditions || {}))
       individualBaselineRef.current = deepClone(view.runtime.thought_imprints || {})
       growthBaselineRef.current = deepClone({ main_color: view.runtime.main_color || 'O', growthReason: '', growthEvents: [] })
       if (view.entry) alert('🎉 已记录一次成长校准，种子设定保持不变。')
@@ -1139,11 +1024,11 @@ useEffect(() => {
       return
     }
     if (!String(charData.name || '').trim()) return alert('❌ 请填写人物名称！');
-    if (!selectedWorldId) return alert('❌ 请选择人物所属的世界！');
+    // 所属世界允许「独立存在 / 不绑定世界」，因此除人物名称外不强制选择世界。
 
     try {
-      // ✅ 1. 先找出那些在 03 里自建、还没同步到 05 的本地事件
-      const localEvents = historyData.events.filter((e: any) => !e.source_event_id);
+      // ✅ 1. 先找出那些在 03 里自建、还没同步到 05 的本地事件（未绑定世界时不做跨世界同步）
+      const localEvents = selectedWorldId ? historyData.events.filter((e: any) => !e.source_event_id) : [];
       let updatedEvents = [...historyData.events];
 
       if (localEvents.length > 0) {
@@ -1188,8 +1073,8 @@ useEffect(() => {
         name: charData.name,
         basic_profile: charData,
         engines: { ovtde: ovtdeData, dominance: dominance },
-        defense_mechanisms: mechanismData,
-        reality_conditions: sandboxData,
+        defense_mechanisms: normalizeMechanismData(mechanismData),
+        reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
         life_history: { ...historyData, events: updatedEvents }, // 使用同步后的数据
         initial_state: { initialData, initialGoals, initialRelations, initialResources },
@@ -1217,10 +1102,10 @@ useEffect(() => {
         }
         // 保存成功后刷新基线，后续提取可覆盖已保存内容，但仍保护未保存改动。
         charBaselineRef.current = deepClone(characterData.basic_profile || charData)
-        ovtdeBaselineRef.current = deepClone(characterData.engines?.ovtde || {})
-        dominanceBaselineRef.current = deepClone(characterData.engines?.dominance || { mode: [], engines: [], description: '' })
-        mechanismBaselineRef.current = deepClone(characterData.defense_mechanisms || {})
-        sandboxBaselineRef.current = deepClone(characterData.reality_conditions || {})
+        ovtdeBaselineRef.current = deepClone(normalizeEngineProfile(characterData.engines?.ovtde || {}))
+        dominanceBaselineRef.current = deepClone(normalizeDominance(characterData.engines?.dominance))
+        mechanismBaselineRef.current = deepClone(normalizeMechanismData(characterData.defense_mechanisms || {}))
+        sandboxBaselineRef.current = deepClone(normalizeSandboxData(characterData.reality_conditions || {}))
         individualBaselineRef.current = deepClone(characterData.thought_imprints || {})
         depositsBaselineRef.current = deepClone(characterData.life_history?.deposits || {})
         initialBaselineRef.current = deepClone(characterData.initial_state?.initialData || {})
@@ -1353,15 +1238,18 @@ useEffect(() => {
     baseline: mechanismBaselineRef.current,
     resolvePath: (field) => {
       const formKey = field.formKey || ''
-      const layerId = MECHANISM_LAYER_IDS.find((id) => formKey.startsWith(id + '.'))
+      if (formKey.startsWith('exception.')) return formKey
+      const layerId = MECHANISM_LAYER_IDS_BY_LENGTH.find((id) => formKey.startsWith(id + '.'))
       if (!layerId) return null
       const fieldKey = formKey.slice(layerId.length + 1)
       if (!fieldKey) return null
       // `L2.5` 这类层 id 本身含点，用方括号字面量避免被路径解析拆开。
       const layerKey = layerId.includes('.') ? `["${layerId}"]` : layerId
-      // 具体字段在界面状态中存于 `Lx.specificData.*`；实际表现与自定义为层直属字段。
-      if (fieldKey === 'actualPerformance' || fieldKey === 'custom') return `${layerKey}.${fieldKey}`
-      return `${layerKey}.specificData.${fieldKey}`
+      // 历史文本字段存于 `Lx.specificData.*`；实际表现、自定义、稳定程度与补充说明为层直属字段；
+      // 新增的快速建模字段直接按相对路径存于层级对象内。
+      const legacyKeys = (MECHANISM_LAYER_MAP[layerId as MechanismLayerId]?.legacyFields || []).map((item) => item.key)
+      if (legacyKeys.includes(fieldKey)) return `${layerKey}.specificData.${fieldKey}`
+      return `${layerKey}.${fieldKey}`
     },
     onPatch: (patch) => setMechanismData((prev) => mergeDeep(prev, patch)),
     appliedVersion: mechanismAppliedVersion,
@@ -1384,7 +1272,10 @@ useEffect(() => {
       const boxId = parts[0]
       const fieldKey = parts.slice(1).join('.')
       if (!boxId || !fieldKey) return null
-      if (['actualPerformance', 'overloadPerformance', 'custom'].includes(fieldKey)) return `${boxId}.${fieldKey}`
+      // status / stableTags / overloadTags / custom / 历史文本存于沙盒根层级。
+      if (['status', 'stableTags', 'overloadTags', 'actualPerformance', 'overloadPerformance', 'custom'].includes(fieldKey)) return `${boxId}.${fieldKey}`
+      if (fieldKey.startsWith('tags.')) return `${boxId}.${fieldKey}`
+      if (fieldKey.startsWith('engineLinks.')) return `${boxId}.${fieldKey}`
       return `${boxId}.fields.${fieldKey}`
     },
     onPatch: (patch) => setSandboxData((prev) => mergeDeep(prev, patch)),
@@ -1716,45 +1607,22 @@ return (
                 description={fillDescription}
                 onDescriptionChange={setFillDescription}
               />
-              <div className="glass-card cm-card">
-                <div className="cm-head">
-                  <div>
-                    <span className="cm-eyebrow">Character visuals</span>
-                    <h3>人物形象</h3>
-                  </div>
-                  <span className="cm-hint">头像用于列表与关联作品识别；立绘可保存多张设定图。</span>
-                </div>
-                <div className="cm-layout">
-                  <div className="cm-avatar-block">
-                    <button type="button" className="cm-avatar-preview" onClick={() => charData.avatar && openImagePreview([charData.avatar], 0)} aria-label="预览人物头像">
-                      {charData.avatar ? <img src={resolveMediaUrl(charData.avatar)} alt="人物头像" /> : <span>{charData.name?.slice(0, 1) || '?'}</span>}
-                    </button>
-                    <div className="cm-actions">
-                      <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={(event) => void uploadCharacterAvatar(event.target.files?.[0])} />
-                      <button type="button" className="cm-button" disabled={mediaBusy} onClick={() => avatarInputRef.current?.click()}>上传头像</button>
-                      {charData.avatar && <button type="button" className="cm-text-button" onClick={() => setCharData(prev => ({ ...prev, avatar: '' }))}>移除</button>}
-                    </div>
-                  </div>
-                  <div className="cm-portrait-block">
-                    <div className="cm-portrait-grid">
-                      {portraitUrls.map((url, index) => (
-                        <div className="cm-portrait" key={url}>
-                          <button type="button" className="cm-portrait-image" title="预览立绘" onClick={() => openImagePreview(portraitUrls, index)}>
-                            <img src={resolveMediaUrl(url)} alt="人物立绘" />
-                          </button>
-                          <button type="button" className="cm-portrait-remove" title="移除这张立绘" onClick={() => removePortrait(url)}>×</button>
-                        </div>
-                      ))}
-                      <button type="button" className="cm-portrait-add" disabled={mediaBusy} onClick={() => portraitsInputRef.current?.click()}>
-                        <span>＋</span>
-                        <small>{mediaBusy ? '上传中…' : '添加立绘'}</small>
-                      </button>
-                    </div>
-                    <input ref={portraitsInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => void uploadCharacterPortraits(event.target.files)} />
-                  </div>
-                </div>
-                {mediaError && <div className="cm-error">图片上传失败：{mediaError}</div>}
-              </div>
+              <CharacterBasicProfile
+                data={charData}
+                onFieldChange={updateChar}
+                allWorlds={allWorlds}
+                selectedWorldId={selectedWorldId}
+                onWorldChange={setSelectedWorldId}
+                currentWorldId={worldId}
+                onPersonaTypeChange={setPersonaType}
+                onUploadAvatar={uploadCharacterAvatar}
+                onRemoveAvatar={() => setCharData(prev => ({ ...prev, avatar: '' }))}
+                onUploadPortraits={uploadCharacterPortraits}
+                onRemovePortrait={removePortrait}
+                mediaBusy={mediaBusy}
+                mediaError={mediaError}
+                onPreview={openImagePreview}
+              />
               {previewIndex !== null && previewUrls[previewIndex] && (
                 <div className="cm-lightbox" role="dialog" aria-modal="true" aria-label="人物形象预览" onClick={() => setPreviewIndex(null)}>
                   <button type="button" className="cm-lightbox-close" onClick={() => setPreviewIndex(null)} aria-label="关闭预览">×</button>
@@ -1764,67 +1632,6 @@ return (
                   {previewUrls.length > 1 && <div className="cm-lightbox-count">{previewIndex + 1} / {previewUrls.length}</div>}
                 </div>
               )}
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>人物类型</span>
-                  {([['npc', 'AI 角色'], ['self', '自我人物（我）']] as const).map(([value, label]) => (
-                    <button key={value} type="button" onClick={() => setPersonaType(value)}
-                      style={{
-                        padding: '4px 10px', borderRadius: '14px', fontSize: '11px', cursor: 'pointer',
-                        border: `1px solid ${personaType === value ? 'var(--primary-color)' : 'var(--card-border)'}`,
-                        background: personaType === value ? 'rgba(128,128,128,0.12)' : 'transparent',
-                        color: personaType === value ? 'var(--primary-color)' : 'var(--text-muted)',
-                      }}>{label}</button>
-                  ))}
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>自我人物用于 AI 伴侣中"你"的身份；每个世界一个。</span>
-                </div>
-                <h3 style={{ margin: '0 0 20px 0', fontSize: '15px', color: 'var(--text-main)' }}>👤 身份识别与社会坐标</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
-                  <TextField label="人物名称" value={charData.name} onChange={v => updateChar('name', v)} placeholder="例如：张三" />
-                  <TextField label="人物编号" value={charData.code} onChange={v => updateChar('code', v)} placeholder="A-001" />
-                  <TextField label="人物头像 URL（也可直接填写）" value={charData.avatar} onChange={v => updateChar('avatar', v)} />
-                  <TextField label="物种" value={charData.species} onChange={v => updateChar('species', v)} placeholder="人类/精灵/赛博格..." />
-                  <TextField label="年龄" value={charData.age} onChange={v => updateChar('age', v)} />
-                  <TextField label="性别" value={charData.gender} onChange={v => updateChar('gender', v)} />
-                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label style={{ fontSize: '12px', color: 'var(--text-main)', fontWeight: 600 }}>所属世界</label>
-                    <select 
-                      value={selectedWorldId} 
-                      onChange={e => setSelectedWorldId(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: '13px', outline: 'none' }}
-                    >
-                      <option value="">无（独立存在，不绑定世界）</option>
-                      {allWorlds.map(w => (
-                        <option key={w.id} value={w.id}>{w.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <TextField label="国家/地区" value={charData.nation} onChange={v => updateChar('nation', v)} />
-                  <TextField label="所属组织" value={charData.org} onChange={v => updateChar('org', v)} />
-                  <TextField label="社会身份" value={charData.socialClass} onChange={v => updateChar('socialClass', v)} placeholder="贵族/平民/奴隶..." />
-                  <TextField label="职业" value={charData.profession} onChange={v => updateChar('profession', v)} />
-                  <TextField label="人物定位" value={charData.role} onChange={v => updateChar('role', v)} placeholder="主角/反派/关键NPC..." />
-                </div>
-              </div>
-              
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 20px 0', fontSize: '15px', color: 'var(--text-main)' }}>🎓 外在描述与教育经验</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                  <TextArea label="外在描述 (外貌、体征、穿着)" value={charData.appearance} onChange={v => updateChar('appearance', v)} placeholder="身高体型、疤痕、义体痕迹、日常穿着风格..." rows={4} />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <TextArea label="教育经验 (毕业院校/培训机构)" value={charData.education} onChange={v => updateChar('education', v)} placeholder="皇家魔法学院、街头帮派大学..." rows={2} />
-                    <TextField label="学历学位 / 资格证书" value={charData.degree} onChange={v => updateChar('degree', v)} placeholder="学士、博士、高级机械维修认证..." />
-                  </div>
-                </div>
-              </div>
-              
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 20px 0', fontSize: '15px', color: 'var(--text-main)' }}>📝 人物简介与备注</h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <TextArea label="人物简介 (一段话概括，非生命经历)" value={charData.intro} onChange={v => updateChar('intro', v)} rows={2} />
-                  <TextArea label="背景备注 (其他补充设定)" value={charData.background} onChange={v => updateChar('background', v)} rows={3} />
-                </div>
-              </div>
             </div>
           )}
 
@@ -1840,130 +1647,41 @@ return (
                 description={fillDescription}
                 onDescriptionChange={setFillDescription}
               />
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', color: 'var(--text-main)' }}>五引擎动力画像 (手动评估)</h3>
-                <p style={{ margin: '0 0 24px 0', fontSize: '12px', color: 'var(--text-muted)' }}>以下数值仅代表界面示意，请根据设定手动拖动赋值。</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {Object.keys(OVTDE_META).map(key => (
-                    <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                      <div style={{ width: '180px' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 'bold', color: 'var(--text-main)' }}>{key} · {OVTDE_META[key as keyof typeof OVTDE_META].label}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--primary-color)' }}>{OVTDE_META[key as keyof typeof OVTDE_META].desc}</div>
-                      </div>
-                      <input type="range" min="0" max="100" value={ovtdeData[key].val} onChange={e => updateOvtde(key, 'val', parseInt(e.target.value))} style={{ flex: 1, accentColor: 'var(--primary-color)' }} />
-                      <span style={{ width: '30px', textAlign: 'right', fontSize: '14px', fontWeight: 'bold', color: 'var(--text-main)' }}>{ovtdeData[key].val}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {Object.keys(OVTDE_META).map(key => {
-                  const isOpen = activeEngine === key
-                  const data = ovtdeData[key]
-                  return (
-                    <div key={key} className="glass-card" style={{ overflow: 'hidden' }}>
-                      <button type="button" onClick={() => setActiveEngine(isOpen ? null : key)} style={{ width: '100%', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isOpen ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', cursor: 'pointer' }}>
-                        <span style={{ fontWeight: 'bold', color: 'var(--text-main)', fontSize: '15px' }}>{key} · {OVTDE_META[key as keyof typeof OVTDE_META].label}</span>
-                        <span style={{ color: 'var(--primary-color)', fontSize: '13px' }}>{isOpen ? '收起 ▲' : '展开 ▼'}</span>
-                      </button>
-                      {isOpen && (
-                        <div style={{ padding: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', borderTop: '1px solid var(--card-border)' }}>
-                          <TextField label="核心定义" value={data.definition} onChange={v => updateOvtde(key, 'definition', v)} />
-                          <TextField label="内在渴求 (要什么)" value={data.desire} onChange={v => updateOvtde(key, 'desire', v)} />
-                          <TextField label="核心威胁 (怕什么)" value={data.threat} onChange={v => updateOvtde(key, 'threat', v)} />
-                          <TextField label="拥有的资源" value={data.resources} onChange={v => updateOvtde(key, 'resources', v)} />
-                          <TextField label="需要的资源" value={data.needs} onChange={v => updateOvtde(key, 'needs', v)} />
-                          <TextField label="对其他引擎的影响" value={data.impact} onChange={v => updateOvtde(key, 'impact', v)} />
-                          <TextField label="现实行为表现" value={data.behavior} onChange={v => updateOvtde(key, 'behavior', v)} />
-                          <TextField label="过强时的表现" value={data.over} onChange={v => updateOvtde(key, 'over', v)} />
-                          <TextField label="过弱时的表现" value={data.under} onChange={v => updateOvtde(key, 'under', v)} />
-                          <div style={{ gridColumn: '1 / -1' }}><TextField label="自定义补充描述" value={data.custom} onChange={v => updateOvtde(key, 'custom', v)} /></div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-              
-              <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <h3 style={{ margin: 0, fontSize: '15px', color: 'var(--text-main)' }}>引擎主导关系</h3>
-                <TagGroup label="运行模式 (可多选)" options={['单引擎主导', '双引擎交替主导 (振荡)', '多引擎平衡']} selected={dominance.mode} onChange={v => setDominance({...dominance, mode: v})} />
-                <TagGroup label="涉及的主导引擎" options={['O', 'V', 'D', 'E', 'T']} selected={dominance.engines} onChange={v => setDominance({...dominance, engines: v})} />
-                <TextArea label="具体运行描述" value={dominance.description} onChange={v => setDominance({...dominance, description: v})} placeholder="例如：平时由 O 秩序主导，遇到极端危险时转为 V 锚定主导..." rows={3} />
-              </div>
+              <CharacterEngineProfile
+                data={ovtdeData}
+                onEngineChange={updateOvtde}
+                dominance={dominance}
+                onDominanceChange={updateDominance}
+              />
             </div>
           )}
 
           {/* 模块 03 */}
           {currentModule.id === 'mechanism' && (
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-             <WorldExtractPanel
-               title="人格运行与防御机制 · AI 提取"
-               worldId={selectedWorldId}
-               page="character-building"
-               outcome={characterOutcome}
-               onFill={setExtractResult}
-               description={fillDescription}
-               onDescriptionChange={setFillDescription}
-             />
-             <div className="glass-card" style={{ padding: '24px', marginBottom: '8px' }}>
-               <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: 'var(--text-main)' }}>🧬 L0-L7 人格运行与防御档案</h3>
-               <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6 }}>下面展示了 ESA 理论中各层的运行机制。请在“人物实际表现”中填写该角色对应层级的真实状态。</p>
-             </div>
-
-             {L_LAYERS_META.map(layer => {
-               const isOpen = activeLayer === layer.id
-               const data = mechanismData[layer.id]
-
-               return (
-                 <div key={layer.id} className="glass-card" style={{ overflow: 'hidden' }}>
-                   <button type="button" onClick={() => setActiveLayer(isOpen ? null : layer.id)} style={{ width: '100%', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isOpen ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', cursor: 'pointer' }}>
-                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                       <span style={{ fontWeight: 'bold', color: 'var(--primary-color)', fontSize: '16px', minWidth: '40px' }}>{layer.id}</span>
-                       <span style={{ fontWeight: 'bold', color: 'var(--text-main)', fontSize: '15px' }}>{layer.name}</span>
-                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>- {layer.role}</span>
-                     </div>
-                     <span style={{ color: 'var(--primary-color)', fontSize: '13px' }}>{isOpen ? '收起 ▲' : '展开 ▼'}</span>
-                   </button>
-
-                   {isOpen && (
-                     <div style={{ padding: '24px', borderTop: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                       <div style={{ background: 'rgba(128,128,128,0.06)', padding: '16px 20px', borderRadius: '8px', border: '1px dashed var(--card-border)' }}>
-                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '12px' }}>
-                           <div><strong style={{ fontSize: '12px', color: 'var(--primary-color)' }}>职责：</strong><span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{layer.duty}</span></div>
-                           <div><strong style={{ fontSize: '12px', color: 'var(--primary-color)' }}>内部构成：</strong><span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{layer.structures}</span></div>
-                         </div>
-                         <div><strong style={{ fontSize: '12px', color: 'var(--danger-color)' }}>核心铁律：</strong><span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{layer.rules}</span></div>
-                       </div>
-
-                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                         {layer.specificFields.map(field => (
-                           <TextField 
-                             key={field.key} 
-                             label={field.label} 
-                             value={data.specificData[field.key] || ''} 
-                             onChange={v => updateMechanism(layer.id, field.key, v, true)} 
-                             placeholder={`记录角色的${field.label}...`}
-                           />
-                         ))}
-                       </div>
-
-                       <div style={{ borderTop: '1px dashed var(--card-border)', margin: '8px 0' }}></div>
-
-                       <TextArea label="人物实际表现" value={data.actualPerformance} onChange={v => updateMechanism(layer.id, 'actualPerformance', v)} placeholder="例如：遭遇霸凌时，L2.5防御层直接启动‘投射’，把愤怒转嫁给旁人..." rows={2} />
-                       <TextArea label="自定义补充" value={data.custom} onChange={v => updateMechanism(layer.id, 'custom', v)} rows={2} />
-                     </div>
-                   )}
-                 </div>
-               )
-             })}
-           </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <WorldExtractPanel
+                title="人格运行与防御机制 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
+              <CharacterMechanismProfile
+                data={mechanismData}
+                onLayerFieldChange={updateMechanismField}
+                onExceptionFieldChange={updateMechanismExceptionField}
+                activeLayer={activeLayer}
+                onActiveLayerChange={setActiveLayer}
+                reference={{ engines: ovtdeData, sandbox: sandboxData }}
+              />
+            </div>
           )}
 
           {/* 模块 04 */}
           {currentModule.id === 'sandbox' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
               <WorldExtractPanel
                 title="现实承载条件 · AI 提取"
                 worldId={selectedWorldId}
@@ -1973,86 +1691,16 @@ return (
                 description={fillDescription}
                 onDescriptionChange={setFillDescription}
               />
-              <div className="glass-card" style={{ padding: '24px', marginBottom: '8px' }}>
-                <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: 'var(--text-main)' }}>🌍 现实承载条件 (六大生存容纳沙盒)</h3>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6 }}>本模块用于记录人物的生存资源、能力积累、关系网络、社会位置、意义支撑和运行机制。请根据 ESA 理论边界进行设定。</p>
-              </div>
-
-              {SANDBOX_META.map(box => {
-                const isOpen = activeSandbox === box.id
-                const data = sandboxData[box.id]
-                const status = getSandboxStatus(box.id)
-
-                return (
-                  <div key={box.id} className="glass-card" style={{ overflow: 'hidden' }}>
-                    <button type="button" onClick={() => setActiveSandbox(isOpen ? null : box.id)} style={{ width: '100%', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isOpen ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', cursor: 'pointer' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span style={{ fontWeight: 'bold', color: 'var(--primary-color)', fontSize: '16px', minWidth: '40px' }}>{box.id}</span>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ fontWeight: 'bold', color: 'var(--text-main)', fontSize: '15px' }}>{box.name}</span>
-                            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>- {box.sub}</span>
-                          </div>
-                          <span style={{ fontSize: '12px', color: 'var(--primary-color)', marginTop: '4px' }}>核心问题：{box.coreQuestion}</span>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                        <span style={{ fontSize: '11px', color: status === '未填写' ? 'var(--text-muted)' : 'var(--primary-color)', background: status === '未填写' ? 'rgba(128,128,128,0.12)' : 'rgba(128, 128, 128, 0.16)', padding: '2px 8px', borderRadius: '10px' }}>{status}</span>
-                        <span style={{ color: 'var(--primary-color)', fontSize: '13px' }}>{isOpen ? '收起 ▲' : '展开 ▼'}</span>
-                      </div>
-                    </button>
-
-                    {isOpen && (
-                      <div style={{ padding: '24px', borderTop: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                        
-                        <div style={{ background: 'rgba(128,128,128,0.06)', padding: '16px 20px', borderRadius: '8px', border: '1px dashed var(--card-border)' }}>
-                          <div style={{ marginBottom: '12px' }}><strong style={{ fontSize: '12px', color: 'var(--primary-color)' }}>理论定义：</strong><span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{box.theory}</span></div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                            <div><strong style={{ fontSize: '12px', color: '#10b981' }}>基准稳态运行：</strong><span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{box.stable}</span></div>
-                            <div><strong style={{ fontSize: '12px', color: 'var(--danger-color)' }}>脆弱过载红线：</strong><span style={{ fontSize: '13px', color: 'var(--text-main)' }}>{box.overload}</span></div>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                          {box.fields.map(field => {
-                            if (field.type === 'radio') {
-                              return <RadioGroup key={field.key} label={field.label} options={field.options || []} value={data.fields[field.key] || ''} onChange={v => updateSandboxField(box.id, field.key, v)} />
-                            }
-                            return <TextField key={field.key} label={field.label} value={data.fields[field.key] || ''} onChange={v => updateSandboxField(box.id, field.key, v)} placeholder={(field as any).placeholder} />
-                          })}
-                        </div>
-
-                        {box.id === 'RN' && (
-                          <div style={{ border: '1px solid var(--card-border)', borderRadius: '8px', padding: '16px', background: 'rgba(128,128,128,0.06)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                              <h4 style={{ margin: 0, fontSize: '14px', color: 'var(--text-main)' }}>动态关系对象列表</h4>
-                              <button type="button" onClick={() => addRelation('RN')} style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>+ 添加关系</button>
-                            </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                              {data.relations.map((rel: any) => (
-                                <div key={rel.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr auto', gap: '12px', alignItems: 'center', background: 'transparent', padding: '12px', borderRadius: '6px', border: '1px solid var(--card-border)' }}>
-                                  <input type="text" placeholder="对象名称" value={rel.name} onChange={e => updateRelation('RN', rel.id, 'name', e.target.value)} style={{ padding: '8px', fontSize: '12px' }} />
-                                  <input type="text" placeholder="关系类型" value={rel.type} onChange={e => updateRelation('RN', rel.id, 'type', e.target.value)} style={{ padding: '8px', fontSize: '12px' }} />
-                                  <input type="text" placeholder="描述/羁绊" value={rel.desc} onChange={e => updateRelation('RN', rel.id, 'desc', e.target.value)} style={{ padding: '8px', fontSize: '12px' }} />
-                                  <button type="button" onClick={() => removeRelation('RN', rel.id)} style={{ padding: '6px 10px', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger-color)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>删除</button>
-                                </div>
-                              ))}
-                              {data.relations.length === 0 && <span style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>暂无关系对象，点击上方添加</span>}
-                            </div>
-                          </div>
-                        )}
-
-                        <div style={{ borderTop: '1px dashed var(--card-border)', margin: '8px 0' }}></div>
-
-                        <TextArea label="基准稳态下的人物实际表现" value={data.actualPerformance} onChange={v => updateSandboxText(box.id, 'actualPerformance', v)} placeholder="描述当该沙盒处于正常稳定状态时，角色呈现出的现实表现..." rows={2} />
-                        <TextArea label="过载时的人物实际表现" value={data.overloadPerformance} onChange={v => updateSandboxText(box.id, 'overloadPerformance', v)} placeholder="描述当该沙盒出现脆弱过载时，角色的变化和失控表现..." rows={2} />
-                        <TextArea label="自定义补充" value={data.custom} onChange={v => updateSandboxText(box.id, 'custom', v)} rows={2} />
-
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
+              <CharacterSandboxProfile
+                data={sandboxData}
+                onFieldChange={updateSandboxField}
+                onStatusChange={(boxId, status) => updateSandboxField(boxId, 'status', status, 'box')}
+                onRecordsChange={updateSandboxRecords}
+                onRelationsChange={updateSandboxRelations}
+                onEngineLinkChange={updateSandboxEngineLink}
+                activeSandbox={activeSandbox}
+                onActiveSandboxChange={setActiveSandbox}
+              />
             </div>
           )}
 

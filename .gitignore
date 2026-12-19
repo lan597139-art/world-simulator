@@ -69,3 +69,7 @@ backend/.env
 
 # 验证截图
 verify/
+
+# 部署密钥（临时）
+deploy/.secrets.env
+deploy/.render-service.json

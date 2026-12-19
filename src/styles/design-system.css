@@ -134,6 +134,52 @@ select:focus {
   opacity: 0.55;
 }
 
+/* 全站页面收敛：业务页面以内容分区而不是容器数量建立层级。
+   对话框、弹层与表单操作区仍保留边界，避免削弱任务完成所需的上下文。 */
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="card"]:not([role="dialog"]),
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="panel"]:not([role="dialog"]) {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-top: 1px solid var(--divider) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="card"]::before,
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="card"]::after,
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="panel"]::before,
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="panel"]::after {
+  display: none !important;
+}
+
+/* 标题本身说明操作目的；重复的引导文案统一移除。空状态、校验、风险提示
+   不在此规则内，仍会显示。 */
+:where(.page-content, .cc-page-scroll) :is(
+  .page-description,
+  .page-subtitle,
+  .page-intro,
+  .section-description,
+  .section-subtitle,
+  .section-desc,
+  .section-intro,
+  .header-description,
+  .header-subtitle,
+  .hero-description,
+  .hero-subtitle,
+  .helper-text,
+  .helper-copy
+) {
+  display: none !important;
+}
+
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="card"] > :is([class*="description"], [class*="subtitle"], [class*="hint"]):not(.error):not(.warning):not(.success),
+:where(.page-content, .cc-page-scroll) :is(article, section, div)[class*="panel"] > :is([class*="description"], [class*="subtitle"], [class*="hint"]):not(.error):not(.warning):not(.success) {
+  display: none !important;
+}
+
 /* 卡片边界不只依赖模糊：任何玻璃卡片都保留 1px 可辨识描边。 */
 [data-liquid-glass="webgl"],
 .cc-scene-card[data-liquid-glass="webgl"] {

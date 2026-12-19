@@ -156,7 +156,6 @@ function SceneCard({ scene, onClick }: { scene: Scene; onClick: () => void }) {
         <span className="cc-scene-icon"><Icon aria-hidden="true" strokeWidth={1.6} /></span>
       </span>
       <span className="cc-scene-title">{scene.title}</span>
-      <span className="cc-scene-desc">{scene.description}</span>
       <span className="cc-scene-action">
         <span>{scene.action}</span>
         <ArrowUpRight aria-hidden="true" strokeWidth={1.8} />
@@ -277,11 +276,6 @@ export default function CreationCenterPage({
         <div className="cc-hero-copy">
           <div className="cc-eyebrow">CREATIVE STUDIO</div>
           <h1>{lang === 'zh' ? '创作中心' : 'Creation Center'}</h1>
-          <p className="cc-hero-subtitle">
-            {lang === 'zh'
-              ? '构建世界、塑造角色、记录故事，让每一个创作持续生长。'
-              : 'Build worlds, shape characters, and record stories — let every creation keep growing.'}
-          </p>
         </div>
         <div className="cc-hero-meta" aria-hidden="true">
           <strong>{String(scenes.length).padStart(2, '0')}</strong>
@@ -293,7 +287,6 @@ export default function CreationCenterPage({
         <div className="cc-section-head">
           <div>
             <h2>{lang === 'zh' ? '继续创作' : 'Continue creating'}</h2>
-            <p>{lang === 'zh' ? '回到最近编辑的作品，直接进入对应工作台。' : 'Jump back into the work you edited most recently.'}</p>
           </div>
         </div>
 
@@ -310,7 +303,6 @@ export default function CreationCenterPage({
                   </span>
                 </div>
                 <h3 className="cc-continue-title">{mainWork.title}</h3>
-                {mainWork.summary ? <p className="cc-continue-summary">{mainWork.summary}</p> : null}
                 <div className="cc-continue-meta">
                   {mainWorld ? (
                     <button
@@ -368,7 +360,6 @@ export default function CreationCenterPage({
         <div className="cc-section-head">
           <div>
             <h2>{lang === 'zh' ? '三大创作场景' : 'Three creation scenes'}</h2>
-            <p>{lang === 'zh' ? '每个场景都有独立工作台，从此处进入并持续创作。' : 'Each scene has its own workspace — enter and keep creating.'}</p>
           </div>
         </div>
         <div className="cc-scenes-grid">
@@ -383,7 +374,6 @@ export default function CreationCenterPage({
           <div className="cc-section-head">
             <div>
               <h2>{lang === 'zh' ? '最近创作' : 'Recent creations'}</h2>
-              <p>{lang === 'zh' ? '按最近编辑时间排列，点击进入作品工作台。' : 'Ordered by last edit — open any work directly.'}</p>
             </div>
             <button type="button" className="cc-section-link" onClick={() => onOpenAsset('works')}>
               {lang === 'zh' ? '查看全部' : 'View all'}
@@ -440,7 +430,6 @@ export default function CreationCenterPage({
         <div className="cc-section-head">
           <div>
             <h2>{lang === 'zh' ? '快捷操作' : 'Quick actions'}</h2>
-            <p>{lang === 'zh' ? '常用起点 · 具体管理在各工作台内' : 'Common starting points · manage inside workspaces'}</p>
           </div>
         </div>
         <div className="cc-quick-row">
