@@ -1,19 +1,16 @@
 /**
- * 人物种子编辑器 · L0-L7 人格运行与防御档案（模块 03）填写界面。
+ * 人物种子编辑器 · L0-L7 日常行为模式档案（模块 04）填写界面。
  *
- * 把原先「每层若干抽象文本框」的表单，改造成「人物运行模式 · 快速建模」：
+ * 以 L0-L7 层级描述人物的日常行为模式：
  * - 每个层级使用统一的基本结构：常态特征（主导倾向 / 次要倾向 / 其他表现）、
  *   运行特征、稳定程度、补充说明；
  * - 每层使用适合自己的交互组件：滑块、单选、多选、等级选择、标签、排序；
- * - 条件性例外行为统一收敛到流程末尾，默认收起，不参与各层主导倾向判定；
- * - 已填写的五引擎与六沙盒信息仅作为参考展示，不直接决定 L0-L7 画像。
+ * - 条件性例外行为统一收敛到流程末尾，默认收起，不参与各层主导倾向判定。
  *
  * 历史字段（`specificData.*` / `actualPerformance` / `custom`）全部保留，放在每层
  * 的「历史字段（保留）」折叠区，不作为主要填写入口，但继续随档案保存。
  */
 import { useState, type CSSProperties } from 'react'
-import { ENGINE_KEYS, ENGINE_META, normalizeEngineValue } from '../../character/engineProfile'
-import { SANDBOX_META, SANDBOX_ORDER } from '../../character/sandboxProfile'
 import {
   MECHANISM_LAYERS,
   MECHANISM_EXCEPTION_FIELDS,
@@ -30,12 +27,6 @@ import {
   TextField,
 } from './CharacterInputs'
 
-/** 供五引擎 / 六沙盒参考卡使用的已填写信息。 */
-export interface MechanismReference {
-  engines: Record<string, any>
-  sandbox: Record<string, any>
-}
-
 export interface CharacterMechanismProfileProps {
   /** `defense_mechanisms` 的当前状态。 */
   data: Record<string, any>
@@ -45,8 +36,6 @@ export interface CharacterMechanismProfileProps {
   onExceptionFieldChange: (fieldKey: string, value: any) => void
   activeLayer: string | null
   onActiveLayerChange: (id: string | null) => void
-  /** 已填写的五引擎与六沙盒，仅作参考。 */
-  reference?: MechanismReference | null
 }
 
 /** 控件渲染所需的最小字段集合，兼容特征定义与例外字段定义。 */
@@ -139,45 +128,8 @@ function renderControl(
   return <TextField label={source.label} value={value ?? ''} onChange={onChange} placeholder={source.placeholder} hint={source.hint} />
 }
 
-/** 五引擎 / 六沙盒参考卡：只展示，不参与 L0-L7 判定。 */
-function ReferenceCard({ reference }: { reference: MechanismReference | null | undefined }) {
-  if (!reference) return null
-  const engines = reference.engines || {}
-  const sandbox = reference.sandbox || {}
-  return (
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 6px 0', fontSize: '15px', color: 'var(--text-main)' }}>参考：已填写的五引擎与六沙盒</h3>
-      <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-        以下信息仅作参考，帮助理解人物动力与现实条件，不直接决定 L0-L7 的常态画像。
-      </p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <strong style={{ fontSize: '12px', color: 'var(--primary-color)' }}>五引擎动力</strong>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {ENGINE_KEYS.map((key) => (
-              <span key={key} style={{ fontSize: '11px', padding: '3px 9px', borderRadius: '999px', background: 'rgba(128,128,128,0.1)', color: 'var(--text-main)' }}>
-                {key} · {ENGINE_META[key].label}：{normalizeEngineValue(engines[key]?.val)}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <strong style={{ fontSize: '12px', color: 'var(--primary-color)' }}>六沙盒承载</strong>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {SANDBOX_ORDER.map((id) => (
-              <span key={id} style={{ fontSize: '11px', padding: '3px 9px', borderRadius: '999px', background: 'rgba(128,128,128,0.1)', color: 'var(--text-main)' }}>
-                {SANDBOX_META[id].code} · {SANDBOX_META[id].name}：{sandbox[id]?.status || '未填写'}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function CharacterMechanismProfile({
-  data, onLayerFieldChange, onExceptionFieldChange, activeLayer, onActiveLayerChange, reference,
+  data, onLayerFieldChange, onExceptionFieldChange, activeLayer, onActiveLayerChange,
 }: CharacterMechanismProfileProps) {
   const [exceptionOpen, setExceptionOpen] = useState(false)
 
@@ -195,19 +147,6 @@ export default function CharacterMechanismProfile({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 说明 */}
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', color: 'var(--text-main)' }}>人物运行模式 · 快速建模</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-          <p style={{ margin: 0 }}>这里描述人物在一般生活条件下，长期、反复表现出来的运行方式，不是某一次经历。</p>
-          <p style={{ margin: 0 }}>每个层级使用统一结构：常态特征、运行特征、稳定程度、补充说明；条件性例外统一放在最后，默认收起。</p>
-          <p style={{ margin: 0 }}>主导倾向是人物最常见的表现，不代表其他表现不可能出现；次要倾向也不是偶发事件，而是常态模式中的其他组成部分。</p>
-          <p style={{ margin: 0, color: 'var(--primary-color)' }}>五引擎、六沙盒与 L0-L7 相互影响但不能互相替代：动力强不代表一定会这样运行，承载稳定也不代表没有防御机制。</p>
-        </div>
-      </div>
-
-      <ReferenceCard reference={reference} />
-
       {/* L0-L7 层级卡片 */}
       {MECHANISM_LAYERS.map((layer) => {
         const isOpen = activeLayer === layer.id

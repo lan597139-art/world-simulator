@@ -327,6 +327,7 @@ html[data-glass="solid"] { --glass-opacity: 0.96; --glass-blur: 0px; }
   filter: blur(var(--ws-bg-blur));
   opacity: var(--ws-bg-opacity);
   transform: scale(1.05);
+  will-change: filter, opacity, transform;
   transition: opacity 180ms ease, filter 180ms ease;
 }
 
@@ -342,6 +343,12 @@ body::before {
     radial-gradient(46% 40% at 52% 88%, var(--ambient-c), transparent 70%);
   filter: blur(18px);
   opacity: calc(0.82 * var(--glass-opacity));
+  /* 滚动容器（.page-content / .cc-page-scroll）没有独立合成层，内容与这层
+     全屏模糊背景同处根层。若不把背景提升为独立缓存层，每次滚动都会重算整屏
+     filter: blur，造成全局掉帧（内容越多、滚动越久越明显）。translateZ(0)
+     强制提升为独立合成层，模糊只计算一次。 */
+  transform: translateZ(0);
+  will-change: filter, opacity, transform;
 }
 
 #root {

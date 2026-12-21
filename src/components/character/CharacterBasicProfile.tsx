@@ -7,7 +7,7 @@
  * 交互规则：
  * - 单选使用标签组 / 下拉，多选使用可搜索、可取消的标签组；
  * - 所有选项组都支持自定义新增，自定义项作为独立数据保留；
- * - 可折叠分组，默认展开人物类型 / 身份识别 / 社会坐标；
+ * - 可折叠分组：人物形象与各分组全部默认收起；
  * - 多条记录（教育经历、家庭成员、语言、常用物品、组织）各自独立成条，
  *   不塞进同一个文本框；
  * - 字段全部可留空，除人物名称外不强制填写。
@@ -512,6 +512,7 @@ export default function CharacterBasicProfile({
   const avatarInputRef = useRef<HTMLInputElement | null>(null)
   const portraitsInputRef = useRef<HTMLInputElement | null>(null)
   const portraits: string[] = Array.isArray(data.portraits) ? data.portraits : []
+  const [visualsOpen, setVisualsOpen] = useState(false)
   const update = (key: string, value: any) => onFieldChange(key, value)
 
   // 所属世界：世界 ID 由页面顶层状态承载，绑定方式由世界选择推导并同步，
@@ -585,9 +586,21 @@ export default function CharacterBasicProfile({
             <span className="cm-eyebrow">Character visuals</span>
             <h3>人物形象</h3>
           </div>
-          <span className="cm-hint">头像用于列表与关联作品识别；立绘可保存多张设定图。</span>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', justifyContent: 'flex-end' }}>
+            <span className="cm-hint">头像用于列表与关联作品识别；立绘可保存多张设定图。</span>
+            <button
+              type="button"
+              onClick={() => setVisualsOpen((v) => !v)}
+              aria-expanded={visualsOpen}
+              style={{ border: 'none', background: 'transparent', color: 'var(--primary-color)', cursor: 'pointer', fontSize: '12px', padding: 0, flexShrink: 0 }}
+            >
+              {visualsOpen ? '收起 ▲' : '展开 ▼'}
+            </button>
+          </div>
         </div>
-        <div className="cm-layout">
+        {visualsOpen && (
+          <>
+            <div className="cm-layout">
           <div className="cm-avatar-block">
             <button type="button" className="cm-avatar-preview" onClick={() => data.avatar && onPreview([data.avatar], 0)} aria-label="预览人物头像">
               {data.avatar ? <img src={resolveMediaUrl(data.avatar)} alt="人物头像" /> : <span>{(data.name || '?').slice(0, 1)}</span>}
@@ -616,11 +629,13 @@ export default function CharacterBasicProfile({
             <input ref={portraitsInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { const files = event.target.files; event.target.value = ''; void onUploadPortraits(files) }} />
           </div>
         </div>
-        {mediaError && <div className="cm-error">图片上传失败：{mediaError}</div>}
+            {mediaError && <div className="cm-error">图片上传失败：{mediaError}</div>}
+          </>
+        )}
       </div>
 
       {/* 1. 人物类型 */}
-      <Section title="1 · 人物类型" subtitle="创作与系统用途分类，不直接决定性格、能力或剧情地位" defaultOpen>
+      <Section title="1 · 人物类型" subtitle="创作与系统用途分类，不直接决定性格、能力或剧情地位">
         <RadioPicker
           label="人物类型"
           options={CHARACTER_TYPE_OPTIONS}
@@ -631,7 +646,7 @@ export default function CharacterBasicProfile({
       </Section>
 
       {/* 2.1 身份识别 */}
-      <Section title="2.1 · 身份识别" subtitle="名称、别名、编号、头像、标签与状态" defaultOpen>
+      <Section title="2.1 · 身份识别" subtitle="名称、别名、编号、头像、标签与状态">
         <FieldGrid columns={2}>
           <TextField label="人物名称（必填）" value={data.name} onChange={(v) => update('name', v)} placeholder="例如：张三" />
           <TextField label="人物编号" value={data.code} onChange={(v) => update('code', v)} placeholder="系统生成，可手动修改" />
@@ -676,7 +691,7 @@ export default function CharacterBasicProfile({
       </Section>
 
       {/* 3.1 所属世界 */}
-      <Section title="3 · 社会坐标" subtitle="所属世界、出生居住地、国家地区、组织、身份与职业" defaultOpen>
+      <Section title="3 · 社会坐标" subtitle="所属世界、出生居住地、国家地区、组织、身份与职业">
         <FieldGrid columns={2}>
           <RadioPicker
             label="所属世界"

@@ -1,21 +1,18 @@
 /**
  * 人物种子编辑器 · 人格动力结构（模块 02）填写界面。
  *
- * 目标：把原先的五引擎理论分析表单，改造成普通创作者能理解的自我评估界面。
- * - 保留五个 0—100 滑动条，由创作者手动评估动力强度；
- * - 用日常语言引导问题 + 具体行为选项 + 少量补充描述，替换十个抽象理论文本框；
- * - 新增跨引擎问题，判断人物遇到重大问题时的优先反应；
- * - 行为选项只是人物设定，不根据勾选数量自动推导引擎分数。
+ * 由创作者手动评估五种动力的强度，并补充人物遇到重大问题时的优先反应。
+ * - 五个 0—100 滑动条由创作者手动拖动，下方行为选项只是人物设定，不自动推导分数；
+ * - 每个引擎单独填写日常表现、压力情境与补充描述；
+ * - 优先反应仅作为动力画像的补充信息，不改变五个引擎的分数。
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ENGINE_KEYS,
   ENGINE_META,
   ENGINE_BEHAVIOR_OPTIONS,
   ENGINE_PRESSURE_OPTIONS,
   ENGINE_PRIORITY_OPTIONS,
-  DOMINANCE_MODE_OPTIONS,
-  DOMINANCE_ENGINE_OPTIONS,
   normalizeEngineValue,
 } from '../../character/engineProfile'
 import { MultiPicker, RadioPicker, TextArea } from './CharacterInputs'
@@ -25,10 +22,48 @@ export interface CharacterEngineProfileProps {
   data: Record<string, any>
   /** 修改某个引擎的字段。 */
   onEngineChange: (engineKey: string, field: string, value: any) => void
-  /** `engines.dominance` 的当前状态。 */
+  /** `engines.dominance` 的当前状态（含优先反应）。 */
   dominance: Record<string, any>
-  /** 修改主导关系字段。 */
+  /** 修改优先反应相关字段。 */
   onDominanceChange: (field: string, value: any) => void
+}
+
+// =====================================================================
+// 可折叠内容卡片
+// =====================================================================
+
+/** 可折叠内容卡片：标题栏点击收起/展开，默认收起。 */
+function CollapsibleCard({
+  title, hint, open, onToggle, children,
+}: {
+  title: string
+  hint?: string
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <div className="glass-card" style={{ padding: '24px' }}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        style={{
+          width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px',
+          padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left',
+        }}
+      >
+        <span style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+          <h3 style={{ margin: 0, fontSize: '15px', color: 'var(--text-main)' }}>{title}</h3>
+          {hint ? <span style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>{hint}</span> : null}
+        </span>
+        <span style={{ flexShrink: 0, marginTop: '3px', fontSize: '12px', color: 'var(--primary-color)' }}>
+          {open ? '收起 ▲' : '展开 ▼'}
+        </span>
+      </button>
+      {open && <div style={{ marginTop: '16px' }}>{children}</div>}
+    </div>
+  )
 }
 
 // =====================================================================
@@ -38,28 +73,22 @@ export interface CharacterEngineProfileProps {
 export default function CharacterEngineProfile({ data, onEngineChange, dominance, onDominanceChange }: CharacterEngineProfileProps) {
   const [openEngines, setOpenEngines] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {}
-    for (const key of ENGINE_KEYS) init[key] = true
+    for (const key of ENGINE_KEYS) init[key] = false
     return init
   })
+  const [assessOpen, setAssessOpen] = useState(false)
+  const [priorityOpen, setPriorityOpen] = useState(false)
   const toggleEngine = (key: string) => setOpenEngines((prev) => ({ ...prev, [key]: !prev[key] }))
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 说明 */}
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', color: 'var(--text-main)' }}>五引擎动力画像</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-          <p style={{ margin: 0 }}>请根据人物平时的表现，判断以下五种动力对这个人物有多重要。</p>
-          <p style={{ margin: 0 }}>分数越高，代表人物越倾向于依靠这种方式满足自身需要、推动行动或维持状态。</p>
-          <p style={{ margin: 0 }}>这不是能力评分，也不是好坏评价。一个人物可以同时拥有多个高分引擎。</p>
-          <p style={{ margin: 0, color: 'var(--primary-color)' }}>下方行为选项是人物的设定，不会自动改变引擎分数；五个分数仍由你手动拖动决定。</p>
-        </div>
-      </div>
-
-      {/* 1. 动力强度评估 */}
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <h3 style={{ margin: '0 0 6px 0', fontSize: '15px', color: 'var(--text-main)' }}>1 · 动力强度评估</h3>
-        <p style={{ margin: '0 0 24px 0', fontSize: '12px', color: 'var(--text-muted)' }}>拖动滑块评估人物对每种动力的依赖程度。</p>
+      {/* 1. 性格强度评估 */}
+      <CollapsibleCard
+        title="1 · 性格强度评估"
+        hint="拖动滑块评估人物对每种性格的依赖程度。"
+        open={assessOpen}
+        onToggle={() => setAssessOpen((v) => !v)}
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '26px' }}>
           {ENGINE_KEYS.map((key) => {
             const meta = ENGINE_META[key]
@@ -93,18 +122,15 @@ export default function CharacterEngineProfile({ data, onEngineChange, dominance
             )
           })}
         </div>
-      </div>
+      </CollapsibleCard>
 
-      {/* 2. 跨引擎优先反应 */}
-      <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-        <div>
-          <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', color: 'var(--text-main)' }}>2 · 跨引擎优先反应</h3>
-          <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
-            当这个人物遇到重大问题时，通常最先做什么？这道题不改变五个引擎的分数，仅作为人物整体动力画像的补充信息。
-          </p>
-        </div>
+      {/* 2. 遇到重大问题时的优先反应 */}
+      <CollapsibleCard
+        title="2 · 遇到重大问题时的优先反应"
+        open={priorityOpen}
+        onToggle={() => setPriorityOpen((v) => !v)}
+      >
         <RadioPicker
-          label="遇到重大问题时的优先反应"
           options={ENGINE_PRIORITY_OPTIONS}
           value={dominance.priority}
           onChange={(v) => onDominanceChange('priority', v)}
@@ -116,7 +142,7 @@ export default function CharacterEngineProfile({ data, onEngineChange, dominance
           placeholder="例如：在多数情况下会先保证安全，但涉及原则问题时会先分析清楚。"
           rows={3}
         />
-      </div>
+      </CollapsibleCard>
 
       {/* 3. 每个引擎的行为与压力 */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -169,29 +195,6 @@ export default function CharacterEngineProfile({ data, onEngineChange, dominance
         })}
       </div>
 
-      {/* 引擎主导关系 */}
-      <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-        <h3 style={{ margin: 0, fontSize: '15px', color: 'var(--text-main)' }}>引擎主导关系</h3>
-        <MultiPicker
-          label="运行模式（可多选）"
-          options={DOMINANCE_MODE_OPTIONS}
-          selected={dominance.mode}
-          onChange={(v) => onDominanceChange('mode', v)}
-        />
-        <MultiPicker
-          label="涉及的主导引擎（可多选）"
-          options={DOMINANCE_ENGINE_OPTIONS}
-          selected={dominance.engines}
-          onChange={(v) => onDominanceChange('engines', v)}
-        />
-        <TextArea
-          label="具体运行描述"
-          value={dominance.description}
-          onChange={(v) => onDominanceChange('description', v)}
-          placeholder="例如：平时由 O 秩序主导，遇到极端危险时转为 V 锚定主导..."
-          rows={3}
-        />
-      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 /**
  * 人物种子编辑器的通用填写控件。
  *
- * 从「人格动力结构」与「现实承载条件」两个模块中抽取的重复控件，统一维护：
+ * 从「人格动力结构」与「人生主题」两个模块中抽取的重复控件，统一维护：
  * 字段外壳、单行文本、长文本、多选标签、单选、结构化记录列表。
  * 控件只负责展示与回调，不关心数据存放位置。
  */
@@ -128,7 +128,7 @@ export function MultiPicker({
 export function RadioPicker({
   label, options, value, onChange, allowCustom = true, hint,
 }: {
-  label: string
+  label?: string
   options: string[]
   value: string
   onChange: (v: string) => void
@@ -144,8 +144,8 @@ export function RadioPicker({
     onChange(next)
     setCustom('')
   }
-  return (
-    <FieldShell label={label} hint={hint}>
+  const body = (
+    <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px' }}>
         {options.map((option) => (
           <label key={option} style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-main)', maxWidth: '100%' }}>
@@ -178,7 +178,14 @@ export function RadioPicker({
           <button type="button" onClick={addCustom} style={chipButtonStyle(false)}>添加</button>
         </div>
       )}
+    </>
+  )
+  return label ? (
+    <FieldShell label={label} hint={hint}>
+      {body}
     </FieldShell>
+  ) : (
+    body
   )
 }
 

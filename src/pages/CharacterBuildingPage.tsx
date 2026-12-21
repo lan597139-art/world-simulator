@@ -1,12 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { getCharacterRuntime, updateCharacterRuntime, type CharacterLayer, type GrowthEntry } from '../api/characterRuntime'
 import { API_ORIGIN } from '../api/config'
 import { recordMediaAsset, resolveMediaUrl, uploadMedia } from '../api/media'
 import WorldExtractPanel from '../components/world/WorldExtractPanel'
 import CharacterBasicProfile from '../components/character/CharacterBasicProfile'
 import CharacterEngineProfile from '../components/character/CharacterEngineProfile'
+import CharacterBigFiveProfile from '../components/character/CharacterBigFiveProfile'
 import CharacterSandboxProfile from '../components/character/CharacterSandboxProfile'
 import CharacterMechanismProfile from '../components/character/CharacterMechanismProfile'
+import CharacterQualitiesProfile from '../components/character/CharacterQualitiesProfile'
 import { useExtractFill } from '../worldExtract/useExtractFill'
 import { useExtractCatalog } from '../worldExtract/catalog'
 import { combineOutcomes } from '../worldExtract/apply'
@@ -18,6 +20,14 @@ import {
   normalizeDominance,
   normalizeEngineProfile,
 } from '../character/engineProfile'
+import {
+  createInitialBigFive,
+  createInitialCharacterQualities,
+  normalizeBigFive,
+  normalizeCharacterQualities,
+  type BigFiveData,
+  type CharacterQualities,
+} from '../character/personalityProfile'
 import {
   createInitialSandboxData,
   normalizeSandboxData,
@@ -109,16 +119,104 @@ function RadioGroup({ label, options, value, onChange }: { label: string, option
   )
 }
 
+/** 认知方向卡片：为八种判断标准分配「主导 / 次要 / 较少 / 不采用」。 */
+function CognitionDirectionCard({
+  def, dominant, secondary, rare, onPick,
+}: {
+  def: { id: string, name: string, desc: string }
+  dominant: string[]
+  secondary: string[]
+  rare: string[]
+  onPick: (tier: 'dominant' | 'secondary' | 'rare' | null) => void
+}) {
+  const tier = dominant.includes(def.id) ? 'dominant' : secondary.includes(def.id) ? 'secondary' : rare.includes(def.id) ? 'rare' : null
+  const options: { key: 'dominant' | 'secondary' | 'rare' | null; label: string }[] = [
+    { key: 'dominant', label: '主导' },
+    { key: 'secondary', label: '次要' },
+    { key: 'rare', label: '较少' },
+    { key: null, label: '不采用' },
+  ]
+  return (
+    <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>{def.name}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{def.desc}</div>
+        </div>
+        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+          {options.map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => onPick(opt.key)}
+              style={{
+                padding: '4px 10px', fontSize: '11px', borderRadius: '6px', cursor: 'pointer',
+                border: `1px solid ${tier === opt.key ? 'var(--primary-color)' : 'var(--card-border)'}`,
+                background: tier === opt.key ? 'color-mix(in srgb, var(--primary-color) 14%, transparent)' : 'transparent',
+                color: tier === opt.key ? 'var(--primary-color)' : 'var(--text-muted)',
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 可折叠区块：标题栏点击收起/展开，收起时不渲染正文；extra 可放置常驻操作按钮。 */
+function CollapsibleSection({
+  title, hint, extra, open, onToggle, children,
+}: {
+  title: string
+  hint?: string
+  extra?: ReactNode
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <div className="glass-card" style={{ padding: '24px' }}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        style={{
+          width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px',
+          padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left',
+        }}
+      >
+        <span style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+          <h3 style={{ margin: 0, fontSize: '16px', color: 'var(--primary-color)' }}>{title}</h3>
+          {hint ? <span style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>{hint}</span> : null}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flexShrink: 0, marginTop: '3px' }}>
+          {extra}
+          <span
+            style={{
+              fontSize: '11px', color: 'var(--text-muted)',
+              transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease',
+            }}
+          >
+            ▼
+          </span>
+        </span>
+      </button>
+      {open && <div style={{ marginTop: '16px' }}>{children}</div>}
+    </div>
+  )
+}
+
 // ================= 1. 模块与元数据定义 =================
 const CHARACTER_MODULES = [
-  { id: 'basic', number: '01', title: '基础档案', subtitle: 'Basic Profile', description: '人物身份、社会角色、基本背景与外在特征。' },
-  { id: 'engines', number: '02', title: '人格动力结构', subtitle: 'Personality Dynamics', description: '五种人格动力需求及其主导关系。' },
-  { id: 'mechanism', number: '03', title: '人格运行与防御机制', subtitle: 'Personality Mechanism', description: '人格运行结构、认知处理、防御机制与主权边界。' },
-  { id: 'sandbox', number: '04', title: '现实承载条件', subtitle: 'Reality Foundation', description: '人物所处的现实环境、能力条件与资源基础。' },
-  { id: 'individual', number: '05', title: '个体特征与思想钢印', subtitle: 'Individual Identity', description: '人物独特的生活方式、思想结构、审美与结果评价标准。' },
-  { id: 'history', number: '06', title: '生命经历与历史沉积', subtitle: 'Life Experience', description: '成长经历、重要关系、历史事件与长期形成的经验脚本。' },
-  { id: 'initial', number: '07', title: '人物初始状态', subtitle: 'Initial State', description: '人物进入世界模拟时的初始运行状态。' },
-  { id: 'growth', number: '08', title: '运行态与成长', subtitle: 'Runtime & Growth', description: '种子保持底色，当前运行态随经历、认知与选择持续变化。' },
+  { id: 'basic', number: '01', title: '基础档案', subtitle: 'Basic Profile', description: '' },
+  { id: 'engines', number: '02', title: '性格与内在需求', subtitle: 'Personality & Inner Needs', description: '' },
+  { id: 'sandbox', number: '03', title: '人生主题', subtitle: 'Life Theme', description: '' },
+  { id: 'mechanism', number: '04', title: '日常行为模式', subtitle: 'Daily Behavior Patterns', description: '' },
+  { id: 'history', number: '05', title: '生命经历与历史沉积', subtitle: 'Life Experience', description: '成长经历、重要关系、历史事件与长期形成的经验脚本。' },
+  { id: 'initial', number: '06', title: '人物初始状态', subtitle: 'Initial State', description: '人物进入世界模拟时的初始运行状态。' },
+  { id: 'growth', number: '07', title: '运行态与成长', subtitle: 'Runtime & Growth', description: '种子保持底色，当前运行态随经历、认知与选择持续变化。' },
 ]
 
 const cloneLayer = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
@@ -135,7 +233,10 @@ const ENGINE_LABELS: Record<string, string> = {
 const TIME_PRESETS = [
   { id: 'poverty', name: '极度时间贫困', desc: '除工作外几乎没有私人时间' }, { id: 'redundancy', name: '极度时间冗余', desc: '每天大量时间无所事事' },
   { id: 'night_owl', name: '昼夜颠倒', desc: '夜间工作者、夜行动物' }, { id: 'racing', name: '分秒必争', desc: '精确到分钟的时间安排' },
-  { id: 'fragmented', name: '碎片化生存', desc: '永远被打断，无法专心做一件事' }
+  { id: 'fragmented', name: '碎片化生存', desc: '永远被打断，无法专心做一件事' },
+  { id: 'fixed', name: '固定规律', desc: '作息与日程长期固定、可预期' },
+  { id: 'flexible', name: '弹性安排', desc: '有大致框架，但允许随时调整' },
+  { id: 'free', name: '自由支配', desc: '时间基本由自己掌控' }
 ]
 
 const MARRIAGE_PRESETS = [
@@ -171,24 +272,26 @@ const AESTHETICS_PRESETS = [
   { id: 'gothic', name: '暗黑/哥特式', desc: '黑红配色、尖塔、阴森恐怖' }
 ]
 
-const PREFERENCE_PRESETS = [
-  { id: 'S', name: 'S 感觉', desc: '可靠性、实用性。结果是否真实有效。' },
-  { id: 'N', name: 'N 直觉', desc: '可能性、意义性。结果是否创造新的可能。' },
-  { id: 'T', name: 'T 思考', desc: '正确性、逻辑质量。结果是否合理符合规律。' },
-  { id: 'F', name: 'F 情感', desc: '关系价值、互惠性。结果是否考虑人的需要。' },
-  { id: 'J', name: 'J 判断', desc: '确定性、完成度。是否形成明确结论与秩序。' },
-  { id: 'P', name: 'P 感知', desc: '开放性、适应性。是否保留调整空间应对变化。' }
+/** 认知与判断偏好：人物评价事物时依据的标准，用用户语言表达，避免 MBTI 术语。 */
+const COGNITION_DIRECTIONS = [
+  { id: 'Fe', name: '关系反馈导向', desc: '关注事情是否带来互惠、回应与关系改善' },
+  { id: 'Fi', name: '内在价值导向', desc: '关注事情是否符合自己的原则、感受与价值认同' },
+  { id: 'Ni', name: '长期方向导向', desc: '关注事情是否符合长远目标与发展方向' },
+  { id: 'Ne', name: '可能性探索导向', desc: '关注事情能否打开新机会、新思路与其他可能' },
+  { id: 'Si', name: '经验可靠导向', desc: '关注事情是否有经验依据、是否经过验证' },
+  { id: 'Se', name: '现实反馈导向', desc: '关注事情是否产生实际效果、能否得到直接反馈' },
+  { id: 'Te', name: '效率成果导向', desc: '关注事情能否有效推进、达成目标并产生收益' },
+  { id: 'Ti', name: '逻辑一致导向', desc: '关注事情是否合理、正确、前后一致' },
 ]
 
-const COGNITIVE_PRESETS = [
-  { id: 'Si', name: 'Si 内倾感觉', desc: '稳定、符合经验。经过验证值得信赖。' },
-  { id: 'Se', name: 'Se 外倾感觉', desc: '现实反馈、即时效果。现在能产生实际影响。' },
-  { id: 'Ni', name: 'Ni 内倾直觉', desc: '深层方向、长期趋势。符合未来发展的核心方向。' },
-  { id: 'Ne', name: 'Ne 外倾直觉', desc: '可能性、创新空间。能够产生更多可能。' },
-  { id: 'Ti', name: 'Ti 内倾思考', desc: '逻辑一致。内部逻辑没有漏洞。' },
-  { id: 'Te', name: 'Te 外倾思考', desc: '效率、客观成果。能够有效实现目标。' },
-  { id: 'Fi', name: 'Fi 内倾情感', desc: '真实、自我一致。符合内在原则。' },
-  { id: 'Fe', name: 'Fe 外倾情感', desc: '关系协调、群体价值。被人接受促进关系。' }
+/** 人物通常如何评价不同对象，同一人物可在不同对象上采用不同标准。 */
+const EVALUATION_TARGETS = [
+  { id: 'things', name: '对事物与信息的评价' },
+  { id: 'people', name: '对他人及关系的评价' },
+  { id: 'actions', name: '对行动与行为的评价' },
+  { id: 'results', name: '对结果与成果的评价' },
+  { id: 'opportunities', name: '对机会与风险的评价' },
+  { id: 'self', name: '对自身的评价' },
 ]
 
 
@@ -248,19 +351,39 @@ useEffect(() => {
         setOvtdeData(loadedOvtde)
         setDominance(loadedDominance)
 
+        // 3.1 性格特征（大五人格）与品格倾向（七宗罪 / 七美德）：归一化后写入，旧档案缺失新字段时显示为空。
+        const loadedBigFive = normalizeBigFive(data.engines?.big_five)
+        const loadedQualities = normalizeCharacterQualities(data.engines?.character_qualities)
+        bigFiveBaselineRef.current = deepClone(loadedBigFive)
+        qualitiesBaselineRef.current = deepClone(loadedQualities)
+        setBigFiveData(loadedBigFive)
+        setCharacterQualities(loadedQualities)
+
         // 4. 机制层：归一化后写入，旧档案缺失新字段时显示为空。
         const loadedMechanism = normalizeMechanismData(data.defense_mechanisms || {})
         mechanismBaselineRef.current = deepClone(loadedMechanism)
         setMechanismData(loadedMechanism)
 
-        // 5. 沙盒层：归一化后写入，旧档案缺失新字段时显示为空。
+        // 5. 主题层：归一化后写入，旧档案缺失新字段时显示为空。
         const loadedSandbox = normalizeSandboxData(data.reality_conditions || {})
         sandboxBaselineRef.current = deepClone(loadedSandbox)
         setSandboxData(loadedSandbox)
 
         // 6. 思想钢印
         individualBaselineRef.current = deepClone(data.thought_imprints || {})
-        if (data.thought_imprints) setIndividualData(prev => ({ ...prev, ...data.thought_imprints }));
+        if (data.thought_imprints) setIndividualData(prev => {
+          const next = { ...prev, ...data.thought_imprints }
+          // 兼容旧档案：把原有的“八种认知功能”选择迁移到主导/次要两档，避免历史数据丢失。
+          if (Array.isArray(next.cogPresets) && next.cogPresets.length > 0 && !Array.isArray(next.cognitionDominant)) {
+            next.cognitionDominant = next.cogPresets.slice(0, 2)
+            next.cognitionSecondary = next.cogPresets.slice(2)
+          }
+          // 兼容旧档案：把原有结果标准文本并入认知补充说明。
+          if (!next.cognitionNote && (next.mostImportantStandard || next.secondaryStandard)) {
+            next.cognitionNote = [next.mostImportantStandard, next.secondaryStandard].filter(Boolean).join('；')
+          }
+          return next
+        });
 
                 // 7. 生命经历（安全校验，防止格式不全导致白屏）
         if (data.life_history) {
@@ -480,10 +603,20 @@ useEffect(() => {
   const [dominance, setDominance] = useState<Record<string, any>>(() => createInitialDominance())
   const updateDominance = (field: string, value: any) => setDominance(prev => ({ ...prev, [field]: value }))
 
-  // 03 机制层（L0-L7 人物运行模式）
+  // 02 B. 性格特征（大五人格）
+  const [bigFiveData, setBigFiveData] = useState<BigFiveData>(() => createInitialBigFive())
+  const updateBigFive = (key: string, field: string, val: any) =>
+    setBigFiveData(prev => ({ ...prev, [key]: { ...(prev[key] || { val: 50, note: '' }), [field]: val } }))
+
+  // 04 品格倾向（七宗罪 / 七美德）
+  const [characterQualities, setCharacterQualities] = useState<CharacterQualities>(() => createInitialCharacterQualities())
+  const updateCharacterQualities = (group: 'sins' | 'virtues', key: string, field: string, value: any) =>
+    setCharacterQualities(prev => ({ ...prev, [group]: { ...prev[group], [key]: { ...(prev[group][key] || { val: 0, behaviors: [], situations: [], selfAware: '', note: '' }), [field]: value } } }))
+
+  // 04 机制层（L0-L7 日常行为模式）
   const [mechanismData, setMechanismData] = useState<Record<string, any>>(() => createInitialMechanismData())
   const defaultMechanismRef = useRef(mechanismData)
-  const [activeLayer, setActiveLayer] = useState<string | null>('L0')
+  const [activeLayer, setActiveLayer] = useState<string | null>(null)
   // 按相对路径写回层级字段，兼容嵌套对象（如 `env.economy`）与历史字段（`specificData.*`）。
   const updateMechanismField = (layerId: string, fieldKey: string, val: any) => {
     setMechanismData(prev => {
@@ -500,12 +633,12 @@ useEffect(() => {
     })
   }
 
-  // 04 沙盒层
+  // 03 主题层（人生主题）
   const [sandboxData, setSandboxData] = useState<Record<string, any>>(() => createInitialSandboxData())
   const defaultSandboxRef = useRef(sandboxData)
-  const [activeSandbox, setActiveSandbox] = useState<string | null>('PN')
+  const [activeSandbox, setActiveSandbox] = useState<string | null>(null)
 
-  // 按字段存放位置写回沙盒状态，兼容 fields / tags / 整体表现 / 沙盒级文本。
+  // 按字段存放位置写回主题状态，兼容 fields / tags / 整体表现 / 主题级文本。
   const updateSandboxField = (boxId: string, fieldKey: string, val: any, store: 'fields' | 'tags' | 'performance' | 'box' = 'fields') => {
     setSandboxData(prev => {
       const box = { ...(prev[boxId] || {}) }
@@ -534,7 +667,7 @@ useEffect(() => {
     })
   }
 
-     // 05 个体特征
+     // 个体特征：时间条件、观念印记与认知判断（原 05 模块解散后按归属拆分渲染，数据仍统一保存在 thought_imprints）
   const [individualData, setIndividualData] = useState({
     timePresets: [] as string[], dailyRoutine: '', workTime: '', restStyle: '', timeAutonomy: '', paceDesc: '', timePressure: '', timeCustom: '',
     marriagePresets: [] as string[], marriageUnderstand: '', loveUnderstand: '', sexAttitude: '', mateStandard: '', intimacyBoundary: '', loyaltyDuty: '', marriageCustom: '',
@@ -542,10 +675,34 @@ useEffect(() => {
     religionPresets: [] as string[], faithTarget: '', coreDogma: '', absoluteTaboo: '', salvationView: '', hereticAttitude: '', hasMissionary: '', forceBelieve: '', religionCustom: '',
     imprints: [] as { id: string, figure: string, thoughts: string, level: string, opposed: string, source: string, principles: string, taboos: string }[],
     aestheticPresets: [] as string[], dressStyle: '', archPref: '', colorPref: '', artMusicPref: '', aestheticTaboo: '', languageTone: '', aestheticCustom: '',
+    // 认知与判断偏好：主导标准（1–2 项）、次要标准、较少采用、评价对象、补充说明
+    cognitionDominant: [] as string[], cognitionSecondary: [] as string[], cognitionRare: [] as string[],
+    evaluationTargets: [] as string[], cognitionNote: '',
+    // 以下为历史字段，保留兼容，不再作为主要填写入口
     prefPresets: [] as string[], cogPresets: [] as string[], mostImportantStandard: '', secondaryStandard: '', unacceptableResult: '', conflictResolution: '', typicalCase: '', cognitiveCustom: ''
   })
   const defaultIndividualRef = useRef(individualData)
   const updateInd = (field: string, val: any) => setIndividualData(prev => ({ ...prev, [field]: val }))
+  /** 认知与判断偏好：为某个判断标准分配主导 / 次要 / 较少 / 不采用，主导标准最多 2 项。 */
+  const pickCognition = (id: string, tier: 'dominant' | 'secondary' | 'rare' | null) => {
+    setIndividualData(prev => {
+      const without = (arr: string[]) => arr.filter((x) => x !== id)
+      if (tier === 'dominant') {
+        if (prev.cognitionDominant.includes(id)) return prev
+        return { ...prev, cognitionDominant: [...prev.cognitionDominant, id].slice(0, 2), cognitionSecondary: without(prev.cognitionSecondary), cognitionRare: without(prev.cognitionRare) }
+      }
+      if (tier === 'secondary') {
+        if (prev.cognitionSecondary.includes(id)) return prev
+        return { ...prev, cognitionSecondary: [...prev.cognitionSecondary, id], cognitionDominant: without(prev.cognitionDominant), cognitionRare: without(prev.cognitionRare) }
+      }
+      if (tier === 'rare') {
+        if (prev.cognitionRare.includes(id)) return prev
+        return { ...prev, cognitionRare: [...prev.cognitionRare, id], cognitionDominant: without(prev.cognitionDominant), cognitionSecondary: without(prev.cognitionSecondary) }
+      }
+      return { ...prev, cognitionDominant: without(prev.cognitionDominant), cognitionSecondary: without(prev.cognitionSecondary), cognitionRare: without(prev.cognitionRare) }
+    })
+  }
+
   
   const addImprint = () => {
     updateInd('imprints', [...individualData.imprints, { id: Date.now().toString(), figure: '', thoughts: '', level: '', opposed: '', source: '', principles: '', taboos: '' }])
@@ -557,8 +714,33 @@ useEffect(() => {
     updateInd('imprints', individualData.imprints.filter(item => item.id !== id))
   }
 
-  const [openB, setOpenB] = useState<string | null>('B1')
-    // ================= 06 生命经历与历史沉积 =================
+  const [openB, setOpenB] = useState<string | null>(null)
+  // 04 日常行为模式中 A / B 区块的折叠状态
+  const [openTimeSection, setOpenTimeSection] = useState(false)
+  const [openCognitionSection, setOpenCognitionSection] = useState(false)
+  // 01 思想与观念印记外层卡片折叠状态
+  const [openImprintSection, setOpenImprintSection] = useState(false)
+  // 02 A / B 子模块折叠状态
+  const [openOvtdeSection, setOpenOvtdeSection] = useState(false)
+  const [openBigFiveSection, setOpenBigFiveSection] = useState(false)
+  // 03 时间条件卡片折叠状态
+  const [openTimeConditionSection, setOpenTimeConditionSection] = useState(false)
+  // 04 C 品格倾向与行为弱点卡片折叠状态
+  const [openQualitiesSection, setOpenQualitiesSection] = useState(false)
+  // 05 生命时间线 / 历史沉积卡片折叠状态
+  const [openTimelineSection, setOpenTimelineSection] = useState(false)
+  const [openDepositsSection, setOpenDepositsSection] = useState(false)
+  // 06 人物初始状态 A/B/C/D 卡片折叠状态
+  const [openInitialInternal, setOpenInitialInternal] = useState(false)
+  const [openInitialAction, setOpenInitialAction] = useState(false)
+  const [openInitialExternal, setOpenInitialExternal] = useState(false)
+  const [openInitialSnapshot, setOpenInitialSnapshot] = useState(false)
+  // 07 运行态与成长卡片折叠状态
+  const [openMainColor, setOpenMainColor] = useState(false)
+  const [openSeedVsRuntime, setOpenSeedVsRuntime] = useState(false)
+  const [openGrowthCalibration, setOpenGrowthCalibration] = useState(false)
+  const [openGrowthLog, setOpenGrowthLog] = useState(false)
+    // ================= 05 生命经历与历史沉积 =================
 
   const createEvent = () => ({
     source_event_id: '', 
@@ -945,17 +1127,23 @@ useEffect(() => {
   const applyLayerSnapshot = (snap: CharacterLayer) => {
     const nextOvtde = cloneLayer(normalizeEngineProfile(snap.engines?.ovtde || {}))
     const nextDominance = cloneLayer(normalizeDominance(snap.engines?.dominance))
+    const nextBigFive = cloneLayer(normalizeBigFive((snap.engines as Record<string, any>)?.big_five || {}))
+    const nextQualities = cloneLayer(normalizeCharacterQualities((snap.engines as Record<string, any>)?.character_qualities || {}))
     const nextMechanism = cloneLayer(normalizeMechanismData({ ...(defaultMechanismRef.current || {}), ...((snap.defense_mechanisms || {}) as Record<string, any>) }))
     const nextSandbox = cloneLayer(normalizeSandboxData({ ...(defaultSandboxRef.current || {}), ...((snap.reality_conditions || {}) as Record<string, any>) }))
     const nextIndividual = { ...cloneLayer(defaultIndividualRef.current), ...cloneLayer((snap.thought_imprints || {}) as any) }
     // 切换编辑层视为「已保存基线」，避免把上一层的未保存改动误判为需保护。
     ovtdeBaselineRef.current = deepClone(nextOvtde)
     dominanceBaselineRef.current = deepClone(nextDominance)
+    bigFiveBaselineRef.current = deepClone(nextBigFive)
+    qualitiesBaselineRef.current = deepClone(nextQualities)
     mechanismBaselineRef.current = deepClone(nextMechanism)
     sandboxBaselineRef.current = deepClone(nextSandbox)
     individualBaselineRef.current = deepClone(nextIndividual)
     setOvtdeData(nextOvtde)
     setDominance(nextDominance)
+    setBigFiveData(nextBigFive)
+    setCharacterQualities(nextQualities)
     setMechanismData(nextMechanism)
     setSandboxData(nextSandbox)
     setIndividualData(nextIndividual)
@@ -981,7 +1169,7 @@ useEffect(() => {
     }
     try {
       const view = await updateCharacterRuntime(characterId, {
-        engines: { ovtde: ovtdeData as any, dominance: dominance as any },
+        engines: { ovtde: ovtdeData as any, dominance: dominance as any, big_five: bigFiveData as any, character_qualities: characterQualities as any },
         defense_mechanisms: normalizeMechanismData(mechanismData),
         reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
@@ -1007,6 +1195,8 @@ useEffect(() => {
       // 运行态保存成功，运行层字段基线刷新为已保存值。
       ovtdeBaselineRef.current = deepClone(normalizeEngineProfile(view.runtime.engines?.ovtde || {}))
       dominanceBaselineRef.current = deepClone(normalizeDominance(view.runtime.engines?.dominance))
+      bigFiveBaselineRef.current = deepClone(normalizeBigFive((view.runtime.engines as Record<string, any>)?.big_five || {}))
+      qualitiesBaselineRef.current = deepClone(normalizeCharacterQualities((view.runtime.engines as Record<string, any>)?.character_qualities || {}))
       mechanismBaselineRef.current = deepClone(normalizeMechanismData(view.runtime.defense_mechanisms || {}))
       sandboxBaselineRef.current = deepClone(normalizeSandboxData(view.runtime.reality_conditions || {}))
       individualBaselineRef.current = deepClone(view.runtime.thought_imprints || {})
@@ -1072,7 +1262,7 @@ useEffect(() => {
         world_id: selectedWorldId, 
         name: charData.name,
         basic_profile: charData,
-        engines: { ovtde: ovtdeData, dominance: dominance },
+        engines: { ovtde: ovtdeData, dominance: dominance, big_five: bigFiveData, character_qualities: characterQualities },
         defense_mechanisms: normalizeMechanismData(mechanismData),
         reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
@@ -1104,6 +1294,8 @@ useEffect(() => {
         charBaselineRef.current = deepClone(characterData.basic_profile || charData)
         ovtdeBaselineRef.current = deepClone(normalizeEngineProfile(characterData.engines?.ovtde || {}))
         dominanceBaselineRef.current = deepClone(normalizeDominance(characterData.engines?.dominance))
+        bigFiveBaselineRef.current = deepClone(normalizeBigFive(characterData.engines?.big_five || {}))
+        qualitiesBaselineRef.current = deepClone(normalizeCharacterQualities(characterData.engines?.character_qualities || {}))
         mechanismBaselineRef.current = deepClone(normalizeMechanismData(characterData.defense_mechanisms || {}))
         sandboxBaselineRef.current = deepClone(normalizeSandboxData(characterData.reality_conditions || {}))
         individualBaselineRef.current = deepClone(characterData.thought_imprints || {})
@@ -1127,6 +1319,8 @@ useEffect(() => {
   const charBaselineRef = useRef<Record<string, any> | null>(null)
   const ovtdeBaselineRef = useRef<Record<string, any> | null>(null)
   const dominanceBaselineRef = useRef<Record<string, any> | null>(null)
+  const bigFiveBaselineRef = useRef<BigFiveData | null>(null)
+  const qualitiesBaselineRef = useRef<CharacterQualities | null>(null)
   const mechanismBaselineRef = useRef<Record<string, any> | null>(null)
   const sandboxBaselineRef = useRef<Record<string, any> | null>(null)
   const individualBaselineRef = useRef<Record<string, any> | null>(null)
@@ -1201,7 +1395,7 @@ useEffect(() => {
     },
   })
 
-  // 02 人格动力结构：主导关系 + 五引擎
+  // 02 人格动力结构：五引擎 + 优先反应
   const enginesDominanceFill = useExtractFill({
     page: 'character-building',
     form: 'engines',
@@ -1229,7 +1423,7 @@ useEffect(() => {
     },
   })
 
-  // 03 人格运行与防御机制
+  // 04 日常行为模式
   const mechanismFill = useExtractFill({
     page: 'character-building',
     form: 'mechanism',
@@ -1258,7 +1452,7 @@ useEffect(() => {
     },
   })
 
-  // 04 现实承载条件（含 RN 关系数组，单独追加）
+  // 03 人生主题（含 RN 关系数组，单独追加）
   const sandboxFill = useExtractFill({
     page: 'character-building',
     form: 'sandbox',
@@ -1272,7 +1466,7 @@ useEffect(() => {
       const boxId = parts[0]
       const fieldKey = parts.slice(1).join('.')
       if (!boxId || !fieldKey) return null
-      // status / stableTags / overloadTags / custom / 历史文本存于沙盒根层级。
+      // status / stableTags / overloadTags / custom / 历史文本存于主题根层级。
       if (['status', 'stableTags', 'overloadTags', 'actualPerformance', 'overloadPerformance', 'custom'].includes(fieldKey)) return `${boxId}.${fieldKey}`
       if (fieldKey.startsWith('tags.')) return `${boxId}.${fieldKey}`
       if (fieldKey.startsWith('engineLinks.')) return `${boxId}.${fieldKey}`
@@ -1285,7 +1479,7 @@ useEffect(() => {
     },
   })
 
-  // 05 个体特征与思想钢印（钢印为数组，单独追加）
+  // 观念印记与个体特征（钢印为数组，单独追加）
   const individualFill = useExtractFill({
     page: 'character-building',
     form: 'individual',
@@ -1300,7 +1494,7 @@ useEffect(() => {
     },
   })
 
-  // 06 生命经历：历史沉积为对象，事件 / 轨迹 / 当前影响为数组
+  // 05 生命经历：历史沉积为对象，事件 / 轨迹 / 当前影响为数组
   const historyFill = useExtractFill({
     page: 'character-building',
     form: 'history',
@@ -1315,7 +1509,7 @@ useEffect(() => {
     },
   })
 
-  // 07 人物初始状态
+  // 06 人物初始状态
   const initialFill = useExtractFill({
     page: 'character-building',
     form: 'initial',
@@ -1330,7 +1524,7 @@ useEffect(() => {
     },
   })
 
-  // 08 运行态与成长种子
+  // 07 运行态与成长种子
   const growthFill = useExtractFill({
     page: 'character-building',
     form: 'growth',
@@ -1623,120 +1817,15 @@ return (
                 mediaError={mediaError}
                 onPreview={openImagePreview}
               />
-              {previewIndex !== null && previewUrls[previewIndex] && (
-                <div className="cm-lightbox" role="dialog" aria-modal="true" aria-label="人物形象预览" onClick={() => setPreviewIndex(null)}>
-                  <button type="button" className="cm-lightbox-close" onClick={() => setPreviewIndex(null)} aria-label="关闭预览">×</button>
-                  {previewUrls.length > 1 && <button type="button" className="cm-lightbox-nav is-prev" onClick={(event) => { event.stopPropagation(); stepPreview(-1) }} aria-label="上一张">‹</button>}
-                  <img src={resolveMediaUrl(previewUrls[previewIndex])} alt="人物形象预览" onClick={(event) => event.stopPropagation()} />
-                  {previewUrls.length > 1 && <button type="button" className="cm-lightbox-nav is-next" onClick={(event) => { event.stopPropagation(); stepPreview(1) }} aria-label="下一张">›</button>}
-                  {previewUrls.length > 1 && <div className="cm-lightbox-count">{previewIndex + 1} / {previewUrls.length}</div>}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 模块 02 */}
-          {currentModule.id === 'engines' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <WorldExtractPanel
-                title="人格动力结构 · AI 提取"
-                worldId={selectedWorldId}
-                page="character-building"
-                outcome={characterOutcome}
-                onFill={setExtractResult}
-                description={fillDescription}
-                onDescriptionChange={setFillDescription}
-              />
-              <CharacterEngineProfile
-                data={ovtdeData}
-                onEngineChange={updateOvtde}
-                dominance={dominance}
-                onDominanceChange={updateDominance}
-              />
-            </div>
-          )}
-
-          {/* 模块 03 */}
-          {currentModule.id === 'mechanism' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <WorldExtractPanel
-                title="人格运行与防御机制 · AI 提取"
-                worldId={selectedWorldId}
-                page="character-building"
-                outcome={characterOutcome}
-                onFill={setExtractResult}
-                description={fillDescription}
-                onDescriptionChange={setFillDescription}
-              />
-              <CharacterMechanismProfile
-                data={mechanismData}
-                onLayerFieldChange={updateMechanismField}
-                onExceptionFieldChange={updateMechanismExceptionField}
-                activeLayer={activeLayer}
-                onActiveLayerChange={setActiveLayer}
-                reference={{ engines: ovtdeData, sandbox: sandboxData }}
-              />
-            </div>
-          )}
-
-          {/* 模块 04 */}
-          {currentModule.id === 'sandbox' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <WorldExtractPanel
-                title="现实承载条件 · AI 提取"
-                worldId={selectedWorldId}
-                page="character-building"
-                outcome={characterOutcome}
-                onFill={setExtractResult}
-                description={fillDescription}
-                onDescriptionChange={setFillDescription}
-              />
-              <CharacterSandboxProfile
-                data={sandboxData}
-                onFieldChange={updateSandboxField}
-                onStatusChange={(boxId, status) => updateSandboxField(boxId, 'status', status, 'box')}
-                onRecordsChange={updateSandboxRecords}
-                onRelationsChange={updateSandboxRelations}
-                onEngineLinkChange={updateSandboxEngineLink}
-                activeSandbox={activeSandbox}
-                onActiveSandboxChange={setActiveSandbox}
-              />
-            </div>
-          )}
-
-          {/* 模块 05 */}
-          {currentModule.id === 'individual' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-              <WorldExtractPanel
-                title="个体特征与思想钢印 · AI 提取"
-                worldId={selectedWorldId}
-                page="character-building"
-                outcome={characterOutcome}
-                onFill={setExtractResult}
-                description={fillDescription}
-                onDescriptionChange={setFillDescription}
-              />
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', color: 'var(--primary-color)' }}>A. 时间分配与生活节奏</h3>
-                <TagGroup label="时间分配类型 (多选)" options={TIME_PRESETS} selected={individualData.timePresets} onChange={v => updateInd('timePresets', v)} />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '20px' }}>
-                  <TextField label="日常作息" value={individualData.dailyRoutine} onChange={v => updateInd('dailyRoutine', v)} />
-                  <TextField label="工作时间" value={individualData.workTime} onChange={v => updateInd('workTime', v)} />
-                  <TextField label="休息方式" value={individualData.restStyle} onChange={v => updateInd('restStyle', v)} />
-                  <TextField label="时间自主权" value={individualData.timeAutonomy} onChange={v => updateInd('timeAutonomy', v)} />
-                  <div style={{ gridColumn: '1 / -1' }}><TextArea label="生活节奏描述" value={individualData.paceDesc} onChange={v => updateInd('paceDesc', v)} rows={2} /></div>
-                  <div style={{ gridColumn: '1 / -1' }}><TextField label="主要时间压力来源" value={individualData.timePressure} onChange={v => updateInd('timePressure', v)} /></div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <TextArea label="自定义时间标签与补充说明" value={individualData.timeCustom} onChange={v => updateInd('timeCustom', v)} rows={2} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', color: 'var(--primary-color)' }}>B. 人物思想钢印</h3>
+              <CollapsibleSection
+                title="思想与观念印记"
+                hint="记录人物形成的观念背景、文化影响与价值烙印。观念来源属于背景材料，不等同于人物实际的行为模式。"
+                open={openImprintSection}
+                onToggle={() => setOpenImprintSection((v) => !v)}
+              >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div className="glass-card" style={{ overflow: 'hidden' }}>
-                    <button type="button" onClick={() => setOpenB(openB === 'B1' ? null : 'B1')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B1' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B1. 婚恋与亲密范式 {openB === 'B1' ? '▲' : '▼'}</button>
+                    <button type="button" onClick={() => setOpenB(openB === 'B1' ? null : 'B1')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B1' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B1. 婚恋与亲密观念 {openB === 'B1' ? '▲' : '▼'}</button>
                     {openB === 'B1' && (
                       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         <TagGroup label="婚恋范式 (多选)" options={MARRIAGE_PRESETS} selected={individualData.marriagePresets} onChange={v => updateInd('marriagePresets', v)} />
@@ -1751,7 +1840,7 @@ return (
                   </div>
 
                   <div className="glass-card" style={{ overflow: 'hidden' }}>
-                    <button type="button" onClick={() => setOpenB(openB === 'B2' ? null : 'B2')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B2' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B2. 异种与跨物种逻辑 {openB === 'B2' ? '▲' : '▼'}</button>
+                    <button type="button" onClick={() => setOpenB(openB === 'B2' ? null : 'B2')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B2' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B2. 异种与跨物种观念 {openB === 'B2' ? '▲' : '▼'}</button>
                     {openB === 'B2' && (
                       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         <TextField label="物种/种族类型 (人类可跳过)" value={individualData.speciesType} onChange={v => updateInd('speciesType', v)} />
@@ -1768,7 +1857,7 @@ return (
                   </div>
 
                   <div className="glass-card" style={{ overflow: 'hidden' }}>
-                    <button type="button" onClick={() => setOpenB(openB === 'B3' ? null : 'B3')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B3' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B3. 极端宗教与亚文化信仰 {openB === 'B3' ? '▲' : '▼'}</button>
+                    <button type="button" onClick={() => setOpenB(openB === 'B3' ? null : 'B3')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B3' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B3. 宗教、信仰与亚文化 {openB === 'B3' ? '▲' : '▼'}</button>
                     {openB === 'B3' && (
                       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         <TagGroup label="信仰类型 (多选)" options={RELIGION_PRESETS} selected={individualData.religionPresets} onChange={v => updateInd('religionPresets', v)} />
@@ -1784,33 +1873,33 @@ return (
                   </div>
 
                   <div className="glass-card" style={{ overflow: 'hidden' }}>
-                    <button type="button" onClick={() => setOpenB(openB === 'B4' ? null : 'B4')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B4' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B4. 历史与虚构名人思想烙印 {openB === 'B4' ? '▲' : '▼'}</button>
+                    <button type="button" onClick={() => setOpenB(openB === 'B4' ? null : 'B4')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B4' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B4. 历史人物与虚构角色影响 {openB === 'B4' ? '▲' : '▼'}</button>
                     {openB === 'B4' && (
                       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>可同时受多人思想影响，添加独立卡片记录。</span>
-                          <button type="button" onClick={addImprint} style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>+ 添加思想卡片</button>
+                          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>可同时受多人观念影响，添加独立卡片记录。</span>
+                          <button type="button" onClick={addImprint} style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>+ 添加观念卡片</button>
                         </div>
                         {individualData.imprints.map((imp) => (
                           <div key={imp.id} style={{ padding: '16px', background: 'rgba(128,128,128,0.06)', borderRadius: '6px', border: '1px dashed var(--card-border)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span style={{ fontWeight: 'bold', fontSize: '13px', color: 'var(--primary-color)' }}>思想烙印 #{imp.id.slice(-4)}</span>
+                              <span style={{ fontWeight: 'bold', fontSize: '13px', color: 'var(--primary-color)' }}>观念印记 #{imp.id.slice(-4)}</span>
                               <button type="button" onClick={() => removeImprint(imp.id)} style={{ color: 'var(--danger-color)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px' }}>删除</button>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                              <TextField label="思想人物/原型" value={imp.figure} onChange={v => updateImprint(imp.id, 'figure', v)} placeholder="孔子/尼采/大贤者梅林..." />
-                              <TextField label="认同程度" value={imp.level} onChange={v => updateImprint(imp.id, 'level', v)} placeholder="狂热/部分认同/批判性吸收..." />
-                              <TextField label="认同的具体思想" value={imp.thoughts} onChange={v => updateImprint(imp.id, 'thoughts', v)} />
-                              <TextField label="反对的思想" value={imp.opposed} onChange={v => updateImprint(imp.id, 'opposed', v)} />
-                              <TextField label="思想来源" value={imp.source} onChange={v => updateImprint(imp.id, 'source', v)} placeholder="家族教育/禁书/经历..." />
-                              <TextField label="行为原则" value={imp.principles} onChange={v => updateImprint(imp.id, 'principles', v)} />
+                              <TextField label="影响人物/原型" value={imp.figure} onChange={v => updateImprint(imp.id, 'figure', v)} placeholder="孔子/尼采/大贤者梅林..." />
+                              <TextField label="当前认同程度" value={imp.level} onChange={v => updateImprint(imp.id, 'level', v)} placeholder="狂热/部分认同/批判性吸收..." />
+                              <TextField label="具体观念或偏好" value={imp.thoughts} onChange={v => updateImprint(imp.id, 'thoughts', v)} />
+                              <TextField label="矛盾或反对的观念" value={imp.opposed} onChange={v => updateImprint(imp.id, 'opposed', v)} />
+                              <TextField label="形成来源" value={imp.source} onChange={v => updateImprint(imp.id, 'source', v)} placeholder="家族教育/禁书/经历..." />
+                              <TextField label="对人物的影响" value={imp.principles} onChange={v => updateImprint(imp.id, 'principles', v)} />
                               <div style={{ gridColumn: '1 / -1' }}>
-                                <TextField label="由此形成的底线与执念" value={imp.taboos} onChange={v => updateImprint(imp.id, 'taboos', v)} />
+                                <TextField label="底线与执念（对人物的影响）" value={imp.taboos} onChange={v => updateImprint(imp.id, 'taboos', v)} />
                               </div>
                             </div>
                           </div>
                         ))}
-                        {individualData.imprints.length === 0 && <span style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>暂无思想烙印</span>}
+                        {individualData.imprints.length === 0 && <span style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>暂无观念印记</span>}
                       </div>
                     )}
                   </div>
@@ -1833,32 +1922,170 @@ return (
                     )}
                   </div>
                 </div>
-              </div>
-
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', color: 'var(--primary-color)' }}>C. 人物结果评价标准</h3>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '24px' }}>记录人物判断事情好坏时依据的标准，独立于 OVTDE 动力引擎。</p>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                  <TagGroup label="基础偏好维度 (多选)" options={PREFERENCE_PRESETS} selected={individualData.prefPresets} onChange={v => updateInd('prefPresets', v)} />
-                  <TagGroup label="八种认知功能 (多选)" options={COGNITIVE_PRESETS} selected={individualData.cogPresets} onChange={v => updateInd('cogPresets', v)} />
-                  
-                  <div style={{ borderTop: '1px dashed var(--card-border)', margin: '8px 0' }}></div>
-                  
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                    <TextField label="最重视的结果标准" value={individualData.mostImportantStandard} onChange={v => updateInd('mostImportantStandard', v)} />
-                    <TextField label="次要结果标准" value={individualData.secondaryStandard} onChange={v => updateInd('secondaryStandard', v)} />
-                    <TextField label="不可接受的结果" value={individualData.unacceptableResult} onChange={v => updateInd('unacceptableResult', v)} />
-                    <TextField label="标准冲突时的取舍" value={individualData.conflictResolution} onChange={v => updateInd('conflictResolution', v)} />
-                  </div>
-                  <TextArea label="典型决策案例" value={individualData.typicalCase} onChange={v => updateInd('typicalCase', v)} rows={2} />
-                  <TextField label="自定义补充" value={individualData.cognitiveCustom} onChange={v => updateInd('cognitiveCustom', v)} />
+              </CollapsibleSection>
+              {previewIndex !== null && previewUrls[previewIndex] && (
+                <div className="cm-lightbox" role="dialog" aria-modal="true" aria-label="人物形象预览" onClick={() => setPreviewIndex(null)}>
+                  <button type="button" className="cm-lightbox-close" onClick={() => setPreviewIndex(null)} aria-label="关闭预览">×</button>
+                  {previewUrls.length > 1 && <button type="button" className="cm-lightbox-nav is-prev" onClick={(event) => { event.stopPropagation(); stepPreview(-1) }} aria-label="上一张">‹</button>}
+                  <img src={resolveMediaUrl(previewUrls[previewIndex])} alt="人物形象预览" onClick={(event) => event.stopPropagation()} />
+                  {previewUrls.length > 1 && <button type="button" className="cm-lightbox-nav is-next" onClick={(event) => { event.stopPropagation(); stepPreview(1) }} aria-label="下一张">›</button>}
+                  {previewUrls.length > 1 && <div className="cm-lightbox-count">{previewIndex + 1} / {previewUrls.length}</div>}
                 </div>
-              </div>
+              )}
             </div>
           )}
 
-                  {/* ================= 模块 06：生命经历与历史沉积 ================= */}
+          {/* 模块 02 */}
+          {currentModule.id === 'engines' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <WorldExtractPanel
+                title="性格与内在需求 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
+              <CollapsibleSection
+                title="A. 内在动力（OVTDE）"
+                hint="OVTDE 与「大五人格」不是同一套理论：本区填写人物的内在动力与需求，下方 B 区填写相对稳定的性格特征。"
+                open={openOvtdeSection}
+                onToggle={() => setOpenOvtdeSection((v) => !v)}
+              >
+                <CharacterEngineProfile
+                  data={ovtdeData}
+                  onEngineChange={updateOvtde}
+                  dominance={dominance}
+                  onDominanceChange={updateDominance}
+                />
+              </CollapsibleSection>
+              <CollapsibleSection
+                title="B. 性格特征（大五人格）"
+                hint="大五人格描述人物相对稳定的性格特征，是连续维度而非五种人格类型，高低也不直接代表好坏。"
+                open={openBigFiveSection}
+                onToggle={() => setOpenBigFiveSection((v) => !v)}
+              >
+                <CharacterBigFiveProfile
+                  data={bigFiveData}
+                  onChange={updateBigFive}
+                />
+              </CollapsibleSection>
+            </div>
+          )}
+
+          {/* 模块 03 */}
+          {currentModule.id === 'sandbox' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <WorldExtractPanel
+                title="人生主题 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
+              <CharacterSandboxProfile
+                data={sandboxData}
+                onFieldChange={updateSandboxField}
+                onStatusChange={(boxId, status) => updateSandboxField(boxId, 'status', status, 'box')}
+                onRecordsChange={updateSandboxRecords}
+                onRelationsChange={updateSandboxRelations}
+                onEngineLinkChange={updateSandboxEngineLink}
+                activeSandbox={activeSandbox}
+                onActiveSandboxChange={setActiveSandbox}
+              />
+              <CollapsibleSection
+                title="时间条件"
+                hint="时间自主权与时间压力属于人物的现实生活条件与约束；人物习惯如何安排时间，见 04 日常行为模式。"
+                open={openTimeConditionSection}
+                onToggle={() => setOpenTimeConditionSection((v) => !v)}
+              >
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                  <TextField label="时间自主权" value={individualData.timeAutonomy} onChange={v => updateInd('timeAutonomy', v)} />
+                  <TextField label="主要时间压力来源" value={individualData.timePressure} onChange={v => updateInd('timePressure', v)} />
+                </div>
+              </CollapsibleSection>
+            </div>
+          )}
+
+          {/* 模块 04 */}
+          {currentModule.id === 'mechanism' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <WorldExtractPanel
+                title="日常行为模式 · AI 提取"
+                worldId={selectedWorldId}
+                page="character-building"
+                outcome={characterOutcome}
+                onFill={setExtractResult}
+                description={fillDescription}
+                onDescriptionChange={setFillDescription}
+              />
+              <CollapsibleSection
+                title="A. 时间安排与生活节奏"
+                hint="时间自主权与主要时间压力来源属于现实条件，见 03 人生主题。"
+                open={openTimeSection}
+                onToggle={() => setOpenTimeSection((v) => !v)}
+              >
+                <TagGroup label="时间分配类型 (多选)" options={TIME_PRESETS} selected={individualData.timePresets} onChange={v => updateInd('timePresets', v)} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '20px' }}>
+                  <TextField label="日常作息" value={individualData.dailyRoutine} onChange={v => updateInd('dailyRoutine', v)} />
+                  <TextField label="工作时间" value={individualData.workTime} onChange={v => updateInd('workTime', v)} />
+                  <TextField label="休息方式" value={individualData.restStyle} onChange={v => updateInd('restStyle', v)} />
+                  <div style={{ gridColumn: '1 / -1' }}><TextArea label="日常生活节奏" value={individualData.paceDesc} onChange={v => updateInd('paceDesc', v)} rows={2} /></div>
+                  <div style={{ gridColumn: '1 / -1' }}><TextArea label="时间使用习惯与补充说明" value={individualData.timeCustom} onChange={v => updateInd('timeCustom', v)} rows={2} /></div>
+                </div>
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="B. 认知与判断偏好"
+                hint="人物通常依据什么标准理解事物、评价关系、判断结果和作出选择。八种倾向不是固定人格类型，同一人物可同时拥有多套标准，也可在不同对象上采用不同标准。"
+                open={openCognitionSection}
+                onToggle={() => setOpenCognitionSection((v) => !v)}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {COGNITION_DIRECTIONS.map((def) => (
+                    <CognitionDirectionCard
+                      key={def.id}
+                      def={def}
+                      dominant={individualData.cognitionDominant}
+                      secondary={individualData.cognitionSecondary}
+                      rare={individualData.cognitionRare}
+                      onPick={(tier) => pickCognition(def.id, tier)}
+                    />
+                  ))}
+                </div>
+                <div style={{ borderTop: '1px dashed var(--card-border)', margin: '20px 0' }}></div>
+                <TagGroup label="评价对象（可多选）" options={EVALUATION_TARGETS} selected={individualData.evaluationTargets} onChange={v => updateInd('evaluationTargets', v)} />
+                <div style={{ marginTop: '16px' }}>
+                  <TextArea label="补充说明" value={individualData.cognitionNote} onChange={v => updateInd('cognitionNote', v)} rows={2} />
+                </div>
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="C. 品格倾向与行为弱点"
+                hint="品格倾向描述人物在实际欲望、选择与行为中通常表现出的倾向，与认知评价标准不同：后者判断一件事是否合理、正确或值得，本区记录人物实际呈现出的行为倾向。"
+                open={openQualitiesSection}
+                onToggle={() => setOpenQualitiesSection((v) => !v)}
+              >
+                <CharacterQualitiesProfile
+                  data={characterQualities}
+                  onChange={updateCharacterQualities}
+                />
+              </CollapsibleSection>
+
+              <CharacterMechanismProfile
+                data={mechanismData}
+                onLayerFieldChange={updateMechanismField}
+                onExceptionFieldChange={updateMechanismExceptionField}
+                activeLayer={activeLayer}
+                onActiveLayerChange={setActiveLayer}
+              />
+            </div>
+          )}
+
+                  {/* ================= 模块 05：生命经历与历史沉积 ================= */}
 {currentModule.id === 'history' && (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
   <WorldExtractPanel
@@ -1881,15 +2108,11 @@ return (
     </div>
 
     {/* A. 生命时间线 */}
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: '16px', color: 'var(--text-main)' }}>A. 生命时间线</h3>
-          <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-            按时间轴记录经历，点击卡片可展开查看详细认知与行为。
-          </p>
-        </div>
-                <div style={{ display: 'flex', gap: '12px' }}>
+    <CollapsibleSection
+      title="A. 生命时间线"
+      hint="按时间轴记录经历，点击卡片可展开查看详细认知与行为。"
+      extra={
+        <div style={{ display: 'flex', gap: '12px' }}>
           <button type="button" onClick={loadGlobalEvents}
             style={{ padding: '8px 14px', background: 'transparent', border: '1px solid var(--primary-color)', color: 'var(--primary-color)', borderRadius: '5px', cursor: 'pointer', fontWeight: 600 }}>
             📥 从 05 导入事件
@@ -1899,9 +2122,10 @@ return (
             + 自定义事件
           </button>
         </div>
-      </div>
-
-      {/* ✅ 全新的垂直时间轴布局 */}
+      }
+      open={openTimelineSection}
+      onToggle={() => setOpenTimelineSection((v) => !v)}
+    >
       <div style={{ position: 'relative', paddingLeft: '30px' }}>
         
         {/* 左侧垂直轴线 */}
@@ -2067,12 +2291,14 @@ return (
           )}
         </div>
       </div>
-    </div>
+    </CollapsibleSection>
 
     {/* C. 历史沉积与人格轨迹 */}
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 20px', fontSize: '16px', color: 'var(--primary-color)' }}>C. 历史沉积与人格轨迹</h3>
-
+    <CollapsibleSection
+      title="C. 历史沉积与人格轨迹"
+      open={openDepositsSection}
+      onToggle={() => setOpenDepositsSection((v) => !v)}
+    >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <div>
           <h4 style={{ fontSize: '14px', color: 'var(--text-main)' }}>C1. 反复出现的经历模式</h4>
@@ -2160,11 +2386,11 @@ return (
           ))}
         </div>
       </div>
-    </div>
+    </CollapsibleSection>
   </div>
 )}
 
-{/* ================= 模块 08：运行态与成长 ================= */}
+{/* ================= 模块 07：运行态与成长 ================= */}
           {currentModule.id === 'growth' && (() => {
             const baselineEngines = (seedLayerRef.current?.engines?.ovtde || {}) as Record<string, any>
             const currentEngines = (ovtdeData || {}) as Record<string, any>
@@ -2192,7 +2418,7 @@ return (
                     <div style={{ maxWidth: '720px' }}>
                       <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--text-main)' }}>种子是底色，运行态才是此刻的人</h3>
                       <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.8, color: 'var(--text-muted)' }}>
-                        02–05 不再是一组永不变化的静态答案。种子记录长期倾向与初始条件；运行态记录人物在经历中形成的当前版本。
+                        02–04 不再是一组永不变化的静态答案。种子记录长期倾向与初始条件；运行态记录人物在经历中形成的当前版本。
                         事件不会直接改写人物，真正进入运行态的是人物对事件的认知、归因、情绪与选择。主色调可以保持稳定，也可以缓慢漂移。
                       </p>
                     </div>
@@ -2204,14 +2430,17 @@ return (
                     <button type="button" onClick={() => enterRuntime('engines')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整五引擎当前值</button>
                     <button type="button" onClick={() => enterRuntime('mechanism')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整防御机制</button>
                     <button type="button" onClick={() => enterRuntime('sandbox')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整现实条件</button>
-                    <button type="button" onClick={() => enterRuntime('individual')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整思想钢印</button>
-                    <button type="button" onClick={() => setActiveModule('history')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.1)', color: 'var(--text-main)', cursor: 'pointer' }}>先回 06 记录经历 →</button>
+                    <button type="button" onClick={() => enterRuntime('basic')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整观念印记</button>
+                    <button type="button" onClick={() => setActiveModule('history')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.1)', color: 'var(--text-main)', cursor: 'pointer' }}>先回 05 记录经历 →</button>
                   </div>
                 </div>
 
-                <div className="glass-card" style={{ padding: '24px' }}>
-                  <h3 style={{ margin: '0 0 6px', fontSize: '15px', color: 'var(--text-main)' }}>主色调</h3>
-                  <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--text-muted)' }}>主色调是长期底色，不是唯一引擎。允许其他引擎随情境升高，但不要轻易失去主色调。</p>
+                <CollapsibleSection
+                  title="主色调"
+                  hint="主色调是长期底色，不是唯一引擎。允许其他引擎随情境升高，但不要轻易失去主色调。"
+                  open={openMainColor}
+                  onToggle={() => setOpenMainColor((v) => !v)}
+                >
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {Object.keys(ENGINE_LABELS).map((key) => (
                       <button
@@ -2230,10 +2459,13 @@ return (
                       </button>
                     ))}
                   </div>
-                </div>
+                </CollapsibleSection>
 
-                <div className="glass-card" style={{ padding: '24px' }}>
-                  <h3 style={{ margin: '0 0 8px', fontSize: '15px', color: 'var(--text-main)' }}>种子 vs 当前运行态</h3>
+                <CollapsibleSection
+                  title="种子 vs 当前运行态"
+                  open={openSeedVsRuntime}
+                  onToggle={() => setOpenSeedVsRuntime((v) => !v)}
+                >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     {Object.keys(ENGINE_LABELS).map((key) => {
                       const before = baselineValue(key)
@@ -2254,16 +2486,19 @@ return (
                     })}
                   </div>
                   <p style={{ margin: '14px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>浅色条 = 种子基线；深色终点 = 当前运行态。</p>
-                </div>
+                </CollapsibleSection>
 
-                <div className="glass-card" style={{ padding: '24px' }}>
-                  <h3 style={{ margin: '0 0 6px', fontSize: '15px', color: 'var(--text-main)' }}>记录一次成长校准</h3>
-                  <p style={{ margin: '0 0 14px', fontSize: '12px', color: 'var(--text-muted)' }}>先把 02–05 改成“经历之后的当前值”，再填写这次变化的理由并保存。系统会写一条成长日志和状态历史，种子本身不动。</p>
+                <CollapsibleSection
+                  title="记录一次成长校准"
+                  hint="先把 02–04 改成“经历之后的当前值”，再填写这次变化的理由并保存。系统会写一条成长日志和状态历史，种子本身不动。"
+                  open={openGrowthCalibration}
+                  onToggle={() => setOpenGrowthCalibration((v) => !v)}
+                >
                   <TextArea label="成长理由 / 人物如何理解与归因" value={growthReason} onChange={setGrowthReason} rows={3} placeholder="例如：韩立第一次真正面对修仙界的生死规则，他把这次经历归因为“资源与信息差决定生存”，因此秩序与扩张上升，但锚定没有消失..." />
                   <div style={{ marginTop: '14px' }}>
                     <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>关联生命经历（可多选）</div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', maxHeight: '180px', overflowY: 'auto' }}>
-                      {historyData.events.length === 0 && <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>还没有生命经历，先去 06 记录。</span>}
+                      {historyData.events.length === 0 && <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>还没有生命经历，先去 05 记录。</span>}
                       {historyData.events.map((event: any) => {
                         const selected = growthEvents.includes(event.id)
                         return (
@@ -2281,17 +2516,20 @@ return (
                     </button>
                     <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>只有发生变化时才会新增日志。</span>
                   </div>
-                </div>
+                </CollapsibleSection>
 
-                <div className="glass-card" style={{ padding: '24px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    <h3 style={{ margin: 0, fontSize: '15px', color: 'var(--text-main)' }}>成长日志</h3>
-                    {onNavigate && (
+                <CollapsibleSection
+                  title="成长日志"
+                  extra={
+                    onNavigate ? (
                       <button type="button" onClick={() => onNavigate('events')} style={{ padding: '6px 10px', borderRadius: '6px', background: 'transparent', color: 'var(--text-main)', border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: '12px' }}>
                         大动作修改 → 去事件管理
                       </button>
-                    )}
-                  </div>
+                    ) : undefined
+                  }
+                  open={openGrowthLog}
+                  onToggle={() => setOpenGrowthLog((v) => !v)}
+                >
                   {runtimeInfo.growth_log.length === 0 ? (
                     <p style={{ margin: '12px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>还没有成长校准。人物会保持种子状态，直到你确认第一次变化。</p>
                   ) : (
@@ -2315,12 +2553,12 @@ return (
                       ))}
                     </div>
                   )}
-                </div>
+                </CollapsibleSection>
               </div>
             )
           })()}
 
-{/* ================= 模块 07：人物初始状态 ================= */}
+{/* ================= 模块 06：人物初始状态 ================= */}
 {currentModule.id === 'initial' && (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
   <WorldExtractPanel
@@ -2341,8 +2579,11 @@ return (
     </div>
 
     {/* A. 内部状态 */}
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 20px', fontSize: '16px', color: 'var(--text-main)' }}>A. 内部状态</h3>
+    <CollapsibleSection
+      title="A. 内部状态"
+      open={openInitialInternal}
+      onToggle={() => setOpenInitialInternal((v) => !v)}
+    >
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <div>
@@ -2396,11 +2637,14 @@ return (
           </div>
         </div>
       </div>
-    </div>
+    </CollapsibleSection>
 
     {/* B. 行动状态 */}
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 20px', fontSize: '16px', color: 'var(--text-main)' }}>B. 行动状态</h3>
+    <CollapsibleSection
+      title="B. 行动状态"
+      open={openInitialAction}
+      onToggle={() => setOpenInitialAction((v) => !v)}
+    >
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <div>
@@ -2459,11 +2703,14 @@ return (
           </div>
         </div>
       </div>
-    </div>
+    </CollapsibleSection>
 
     {/* C. 外部状态 */}
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 20px', fontSize: '16px', color: 'var(--text-main)' }}>C. 外部状态</h3>
+    <CollapsibleSection
+      title="C. 外部状态"
+      open={openInitialExternal}
+      onToggle={() => setOpenInitialExternal((v) => !v)}
+    >
 
       <div style={{ borderBottom: '1px dashed var(--card-border)', paddingBottom: '20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2530,11 +2777,14 @@ return (
         ))}
         {initialResources.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>暂无资源记录。</p>}
       </div>
-    </div>
+    </CollapsibleSection>
 
               {/* D. 初始状态快照元信息 */}
-              <div className="glass-card" style={{ padding: '24px' }}>
-                <h3 style={{ margin: '0 0 20px', fontSize: '16px', color: 'var(--text-main)' }}>D. 初始状态快照信息</h3>
+              <CollapsibleSection
+                title="D. 初始状态快照信息"
+                open={openInitialSnapshot}
+                onToggle={() => setOpenInitialSnapshot((v) => !v)}
+              >
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <TextField label="状态记录名称" value={initialData.snapshotName} onChange={v => updateInitial('snapshotName', v)} placeholder="例如：故事开始时 / 第一章初始状态" />
                   <TextField label="状态记录时间" value={initialData.snapshotTime} onChange={v => updateInitial('snapshotTime', v)} placeholder="填写故事内时间或现实记录时间" />
@@ -2546,7 +2796,7 @@ return (
                     </div>
                   </div>
                 </div>
-              </div>
+              </CollapsibleSection>
             </div>
           )}
 
@@ -2591,7 +2841,7 @@ return (
           <div className="glass-card" style={{ width: '500px', maxWidth: '100vw', boxSizing: 'border-box', padding: '24px', background: 'var(--bg-color)', display: 'flex', flexDirection: 'column', gap: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.2)' }}>
             <h3 style={{ margin: 0, fontSize: '18px', color: 'var(--text-main)' }}>运行态编辑说明</h3>
             <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.7, color: 'var(--text-main)' }}>
-              你正在编辑<strong>当前运行态</strong>：02–05 的当前值会随经历、认知与选择变化，但不会覆盖种子底色。保存运行态会同步 06 的生命经历；01 基础档案与 07 初始状态仍属于种子层，请切回“种子设定”保存。事件本身不直接决定变化，先记录人物如何理解、归因和反应，再回到这里确认成长。
+              你正在编辑<strong>当前运行态</strong>：02–04 的当前值会随经历、认知与选择变化，但不会覆盖种子底色。保存运行态会同步 05 的生命经历；01 基础档案与 06 初始状态仍属于种子层，请切回“种子设定”保存。事件本身不直接决定变化，先记录人物如何理解、归因和反应，再回到这里确认成长。
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
               <button 

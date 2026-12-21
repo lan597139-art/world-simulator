@@ -610,6 +610,38 @@ button {
   color: var(--text-main);
 }
 
+/* 人物编辑页：性能优化。
+   该页是站内最长页面（8 个模块、数十张玻璃卡片、上百个表单控件），滚动时
+   屏外内容若仍参与渲染与绘制会明显掉帧、内容显示延迟甚至空白。这里做两件事：
+   1. 显式关掉卡片的模糊与阴影——design-system.css 的全局收敛规则本就会清空
+      业务页玻璃，这里再保证即使该规则变化也不会残留 backdrop-filter / 辉光阴影；
+   2. 对长卡片启用 content-visibility，跳过屏外内容的渲染与绘制，这是长页面
+      滚动流畅的关键。选择器带 html/body 提升优先级，压过全局毛玻璃规则。
+   仅作用于人物编辑页，其它页面保持原有观感。 */
+html body .character-editor .glass-card,
+html body .character-editor .glass-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
+html body .character-editor .glass-card::after,
+html body .character-editor .glass-panel::after {
+  display: none !important;
+}
+
+/* 人物编辑页：超长区块的屏外渲染跳过。
+   人生主题（模块 03）展开后，字段网格与引擎关联块常有几百到上千像素高，
+   仅靠卡片级 content-visibility 时，卡片只要部分可见就会整块渲染。这里给
+   最高的几个区块单独标记，让滚出视口的区块不再参与布局与绘制。`auto` 会记住
+   上次渲染出的真实高度，避免滚动条与实际内容错位。 */
+.character-editor .cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
 /* 顶部通栏 */
 .character-header-light {
   background: var(--ws-surface-bg);

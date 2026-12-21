@@ -1,15 +1,15 @@
 /**
- * 人物种子编辑器 · 现实承载条件（模块 04）填写界面。
+ * 人物种子编辑器 · 人生主题（模块 03）填写界面。
  *
  * 设计逻辑与五引擎模块（02）对应，分为三层：
  * 1. **五引擎动力画像**：动力从哪里来，人物倾向于怎样驱动自己；
- * 2. **六大生存容纳沙盒**：动力落在哪里，人物有什么现实承载条件；
- * 3. **引擎 × 沙盒关联**：某种动力如何支撑、消耗或影响某个现实领域。
+ * 2. **六大生存容纳主题**：动力落在哪里，人物在人生中承载什么；
+ * 3. **引擎 × 主题关联**：某种动力如何支撑、消耗或影响某个主题领域。
  *
  * 硬约束：
- * - 沙盒整体状态由创作者单独判断，不根据五引擎分数计算；
- * - 引擎与沙盒是多对多关联，关联性质由创作者手动确认，不自动推断；
- * - 保留各沙盒的理论定义、基准稳态与脆弱过载红线，历史字段不丢失。
+ * - 主题整体状态由创作者单独判断，不根据五引擎分数计算；
+ * - 引擎与主题是多对多关联，关联性质由创作者手动确认，不自动推断；
+ * - 保留各主题的理论定义、基准稳态与脆弱过载红线，历史字段不丢失。
  */
 import {
   ENGINE_KEYS,
@@ -24,24 +24,25 @@ import {
   type SandboxId,
   type SandboxFieldDef,
 } from '../../character/sandboxProfile'
+import { useState } from 'react'
 import { MultiPicker, RadioPicker, TextField, TextArea, RecordEditor } from './CharacterInputs'
 
 export interface CharacterSandboxProfileProps {
   /** `reality_conditions` 的当前状态。 */
   data: Record<string, any>
-  /** 修改沙盒字段；`store` 指明字段存放位置。 */
+  /** 修改主题字段；`store` 指明字段存放位置。 */
   onFieldChange: (boxId: string, fieldKey: string, value: any, store: SandboxFieldDef['store']) => void
-  /** 修改沙盒整体状态。 */
+  /** 修改主题整体状态。 */
   onStatusChange: (boxId: string, status: string) => void
   /** 修改某组结构化记录。 */
   onRecordsChange: (boxId: string, recordsKey: string, records: Record<string, any>[]) => void
   /** 修改 RN 动态关系对象列表。 */
   onRelationsChange: (boxId: string, relations: Record<string, any>[]) => void
-  /** 修改某个引擎在该沙盒中的关联。 */
+  /** 修改某个引擎在该主题中的关联。 */
   onEngineLinkChange: (boxId: string, engineKey: string, field: string, value: any) => void
-  /** 当前展开的沙盒。 */
+  /** 当前展开的主题。 */
   activeSandbox: string | null
-  /** 展开或收起某个沙盒。 */
+  /** 展开或收起某个主题。 */
   onActiveSandboxChange: (id: string | null) => void
 }
 
@@ -93,7 +94,7 @@ function renderField(
   return <TextField label={def.label} value={value ?? ''} onChange={change} placeholder={def.placeholder} hint={def.hint} />
 }
 
-/** 引擎 × 沙盒 动力关联块：五个引擎各一个单元格。 */
+/** 引擎 × 主题 动力关联块：五个引擎各一个单元格。 */
 function EngineLinkBlock({
   boxId, box, onEngineLinkChange,
 }: {
@@ -102,11 +103,11 @@ function EngineLinkBlock({
   onEngineLinkChange: CharacterSandboxProfileProps['onEngineLinkChange']
 }) {
   return (
-    <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+    <div className="cv-auto" style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
       <div>
-        <h4 style={{ margin: '0 0 6px 0', fontSize: '14px', color: 'var(--text-main)' }}>引擎 × 沙盒 动力关联</h4>
+        <h4 style={{ margin: '0 0 6px 0', fontSize: '14px', color: 'var(--text-main)' }}>引擎 × 主题 动力关联</h4>
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
-          说明每种动力在这个现实领域中的作用。关联由你手动确认，系统不会根据引擎分数自动推断，也不会改变五个引擎的分数。
+          说明每种动力在这个主题中的作用。关联由你手动确认，系统不会根据引擎分数自动推断，也不会改变五个引擎的分数。
         </p>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -117,7 +118,7 @@ function EngineLinkBlock({
             <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px', borderRadius: '8px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.05)' }}>
               <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>{key} · {meta.label}（{meta.labelEn}）</strong>
               <RadioPicker
-                label="这种动力在该领域的作用"
+                label="这种动力在该主题中的作用"
                 options={[...ENGINE_LINK_ROLE_OPTIONS]}
                 value={link.role ?? ''}
                 onChange={(v) => onEngineLinkChange(boxId, key, 'role', v)}
@@ -138,19 +139,55 @@ function EngineLinkBlock({
   )
 }
 
-/** 引擎 × 沙盒 关联矩阵总览。 */
+/** 可折叠内容卡片：标题栏点击收起/展开，默认收起。 */
+function CollapsibleCard({
+  title, hint, open, onToggle, children,
+}: {
+  title: string
+  hint?: string
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="glass-card" style={{ padding: '24px' }}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        style={{
+          width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px',
+          padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left',
+        }}
+      >
+        <span style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+          <h3 style={{ margin: 0, fontSize: '15px', color: 'var(--text-main)' }}>{title}</h3>
+          {hint ? <span style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>{hint}</span> : null}
+        </span>
+        <span style={{ flexShrink: 0, marginTop: '3px', fontSize: '12px', color: 'var(--primary-color)' }}>
+          {open ? '收起 ▲' : '展开 ▼'}
+        </span>
+      </button>
+      {open && <div style={{ marginTop: '16px' }}>{children}</div>}
+    </div>
+  )
+}
+
+/** 引擎 × 主题 关联矩阵总览。 */
 function MatrixOverview({
   data, onJump,
 }: {
   data: Record<string, any>
   onJump: (boxId: SandboxId) => void
 }) {
+  const [open, setOpen] = useState(false)
   return (
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 6px 0', fontSize: '15px', color: 'var(--text-main)' }}>引擎 × 沙盒 关联矩阵总览</h3>
-      <p style={{ margin: '0 0 18px 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-        每个单元格显示该动力在此沙盒中的作用性质。点击单元格可跳转到对应沙盒进行编辑。
-      </p>
+    <CollapsibleCard
+      title="引擎 × 主题 关联矩阵总览"
+      hint="每个单元格显示该动力在此主题中的作用性质。点击单元格可跳转到对应主题进行编辑。"
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+    >
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
           <thead>
@@ -191,7 +228,7 @@ function MatrixOverview({
           </tbody>
         </table>
       </div>
-    </div>
+    </CollapsibleCard>
   )
 }
 
@@ -200,6 +237,7 @@ function MatrixOverview({
 export default function CharacterSandboxProfile({
   data, onFieldChange, onStatusChange, onRecordsChange, onRelationsChange, onEngineLinkChange, activeSandbox, onActiveSandboxChange,
 }: CharacterSandboxProfileProps) {
+  const [overviewOpen, setOverviewOpen] = useState(false)
   const jumpTo = (id: SandboxId) => {
     if (activeSandbox === id) onActiveSandboxChange(null)
     else onActiveSandboxChange(id)
@@ -207,22 +245,13 @@ export default function CharacterSandboxProfile({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 说明：三层结构 */}
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', color: 'var(--text-main)' }}>现实承载条件 · 六大生存容纳沙盒</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-          <p style={{ margin: 0 }}>五引擎描述人物的动力从哪里来，六沙盒描述这些动力落在哪里、人物有什么现实承载条件。</p>
-          <p style={{ margin: 0 }}>每个沙盒填写现实资源、能力、关系、社会位置、意义与运行机制，并单独判断整体状态。</p>
-          <p style={{ margin: 0, color: 'var(--primary-color)' }}>引擎与沙盒是多对多关系：在沙盒底部手动确认每种动力如何支撑、消耗或影响该领域，系统不会自动推断。</p>
-        </div>
-      </div>
-
-      {/* 沙盒整体状态总览 */}
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <h3 style={{ margin: '0 0 6px 0', fontSize: '15px', color: 'var(--text-main)' }}>沙盒整体状态</h3>
-        <p style={{ margin: '0 0 18px 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-          每个沙盒单独判断当前状态，不由五引擎分数计算。「缺失」是明确判断该领域没有建立必要承载条件，与「未填写」不同。
-        </p>
+      {/* 主题整体状态总览 */}
+      <CollapsibleCard
+        title="主题整体状态"
+        hint="每个主题单独判断当前状态，不由五引擎分数计算。「缺失」是明确判断该主题没有建立必要承载条件，与「未填写」不同。"
+        open={overviewOpen}
+        onToggle={() => setOverviewOpen((v) => !v)}
+      >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '12px' }}>
           {SANDBOX_ORDER.map((id) => {
             const box = data[id] || {}
@@ -250,9 +279,9 @@ export default function CharacterSandboxProfile({
             )
           })}
         </div>
-      </div>
+      </CollapsibleCard>
 
-      {/* 各沙盒 */}
+      {/* 各主题 */}
       {SANDBOX_ORDER.map((id) => {
         const meta = SANDBOX_META[id]
         const box = data[id] || {}
@@ -305,7 +334,7 @@ export default function CharacterSandboxProfile({
 
                 {/* 整体状态 */}
                 <RadioPicker
-                  label="沙盒整体状态"
+                  label="主题整体状态"
                   options={[...SANDBOX_STATUS_OPTIONS]}
                   value={box.status || ''}
                   onChange={(v) => onStatusChange(id, v)}
@@ -330,7 +359,7 @@ export default function CharacterSandboxProfile({
                 )}
 
                 {/* 字段 */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 20px' }}>
+                <div className="cv-auto" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 20px' }}>
                   {meta.fields.map((def) => (
                     <div key={def.key} style={def.type === 'textarea' ? { gridColumn: '1 / -1' } : undefined}>
                       {renderField(def, box, id, onFieldChange)}
@@ -363,7 +392,7 @@ export default function CharacterSandboxProfile({
 
                 {/* 历史表现文本（保留，不再作为主要填写入口） */}
                 <div style={{ borderTop: '1px dashed var(--card-border)', margin: '4px 0' }} />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 20px' }}>
+                <div className="cv-auto" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 20px' }}>
                   <TextArea
                     label="基准稳态下的人物实际表现（历史文本）"
                     value={box.actualPerformance ?? ''}

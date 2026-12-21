@@ -1,17 +1,17 @@
 /**
- * 人物种子编辑器 · 现实承载条件（模块 04）数据结构。
+ * 人物种子编辑器 · 人生主题（模块 03）数据结构。
  *
  * 设计逻辑（与五引擎模块 02 对应）：
  * - **五引擎**是人物的动力来源，描述人物倾向于怎样驱动自己；
- * - **六大沙盒**是这些动力实际作用、承载与消耗的现实领域，描述人物拥有什么、
+ * - **六大主题**是这些动力实际作用、承载与消耗的现实领域，描述人物拥有什么、
  *   缺少什么、目前运行得怎么样；
- * - **引擎 × 沙盒**是两者之间的多对多关联，说明某种动力如何支撑、消耗或影响
- *   某个现实领域。
+ * - **引擎 × 主题**是两者之间的多对多关联，说明某种动力如何支撑、消耗或影响
+ *   某个主题领域。
  *
  * 三条硬约束：
- * 1. 引擎分数与沙盒状态互不推导：沙盒状态由创作者单独判断，关联关系也由创作者
+ * 1. 引擎分数与主题状态互不推导：主题状态由创作者单独判断，关联关系也由创作者
  *    手动确认，系统不根据分数自动生成；
- * 2. 五引擎与六沙盒是多对多关系，不设固定一对一映射；
+ * 2. 五引擎与六主题是多对多关系，不设固定一对一映射；
  * 3. 历史字段（`actualPerformance` / `overloadPerformance` / `relations` 等）全部
  *    保留并归一化，不因改造而丢失。
  */
@@ -19,7 +19,7 @@ import { ENGINE_KEYS, type EngineKey } from './engineProfile'
 
 export type SandboxFieldType = 'text' | 'textarea' | 'select' | 'tags' | 'number'
 
-/** 字段在沙盒对象中的存放位置。 */
+/** 字段在主题对象中的存放位置。 */
 export type SandboxFieldStore = 'fields' | 'tags' | 'performance' | 'box'
 
 export interface SandboxFieldDef {
@@ -62,11 +62,11 @@ export interface SandboxMeta {
 export const SANDBOX_IDS = ['PN', 'AN', 'RN', 'IN', 'MN', 'FN'] as const
 export type SandboxId = (typeof SANDBOX_IDS)[number]
 
-/** 沙盒整体状态：由创作者单独判断，不根据五引擎分数计算。 */
+/** 主题整体状态：由创作者单独判断，不根据五引擎分数计算。 */
 export const SANDBOX_STATUS_OPTIONS = ['稳健', '成长', '脆弱', '过载', '缺失', '未知'] as const
 export type SandboxStatus = (typeof SANDBOX_STATUS_OPTIONS)[number]
 
-/** 引擎在某个沙盒中的作用性质。 */
+/** 引擎在某个主题中的作用性质。 */
 export const ENGINE_LINK_ROLE_OPTIONS = ['主要支撑', '辅助支撑', '消耗冲突', '暂无明显影响', '尚未判断'] as const
 export type EngineLinkRole = (typeof ENGINE_LINK_ROLE_OPTIONS)[number]
 
@@ -386,7 +386,7 @@ export function createEngineLink(): Record<string, any> {
   return { role: '', note: '' }
 }
 
-/** 创建某个沙盒的引擎关联矩阵（五个引擎各一个单元格）。 */
+/** 创建某个主题的引擎关联矩阵（五个引擎各一个单元格）。 */
 export function createEngineLinks(): Record<EngineKey, Record<string, any>> {
   const links: Record<string, any> = {}
   for (const key of ENGINE_KEYS) links[key] = createEngineLink()
@@ -449,7 +449,7 @@ function normalizeRelations(raw: unknown): Record<string, any>[] {
   })
 }
 
-/** 归一化单个沙盒对象：补齐新结构，保留历史字段与未知键。 */
+/** 归一化单个主题对象：补齐新结构，保留历史字段与未知键。 */
 export function normalizeSandboxBox(id: SandboxId, raw: unknown): Record<string, any> {
   const meta = SANDBOX_META[id]
   const source = typeof raw === 'object' && raw && !Array.isArray(raw) ? raw as Record<string, any> : {}
@@ -497,7 +497,7 @@ export function normalizeSandboxBox(id: SandboxId, raw: unknown): Record<string,
   return box
 }
 
-/** 归一化整份现实承载条件数据。 */
+/** 归一化整份人生主题数据。 */
 export function normalizeSandboxData(raw: unknown): Record<string, any> {
   const source = typeof raw === 'object' && raw && !Array.isArray(raw) ? raw as Record<string, any> : {}
   const out: Record<string, any> = {}
@@ -514,7 +514,7 @@ export function createInitialSandboxData(): Record<string, any> {
   return normalizeSandboxData({})
 }
 
-/** 判断沙盒整体状态是否已由创作者明确设定。 */
+/** 判断主题整体状态是否已由创作者明确设定。 */
 export function isSandboxStatusSet(status: unknown): boolean {
   return typeof status === 'string' && status.trim() !== ''
 }
