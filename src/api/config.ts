@@ -21,9 +21,22 @@ export const PRODUCTION_API_ORIGIN = 'https://api.psyengine.top'
 const configured = (import.meta.env.VITE_API_BASE_URL || '')
   .trim()
   .replace(/\/+$/, '')
-// 生产环境默认同源（前端与 /api 部署在同一个 Vercel 项目）；
-// 本地开发继续指向 127.0.0.1:8000。
-export const API_ORIGIN = configured || (import.meta.env.PROD ? '' : LEGACY_API_ORIGIN)
+
+/**
+ * 解析运行时使用的 API 地址。
+ * - 生产环境默认**同源**：前端与 /api 函数在同一个 Vercel 项目，同源请求不触发 CORS，
+ *   也不受自定义域名（如 app.psyengine.top）与后端 CORS 白名单的限制。
+ * - 仅当显式配置了独立后端（非 vercel.app 域名，例如 api.psyengine.top）时才跨域。
+ * - 本地开发继续指向 127.0.0.1:8000（或 VITE_API_BASE_URL）。
+ */
+function resolveApiOrigin(): string {
+  if (import.meta.env.PROD) {
+    return configured && !/vercel\.app$/i.test(configured) ? configured : ''
+  }
+  return configured || LEGACY_API_ORIGIN
+}
+
+export const API_ORIGIN = resolveApiOrigin()
 
 function needsAiKey(url: string) {
   try {
@@ -103,7 +116,7 @@ function withRequestHeaders(url: string, init?: RequestInit): RequestInit | unde
 
 export function installApiOriginBridge() {
   const nativeFetch = window.fetch.bind(window)
-  const target = configured || (import.meta.env.PROD ? '' : LEGACY_API_ORIGIN)
+  const target = resolveApiOrigin()
   const rewrite = (url: string) => url.replace(/^http:\/\/127\.0\.0\.1:8000/, target)
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     if (typeof input === 'string') {
