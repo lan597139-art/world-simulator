@@ -69,6 +69,11 @@ export interface ExtractResult {
    * 面板需要如实提示用户，而不是显示「未识别到内容」。
    */
   warning?: string
+  /**
+   * 只能推测、需用户确认的字段键：这些取值是 AI 基于原文的合理推断，
+   * 而非原文直接给出。前端据此标记为「待确认」，不自动写入。
+   */
+  speculative?: string[]
 }
 
 /**

@@ -2,16 +2,25 @@
  * 提取结果 → 现有编辑表单的受保护填充层。
  *
  * 本层只做一件事：把 AI 针对**当前页面字段结构**给出的取值，写入该页面已有的
- * 表单状态，并且遵守数据安全约束：
+ * 表单状态，并按四类语义归类（对应用户要求的字段映射）：
  *
- * - **只填充空字段**：字段当前已有内容时一律保留原值，AI 不会静默覆盖。
- * - **不覆盖用户未保存内容**：以「最近一次保存的基线状态」为基准，凡是与基线
- *   不一致的字段都视为用户已改动但尚未保存，提取结果不得覆盖，只跳过并记录。
- * - **冲突保留原值并记录**：已有内容且与提取值不同的字段，保留原值并记为冲突，
- *   由界面提示用户手动处理。
- * - **不强行写入错误字段**：字段在当前页面没有承载路径（resolvePath 返回 null）
- *   时跳过，避免把内容写进错误的表单；提取值为空也跳过。
- * - **不改变保存机制**：这里只产出状态补丁（patch），由页面原有 setState 写入，
+ * - **无 → 新增**（applied）：字段当前为空、AI 给出的是原文可直接得到的事实时，
+ *   写入补丁。
+ * - **已有 → 引用**（referenced）：字段已有内容，且与提取值一致，直接引用现有
+ *   内容，不重复填写。
+ * - **已有但不同 → 冲突**（skippedExisting）：字段已有内容，与提取值不同，保留
+ *   原值并记录冲突，由界面提示用户手动处理。
+ * - **只能推测 → 待确认**（pendingConfirm）：AI 只能合理推断、原文未直接给出时，
+ *   不自动写入，标记为待确认项，交用户判断后再决定是否采用。
+ *
+ * 另有两类保护性跳过，不改变上述语义：
+ * - **用户未保存改动**（skippedDirty）：以「最近一次保存的基线状态」为基准，凡是
+ *   与基线不一致的字段都视为用户已改动但尚未保存，提取结果不得覆盖，只跳过并记录。
+ * - **提取值为空**（skippedEmpty）：提取结果为空或转换后为空时跳过。
+ *
+ * 安全约束：
+ * - 绝不静默覆盖已有内容；本页没有承载路径（resolvePath 返回 null）的字段直接跳过。
+ * - 不改变保存机制：这里只产出状态补丁（patch），由页面原有 setState 写入，
  *   最终保存仍走页面原有保存逻辑。
  *
  * 与 AI 提取、字段元数据、页面组件完全解耦，任意编辑页面都可复用。
@@ -23,12 +32,16 @@ import { getByPath, setByPath, isEmptyValue } from '../utils/deepObject'
 export interface ApplyOutcome {
   /** 需要写入的状态补丁：路径 → 值。 */
   patch: Record<string, unknown>
-  /** 成功写入空字段的 key。 */
+  /** **无 → 新增**：成功写入空字段的 key。 */
   applied: string[]
+  /** **已有 → 引用**：字段已有内容且与提取值一致，直接引用、不重复填写的 key。 */
+  referenced: string[]
   /** 因用户已改动但尚未保存而被保护跳过的字段 key。 */
   skippedDirty: string[]
-  /** 因已有内容（已保存）与提取值冲突而保留原值的字段 key。 */
+  /** **已有但不同 → 冲突**：已有内容（已保存）与提取值冲突而保留原值的字段 key。 */
   skippedExisting: string[]
+  /** **只能推测 → 待确认**：AI 只能推测、未写入，需用户确认的字段（含推测值）。 */
+  pendingConfirm: Array<{ key: string; value: ExtractFieldValue }>
   /** 提取结果为空而跳过的字段 key。 */
   skippedEmpty: string[]
 }
@@ -42,6 +55,11 @@ export interface ApplyOptions {
   current: Record<string, unknown>
   /** 最近一次保存的基线状态；与基线不一致的字段视为未保存修改。 */
   baseline: Record<string, unknown>
+  /**
+   * 只能推测、需用户确认的字段键（来自 AI 提取结果的 speculative 列表）。
+   * 这些字段即使当前为空也不自动写入，只标记为待确认。
+   */
+  speculative?: string[]
   /**
    * 把字段映射到本页表单状态内的路径（点号路径，如 `selections.era`、
    * `O.val`）。返回 null 表示该字段本页不承载，直接跳过。
@@ -75,22 +93,26 @@ function valuesEqual(a: unknown, b: unknown): boolean {
 /**
  * 计算受保护的填充补丁。
  *
- * 对当前页面每个字段：
- * 1. 提取结果为空 → 跳过；
+ * 对当前页面每个字段，按四类语义归类：
+ * 1. 提取结果为空 → 跳过（skippedEmpty）；
  * 2. 本页无承载路径 → 跳过；
- * 3. 当前字段已有内容 → 保留原值（与提取值不同则记为冲突），绝不覆盖；
- * 4. 当前字段为空、但用户已改动尚未保存 → 尊重用户意图，不回填；
- * 5. 空字段且无未保存改动 → 写入补丁。
+ * 3. 当前字段已有内容 → **引用**（与提取值一致）或**冲突**（不一致），绝不覆盖；
+ * 4. 用户已清空但尚未保存 → 尊重用户意图，不回填（skippedDirty）；
+ * 5. 只能推测 → **待确认**，不自动写入（pendingConfirm）；
+ * 6. 空字段且无未保存改动 → **新增**，写入补丁（applied）。
  */
 export function applyExtractedFields(options: ApplyOptions): ApplyOutcome {
   const { fields, values, current, baseline, resolvePath } = options
+  const speculative = options.speculative ?? []
   const toStateValue =
     options.toStateValue ?? ((_field: ExtractCatalogField, value: ExtractFieldValue) => value)
 
   const patch: Record<string, unknown> = {}
   const applied: string[] = []
+  const referenced: string[] = []
   const skippedDirty: string[] = []
   const skippedExisting: string[] = []
+  const pendingConfirm: Array<{ key: string; value: ExtractFieldValue }> = []
   const skippedEmpty: string[] = []
 
   for (const field of fields) {
@@ -109,9 +131,10 @@ export function applyExtractedFields(options: ApplyOptions): ApplyOutcome {
     const currentValue = getByPath(current, path)
     const baselineValue = getByPath(baseline, path)
 
-    // 已有内容：保留原值，绝不覆盖；与提取值不同则记为「冲突」提示用户处理。
+    // 已有内容：**引用**（与提取值一致）或**冲突**（不一致），绝不覆盖。
     if (!isEmptyValue(currentValue)) {
-      if (!valuesEqual(currentValue, stateValue)) skippedExisting.push(field.key)
+      if (valuesEqual(currentValue, stateValue)) referenced.push(field.key)
+      else skippedExisting.push(field.key)
       continue
     }
 
@@ -122,12 +145,18 @@ export function applyExtractedFields(options: ApplyOptions): ApplyOutcome {
       continue
     }
 
-    // 空字段：写入。
+    // 只能推测：不自动写入，标记为待确认，交用户判断。
+    if (speculative.includes(field.key)) {
+      pendingConfirm.push({ key: field.key, value: raw })
+      continue
+    }
+
+    // 空字段且原文可直接得到：新增，写入补丁。
     setByPath(patch, path, stateValue)
     applied.push(field.key)
   }
 
-  return { patch, applied, skippedDirty, skippedExisting, skippedEmpty }
+  return { patch, applied, referenced, skippedDirty, skippedExisting, pendingConfirm, skippedEmpty }
 }
 
 /**
@@ -137,11 +166,26 @@ export function applyExtractedFields(options: ApplyOptions): ApplyOutcome {
 export function combineOutcomes(outcomes: Array<ApplyOutcome | null>): ApplyOutcome | null {
   const valid = outcomes.filter((outcome): outcome is ApplyOutcome => Boolean(outcome))
   if (valid.length === 0) return null
+  const mergeKeys = (all: string[][]) => Array.from(new Set(all.flat()))
+  const mergeConfirm = (all: Array<Array<{ key: string; value: ExtractFieldValue }>>) => {
+    const seen = new Set<string>()
+    const out: Array<{ key: string; value: ExtractFieldValue }> = []
+    for (const list of all) {
+      for (const item of list) {
+        if (seen.has(item.key)) continue
+        seen.add(item.key)
+        out.push(item)
+      }
+    }
+    return out
+  }
   return {
     patch: {},
-    applied: valid.flatMap((outcome) => outcome.applied),
-    skippedDirty: valid.flatMap((outcome) => outcome.skippedDirty),
-    skippedExisting: valid.flatMap((outcome) => outcome.skippedExisting),
-    skippedEmpty: valid.flatMap((outcome) => outcome.skippedEmpty),
+    applied: mergeKeys(valid.map((outcome) => outcome.applied)),
+    referenced: mergeKeys(valid.map((outcome) => outcome.referenced)),
+    skippedDirty: mergeKeys(valid.map((outcome) => outcome.skippedDirty)),
+    skippedExisting: mergeKeys(valid.map((outcome) => outcome.skippedExisting)),
+    pendingConfirm: mergeConfirm(valid.map((outcome) => outcome.pendingConfirm)),
+    skippedEmpty: mergeKeys(valid.map((outcome) => outcome.skippedEmpty)),
   }
 }

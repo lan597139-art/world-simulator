@@ -178,6 +178,8 @@ def _build_prompt(world_name: str, world_desc: str, text: str, fields: list[dict
         "从世界背景推断制度与经济状况）。",
         "- 推断必须有原文依据；姓名、年龄、数字、专有名词等具体事实若原文没有，不要编造，留空。",
         "- 无法确定、也无法合理推断的字段一律省略，不要填默认值。",
+        "- 若某个取值只是**合理推断**而非原文直接给出（例如从出身推断身份、从言行推断动机），"
+        "请把它同时写入 speculative 列表的键中，便于前端标记为「待确认」，不要当作原文事实直接填入。",
         "- 输出字段的键必须与「当前页面字段结构」中的 key 完全一致，不得自造键名。",
         "- 选项字段只能取字段结构中给出的选项 id；推断结果选最贴近的选项，完全不匹配时留空。",
         "- 不要输出字段结构中不存在的键；若确有必要保留，放入 unmatched。",
@@ -192,10 +194,13 @@ def _build_prompt(world_name: str, world_desc: str, text: str, fields: list[dict
         "\n".join(_render_field(field) for field in fields),
         "",
         "【输出格式】严格 JSON，不要输出任何解释文字：",
-        '{"summary":"对整段描述的一句话概括","values":{字段键:取值},"unmatched":{无法匹配的键:取值}}',
+        '{"summary":"对整段描述的一句话概括","values":{字段键:取值},"unmatched":{无法匹配的键:取值},'
+        '"speculative":[只能推测、需用户确认的字段键]}',
         "",
         "【取值约定】",
         "- 文本/长文本为字符串；多选标签与多选选项为字符串数组；单选选项为字符串；数值为数字。",
+        "- speculative 为字符串数组，只包含 values 中那些「靠推断得到、原文未直接表述」的字段键；"
+        "原文直接给出的字段不要放进 speculative。",
         "- 原文没有对应信息、且无法合理推断的字段一律省略，不要填默认值。",
     ]
     return "\n".join(parts)
@@ -233,6 +238,21 @@ def _normalize_values(raw_values: Any, fields: list[dict]) -> tuple[dict[str, An
     return mapped, unmatched
 
 
+def _normalize_speculative(raw_values: Any, fields: list[dict], mapped: dict[str, Any]) -> list[str]:
+    """规整「只能推测、需用户确认」的字段键：只保留确实给出取值、且属于当前字段结构的键。"""
+    if not isinstance(raw_values, list):
+        return []
+    by_key = {field["key"]: field for field in fields}
+    speculative: list[str] = []
+    for item in raw_values:
+        key = str(item).strip()
+        # 只标注真正给出取值、且能映射到当前字段结构的键，避免 AI 误标不存在的键。
+        if key in by_key and not _is_empty(mapped.get(key)):
+            if key not in speculative:
+                speculative.append(key)
+    return speculative
+
+
 def _ai_extract(world_name: str, world_desc: str, text: str, fields: list[dict]) -> dict[str, Any]:
     _require_ai()
     prompt = _build_prompt(world_name, world_desc, text, fields)
@@ -254,10 +274,12 @@ def _ai_extract(world_name: str, world_desc: str, text: str, fields: list[dict])
     unmatched = dict(unmatched_raw)
     for key, value in unmatched_fields.items():
         unmatched.setdefault(key, value)
+    speculative = _normalize_speculative(data.get("speculative"), fields, values)
     return {
         "summary": str(data.get("summary") or "")[:500],
         "values": values,
         "unmatched": unmatched,
+        "speculative": speculative,
     }
 
 
@@ -290,6 +312,8 @@ def _heuristic_extract(text: str, fields: list[dict]) -> dict[str, Any]:
         "summary": clean[:200],
         "values": values,
         "unmatched": {},
+        # 规则回退只做选项关键词的精确匹配，命中即原文直接给出，不存在推测项。
+        "speculative": [],
     }
 
 
@@ -336,6 +360,8 @@ def extract_world_description(payload: dict, db: Session = Depends(get_db)):
         "summary": result.get("summary", ""),
         "values": result.get("values", {}),
         "unmatched": result.get("unmatched", {}),
+        # speculative：只能推测、需用户确认的字段键，前端据此标记「待确认」。
+        "speculative": result.get("speculative", []),
         "warning": warning,
     }
 

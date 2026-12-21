@@ -84,19 +84,29 @@ export function useExtractFill(options: ExtractFillOptions): { outcome: ApplyOut
       values: result.values,
       current: maskDefaults(current),
       baseline: maskDefaults(baseline || {}),
+      speculative: result.speculative,
       resolvePath: options.resolvePath,
       ...(options.toStateValue ? { toStateValue: options.toStateValue } : {}),
     })
     // 分块提取时结果会分多次到达：累计已应用 / 已保留的字段，面板才不会被
     // 最后一块的数量覆盖，看起来像「只填了几项」。
+    const mergeKeys = (a: string[], b: string[]) => Array.from(new Set([...a, ...b]))
+    const mergeConfirm = (
+      a: Array<{ key: string; value: ExtractFieldValue }>,
+      b: Array<{ key: string; value: ExtractFieldValue }>,
+    ) => {
+      const seen = new Set(a.map((item) => item.key))
+      return [...a, ...b.filter((item) => !seen.has(item.key))]
+    }
     setOutcome((prev) => {
       if (!prev) return next
-      const merge = (a: string[], b: string[]) => Array.from(new Set([...a, ...b]))
       return {
         patch: {},
-        applied: merge(prev.applied, next.applied),
-        skippedDirty: merge(prev.skippedDirty, next.skippedDirty),
-        skippedExisting: merge(prev.skippedExisting, next.skippedExisting),
+        applied: mergeKeys(prev.applied, next.applied),
+        referenced: mergeKeys(prev.referenced, next.referenced),
+        skippedDirty: mergeKeys(prev.skippedDirty, next.skippedDirty),
+        skippedExisting: mergeKeys(prev.skippedExisting, next.skippedExisting),
+        pendingConfirm: mergeConfirm(prev.pendingConfirm, next.pendingConfirm),
         skippedEmpty: next.skippedEmpty,
       }
     })

@@ -38,11 +38,15 @@ function mergeChunkResults(results: RawExtractResult[], failures: string[]): Raw
   const values: RawExtractResult['values'] = {}
   const unmatched: RawExtractResult['unmatched'] = {}
   const warnings: string[] = []
+  const speculative: string[] = []
   let summary = ''
   let engine: ExtractResult['engine'] = 'heuristic'
   for (const result of results) {
     Object.assign(values, result.values)
     Object.assign(unmatched, result.unmatched)
+    for (const key of result.speculative || []) {
+      if (!speculative.includes(key)) speculative.push(key)
+    }
     if (!summary && result.summary) summary = result.summary
     if (result.engine === 'ai') engine = 'ai'
     if (result.warning) warnings.push(result.warning)
@@ -60,6 +64,7 @@ function mergeChunkResults(results: RawExtractResult[], failures: string[]): Raw
     summary,
     values,
     unmatched,
+    speculative,
     warning: Array.from(new Set(warnings)).join('；'),
   }
 }
@@ -152,6 +157,8 @@ const COPY: Record<Lang, {
   nothing: string
   filled: (applied: number, kept: number) => string
   conflict: (kept: number) => string
+  referenced: (count: number) => string
+  pendingConfirm: (count: number) => string
   progress: (done: number, total: number, recognized: number) => string
 }> = {
   zh: {
@@ -166,6 +173,8 @@ const COPY: Record<Lang, {
     filled: (applied, kept) =>
       `已填入 ${applied} 项` + (kept > 0 ? `，${kept} 项已有内容已保留` : ''),
     conflict: (kept) => `${kept} 项已有内容或未保存改动，已保留原值，请手动处理`,
+    referenced: (count) => `引用 ${count} 项已有内容（未重复填写）`,
+    pendingConfirm: (count) => `${count} 项仅能推测，未自动填入，请确认后再采用`,
     progress: (done, total, recognized) =>
       `已识别 ${recognized} 项，正在填入（已完成 ${done}/${total} 块）`,
   },
@@ -183,6 +192,10 @@ const COPY: Record<Lang, {
       (kept > 0 ? `, ${kept} kept (already filled)` : ''),
     conflict: (kept) =>
       `${kept} field${kept === 1 ? '' : 's'} already filled or edited; original values kept`,
+    referenced: (count) =>
+      `referenced ${count} existing field${count === 1 ? '' : 's'} (not re-filled)`,
+    pendingConfirm: (count) =>
+      `${count} field${count === 1 ? '' : 's'} inferred only; not filled, confirm before use`,
     progress: (done, total, recognized) =>
       `Recognized ${recognized} values, filling (${done}/${total} chunks done)`,
   },
@@ -284,6 +297,15 @@ export default function WorldExtractPanel({
   const keptKeys = outcome ? [...outcome.skippedExisting, ...outcome.skippedDirty] : []
   const labelOf = new Map(toFieldSpecs(activeFields).map((spec) => [spec.key, spec.label]))
   const keptLabels = keptKeys.map((key) => labelOf.get(key) || key)
+  // 引用：字段已有内容且与提取值一致，直接引用、不重复填写。
+  const referencedCount = outcome ? outcome.referenced.length : 0
+  // 待确认：AI 只能推测的取值，未写入，列出字段名与推测值供用户判断。
+  const pendingConfirm = outcome ? outcome.pendingConfirm : []
+  const pendingLabels = pendingConfirm.map((item) => {
+    const label = labelOf.get(item.key) || item.key
+    const value = Array.isArray(item.value) ? item.value.join('、') : String(item.value)
+    return `${label}=${value}`
+  })
   const status = error
     ? ''
     : outcome
@@ -291,7 +313,9 @@ export default function WorldExtractPanel({
         ? t.filled(outcome.applied.length, kept)
         : kept > 0
           ? t.conflict(kept)
-          : t.nothing
+          : pendingConfirm.length > 0
+            ? t.pendingConfirm(pendingConfirm.length)
+            : t.nothing
       : done
         ? t.nothing
         : ''
@@ -332,6 +356,21 @@ export default function WorldExtractPanel({
       {error && <div className="wdf-error" role="alert">{error}</div>}
       {!error && warn && <div className="wdf-empty wdf-kept wdf-warn" role="status">{warn}</div>}
       {!error && status && <div className="wdf-empty">{status}</div>}
+      {!error && referencedCount > 0 && (
+        <div className="wdf-empty wdf-kept">{t.referenced(referencedCount)}</div>
+      )}
+      {!error && pendingLabels.length > 0 && (
+        <div
+          className="wdf-empty wdf-kept wdf-warn"
+          title={pendingLabels.join(lang === 'zh' ? '、' : ', ')}
+        >
+          {t.pendingConfirm(pendingConfirm.length)}：
+          {pendingLabels.slice(0, 6).join(lang === 'zh' ? '、' : ', ')}
+          {pendingLabels.length > 6
+            ? (lang === 'zh' ? ` 等 ${pendingLabels.length} 项` : ` and ${pendingLabels.length - 6} more`)
+            : ''}
+        </div>
+      )}
       {!error && keptLabels.length > 0 && (
         <div className="wdf-empty wdf-kept" title={keptLabels.join(lang === 'zh' ? '、' : ', ')}>
           {lang === 'zh' ? '已保留：' : 'Kept: '}
