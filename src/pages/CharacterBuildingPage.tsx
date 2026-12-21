@@ -9,11 +9,20 @@ import CharacterBigFiveProfile from '../components/character/CharacterBigFivePro
 import CharacterSandboxProfile from '../components/character/CharacterSandboxProfile'
 import CharacterMechanismProfile from '../components/character/CharacterMechanismProfile'
 import CharacterQualitiesProfile from '../components/character/CharacterQualitiesProfile'
+import CharacterStorylineProfile from '../components/character/CharacterStorylineProfile'
 import { useExtractFill } from '../worldExtract/useExtractFill'
 import { useExtractCatalog } from '../worldExtract/catalog'
 import { combineOutcomes } from '../worldExtract/apply'
 import type { ExtractResult } from '../api/worldLibrary'
 import { BASIC_PROFILE_EMPTY, normalizeBasicProfile } from '../character/basicProfile'
+import { collectLegacyRelations, normalizeRelations } from '../character/relationships'
+import {
+  ENTRY_BEFORE_FIRST,
+  buildStorylineNodes,
+  emptyStoryline,
+  normalizeStoryline,
+  type StorylineData,
+} from '../character/storylineProfile'
 import {
   createInitialDominance,
   createInitialEngineProfile,
@@ -98,22 +107,6 @@ function TagGroup({ label, options, selected, onChange }: { label: string, optio
             </button>
           )
         })}
-      </div>
-    </div>
-  )
-}
-
-function RadioGroup({ label, options, value, onChange }: { label: string, options: string[], value: string, onChange: (v: string) => void }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <label style={{ fontSize: '12px', color: 'var(--text-main)', fontWeight: 600 }}>{label}</label>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-        {options.map(opt => (
-          <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-main)' }}>
-           <input type="radio" checked={(value || '') === opt} onChange={() => onChange(opt)} style={{ accentColor: 'var(--primary-color)' }} />
-            {opt}
-          </label>
-        ))}
       </div>
     </div>
   )
@@ -214,9 +207,7 @@ const CHARACTER_MODULES = [
   { id: 'engines', number: '02', title: '性格与内在需求', subtitle: 'Personality & Inner Needs', description: '' },
   { id: 'sandbox', number: '03', title: '人生主题', subtitle: 'Life Theme', description: '' },
   { id: 'mechanism', number: '04', title: '日常行为模式', subtitle: 'Daily Behavior Patterns', description: '' },
-  { id: 'history', number: '05', title: '生命经历与历史沉积', subtitle: 'Life Experience', description: '成长经历、重要关系、历史事件与长期形成的经验脚本。' },
-  { id: 'initial', number: '06', title: '人物初始状态', subtitle: 'Initial State', description: '人物进入世界模拟时的初始运行状态。' },
-  { id: 'growth', number: '07', title: '运行态与成长', subtitle: 'Runtime & Growth', description: '种子保持底色，当前运行态随经历、认知与选择持续变化。' },
+  { id: 'storyline', number: '05', title: '人物故事线', subtitle: 'Storyline', description: '合并生命经历、初始状态与运行态成长：一个时间线入口，每个节点只记录发生了什么、人物如何理解、什么发生了变化。' },
 ]
 
 const cloneLayer = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
@@ -335,9 +326,21 @@ useEffect(() => {
       .then(data => {
         // 1. 基础档案：归一化为新结构，保留历史键、补齐新字段，旧数据缺失时显示为空。
         const loadedBasic = normalizeBasicProfile(data.basic_profile, data.name || '')
-        setCharData(prev => ({ ...prev, ...loadedBasic }))
+        // 人物关系：把散落在 01/03/06 的旧关系字段提升到统一数据源，避免同一关系被重复记录。
+        const loadedRelations = normalizeRelations(loadedBasic.relationships)
+        const liftedRelations = loadedRelations.length === 0
+          ? collectLegacyRelations({
+              basic: loadedBasic,
+              reality: data.reality_conditions || {},
+              initial: data.initial_state || {},
+            })
+          : []
+        const loadedBasicWithRelations = liftedRelations.length > 0
+          ? { ...loadedBasic, relationships: liftedRelations }
+          : loadedBasic
+        setCharData(prev => ({ ...prev, ...loadedBasicWithRelations }))
         // 基线只取接口返回的已保存数据，避免混入切换人物前的残留状态，导致空字段被误判为「用户改动」。
-        charBaselineRef.current = deepClone(loadedBasic)
+        charBaselineRef.current = deepClone(loadedBasicWithRelations)
         
         // 2. 绑定世界
         if (data.world_id) setSelectedWorldId(data.world_id);
@@ -408,6 +411,14 @@ useEffect(() => {
           }
           depositsBaselineRef.current = deepClone(nextDeposits)
           setHistoryData({ events: safeEvents, deposits: nextDeposits });
+
+          // 7.1 故事线组织信息：优先使用已保存的 storyline；旧档案没有时按生命事件自动生成节点引用。
+          const loadedStoryline = normalizeStoryline(data.storyline)
+          if (loadedStoryline.nodes.length > 0) {
+            setStorylineData(loadedStoryline)
+          } else {
+            setStorylineData({ nodes: buildStorylineNodes(safeEvents), entryPoint: ENTRY_BEFORE_FIRST })
+          }
         }
 
         // 8. 初始状态
@@ -415,7 +426,6 @@ useEffect(() => {
         if (data.initial_state) {
           if (data.initial_state.initialData) setInitialData(data.initial_state.initialData);
           if (data.initial_state.initialGoals) setInitialGoals(data.initial_state.initialGoals);
-          if (data.initial_state.initialRelations) setInitialRelations(data.initial_state.initialRelations);
           if (data.initial_state.initialResources) setInitialResources(data.initial_state.initialResources);
         }
 
@@ -472,12 +482,8 @@ useEffect(() => {
   const [growthEvents, setGrowthEvents] = useState<string[]>([])
   const seedLayerRef = useRef<CharacterLayer | null>(null)
   const runtimeLayerRef = useRef<CharacterLayer | null>(null)
-    // ✅ 新增：用于记录当前展开了哪些事件卡片
-  const [expandedEvents, setExpandedEvents] = useState<string[]>([]);
-  
-  const toggleEvent = (id: string) => {
-    setExpandedEvents(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
-  };
+  // 故事线组织信息：节点引用与「进入模拟的位置」。底层事件仍存于 life_history，二者分开存储。
+  const [storylineData, setStorylineData] = useState<StorylineData>(emptyStoryline)
     // ✅ 新增：用于拉取 05 的全局事件，并在弹窗中展示
   const [globalEvents, setGlobalEvents] = useState<any[]>([]);
   const [isEventImportModalOpen, setIsEventImportModalOpen] = useState(false);
@@ -528,9 +534,6 @@ useEffect(() => {
       ...prev,
       events: [...prev.events, newEvent]
     }));
-    
-    // 自动展开这个新导入的卡片
-    setExpandedEvents(prev => [...prev, newEvent.id]);
     setIsEventImportModalOpen(false);
   };
   // ✅ 01 基础档案（必须放在函数体内的最上面）
@@ -653,10 +656,6 @@ useEffect(() => {
     setSandboxData(prev => ({ ...prev, [boxId]: { ...(prev[boxId] || {}), records: { ...(prev[boxId]?.records || {}), [recordsKey]: records } } }))
   }
 
-  const updateSandboxRelations = (boxId: string, relations: Record<string, any>[]) => {
-    setSandboxData(prev => ({ ...prev, [boxId]: { ...(prev[boxId] || {}), relations } }))
-  }
-
   const updateSandboxEngineLink = (boxId: string, engineKey: string, field: string, val: any) => {
     setSandboxData(prev => {
       const box = { ...(prev[boxId] || {}) }
@@ -727,19 +726,7 @@ useEffect(() => {
   const [openTimeConditionSection, setOpenTimeConditionSection] = useState(false)
   // 04 C 品格倾向与行为弱点卡片折叠状态
   const [openQualitiesSection, setOpenQualitiesSection] = useState(false)
-  // 05 生命时间线 / 历史沉积卡片折叠状态
-  const [openTimelineSection, setOpenTimelineSection] = useState(false)
-  const [openDepositsSection, setOpenDepositsSection] = useState(false)
-  // 06 人物初始状态 A/B/C/D 卡片折叠状态
-  const [openInitialInternal, setOpenInitialInternal] = useState(false)
-  const [openInitialAction, setOpenInitialAction] = useState(false)
-  const [openInitialExternal, setOpenInitialExternal] = useState(false)
-  const [openInitialSnapshot, setOpenInitialSnapshot] = useState(false)
-  // 07 运行态与成长卡片折叠状态
-  const [openMainColor, setOpenMainColor] = useState(false)
-  const [openSeedVsRuntime, setOpenSeedVsRuntime] = useState(false)
-  const [openGrowthCalibration, setOpenGrowthCalibration] = useState(false)
-  const [openGrowthLog, setOpenGrowthLog] = useState(false)
+  // 05/06/07 已合并为「人物故事线」，折叠状态由 CharacterStorylineProfile 内部管理。
     // ================= 05 生命经历与历史沉积 =================
 
   const createEvent = () => ({
@@ -1058,38 +1045,6 @@ useEffect(() => {
     setInitialGoals(prev => prev.filter(item => item.id !== id))
   }
 
-  // 当前重要关系
-  const [initialRelations, setInitialRelations] = useState<
-    { id: string; person: string; type: string; nature: string; stability: string; conflict: string; support: string; subjectiveFeeling: string; custom: string }[]
-  >([])
-
-  const addInitialRelation = () => {
-    setInitialRelations(prev => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        person: '',
-        type: '',
-        nature: '',
-        stability: '',
-        conflict: '',
-        support: '',
-        subjectiveFeeling: '',
-        custom: ''
-      }
-    ])
-  }
-
-  const updateInitialRelation = (id: string, field: string, value: string) => {
-    setInitialRelations(prev => prev.map(item =>
-      item.id === id ? { ...item, [field]: value } : item
-    ))
-  }
-
-  const removeInitialRelation = (id: string) => {
-    setInitialRelations(prev => prev.filter(item => item.id !== id))
-  }
-
   // 当前资源
   const [initialResources, setInitialResources] = useState<
     { id: string; name: string; owned: string; external: string; limitation: string; scarcity: string; stability: string; impact: string; custom: string }[]
@@ -1159,7 +1114,7 @@ useEffect(() => {
     if (!window.confirm('切换编辑层会放弃当前尚未保存的修改，继续吗？')) return
     applyLayerSnapshot(target)
     setStateLayer(layer)
-    if (layer === 'runtime') setActiveModule('growth')
+    if (layer === 'runtime') setActiveModule('storyline')
   }
 
   const handleRuntimeSave = async () => {
@@ -1267,7 +1222,15 @@ useEffect(() => {
         reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
         life_history: { ...historyData, events: updatedEvents }, // 使用同步后的数据
-        initial_state: { initialData, initialGoals, initialRelations, initialResources },
+        initial_state: {
+          initialData,
+          initialGoals,
+          // 初始关系状态直接引用统一人物关系数据源，不再单独维护一份。
+          initialRelations: normalizeRelations(charData.relationships),
+          initialResources,
+        },
+        // 故事线只保存组织信息（节点引用 + 进入模拟的位置）；底层事件、初始状态与运行记录仍分开存储。
+        storyline: normalizeStoryline(storylineData),
         persona_type: personaType,
         ...(characterId && characterId !== 'new' ? {} : { idempotency_key: crypto.randomUUID() }),
       };
@@ -1572,20 +1535,6 @@ useEffect(() => {
     extractResult,
   )
   useArrayExtractFill(
-    'initial_relations',
-    () => true,
-    (values) => ({ id: crypto.randomUUID(), ...values }),
-    (item) => {
-      setInitialRelations((prev) => {
-        const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
-        if (prev.some((g) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)) return prev
-        return [...prev, item as any]
-      })
-    },
-    arrayAppliedVersions.initial_relations,
-    extractResult,
-  )
-  useArrayExtractFill(
     'initial_resources',
     () => true,
     (values) => ({ id: crypto.randomUUID(), ...values }),
@@ -1819,7 +1768,7 @@ return (
               />
               <CollapsibleSection
                 title="思想与观念印记"
-                hint="记录人物形成的观念背景、文化影响与价值烙印。观念来源属于背景材料，不等同于人物实际的行为模式。"
+                hint="记录人物形成的观念背景、文化影响与价值烙印。观念回答「人物认为是什么」，价值观回答「有多重要」，认知偏好回答「依据什么判断」，品格倾向回答「实际怎么做」，行为模式回答「通常怎样维护」——各层不重复填写。"
                 open={openImprintSection}
                 onToggle={() => setOpenImprintSection((v) => !v)}
               >
@@ -1828,6 +1777,10 @@ return (
                     <button type="button" onClick={() => setOpenB(openB === 'B1' ? null : 'B1')} style={{ width: '100%', padding: '12px 16px', background: openB === 'B1' ? 'rgba(128, 128, 128, 0.1)' : 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)' }}>B1. 婚恋与亲密观念 {openB === 'B1' ? '▲' : '▼'}</button>
                     {openB === 'B1' && (
                       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+                          本区记录人物<strong>认为</strong>爱情、婚姻与忠诚是什么（观念层面）。忠诚对人物有多重要见 03 MN 价值观，
+                          人物依据什么判断见 04 B，人物实际上是否忠诚见 04 C，如何维护与放弃关系见 04 L6 / L7，不重复填写。
+                        </p>
                         <TagGroup label="婚恋范式 (多选)" options={MARRIAGE_PRESETS} selected={individualData.marriagePresets} onChange={v => updateInd('marriagePresets', v)} />
                         <TextArea label="对婚姻的理解" value={individualData.marriageUnderstand} onChange={v => updateInd('marriageUnderstand', v)} rows={2} />
                         <TextArea label="对爱情的独立理解" value={individualData.loveUnderstand} onChange={v => updateInd('loveUnderstand', v)} rows={2} />
@@ -1988,10 +1941,10 @@ return (
               />
               <CharacterSandboxProfile
                 data={sandboxData}
+                relations={normalizeRelations(charData.relationships)}
                 onFieldChange={updateSandboxField}
                 onStatusChange={(boxId, status) => updateSandboxField(boxId, 'status', status, 'box')}
                 onRecordsChange={updateSandboxRecords}
-                onRelationsChange={updateSandboxRelations}
                 onEngineLinkChange={updateSandboxEngineLink}
                 activeSandbox={activeSandbox}
                 onActiveSandboxChange={setActiveSandbox}
@@ -2023,18 +1976,16 @@ return (
                 onDescriptionChange={setFillDescription}
               />
               <CollapsibleSection
-                title="A. 时间安排与生活节奏"
-                hint="时间自主权与主要时间压力来源属于现实条件，见 03 人生主题。"
+                title="A. 时间分配与生活节奏"
+                hint="本区只记录时间分配与使用习惯。睡眠、饮食、作息等长期生存条件见 03 PN 物理底盘；时间管理方式见 03 FN 系统运转，避免重复填写。"
                 open={openTimeSection}
                 onToggle={() => setOpenTimeSection((v) => !v)}
               >
-                <TagGroup label="时间分配类型 (多选)" options={TIME_PRESETS} selected={individualData.timePresets} onChange={v => updateInd('timePresets', v)} />
+                <TagGroup label="时间分配类型（多选）" options={TIME_PRESETS} selected={individualData.timePresets} onChange={v => updateInd('timePresets', v)} />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '20px' }}>
-                  <TextField label="日常作息" value={individualData.dailyRoutine} onChange={v => updateInd('dailyRoutine', v)} />
-                  <TextField label="工作时间" value={individualData.workTime} onChange={v => updateInd('workTime', v)} />
-                  <TextField label="休息方式" value={individualData.restStyle} onChange={v => updateInd('restStyle', v)} />
-                  <div style={{ gridColumn: '1 / -1' }}><TextArea label="日常生活节奏" value={individualData.paceDesc} onChange={v => updateInd('paceDesc', v)} rows={2} /></div>
-                  <div style={{ gridColumn: '1 / -1' }}><TextArea label="时间使用习惯与补充说明" value={individualData.timeCustom} onChange={v => updateInd('timeCustom', v)} rows={2} /></div>
+                  <TextField label="工作时间" value={individualData.workTime} onChange={v => updateInd('workTime', v)} placeholder="如：晨起至午；工作的组织方式见 03 FN" />
+                  <TextField label="休息方式" value={individualData.restStyle} onChange={v => updateInd('restStyle', v)} placeholder="如：午睡、散步；生理恢复条件见 04 L2" />
+                  <div style={{ gridColumn: '1 / -1' }}><TextArea label="时间使用习惯与补充说明" value={individualData.timeCustom} onChange={v => updateInd('timeCustom', v)} rows={2} placeholder="补充时间分配细节，不与 03 PN 的作息条件重复。" /></div>
                 </div>
               </CollapsibleSection>
 
@@ -2085,721 +2036,64 @@ return (
             </div>
           )}
 
-                  {/* ================= 模块 05：生命经历与历史沉积 ================= */}
-{currentModule.id === 'history' && (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-  <WorldExtractPanel
-    title="生命经历与历史沉积 · AI 提取"
-    worldId={selectedWorldId}
-    page="character-building"
-    outcome={characterOutcome}
-    onFill={setExtractResult}
-    description={fillDescription}
-    onDescriptionChange={setFillDescription}
-  />
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--primary-color)' }}>
-        生命经历与历史沉积
-      </h3>
-      <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.7 }}>
-        本模块记录人物经历过的事件、人物对事件的理解与反应，以及这些经历长期形成的心理和行为沉积。
-        事件本身不直接决定行为；人物的认知、归因与判断共同构成事件对其后续运行的影响。
-      </p>
-    </div>
-
-    {/* A. 生命时间线 */}
-    <CollapsibleSection
-      title="A. 生命时间线"
-      hint="按时间轴记录经历，点击卡片可展开查看详细认知与行为。"
-      extra={
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button type="button" onClick={loadGlobalEvents}
-            style={{ padding: '8px 14px', background: 'transparent', border: '1px solid var(--primary-color)', color: 'var(--primary-color)', borderRadius: '5px', cursor: 'pointer', fontWeight: 600 }}>
-            📥 从 05 导入事件
-          </button>
-          <button type="button" onClick={addHistoryEvent}
-            style={{ padding: '8px 14px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: 600 }}>
-            + 自定义事件
-          </button>
-        </div>
-      }
-      open={openTimelineSection}
-      onToggle={() => setOpenTimelineSection((v) => !v)}
-    >
-      <div style={{ position: 'relative', paddingLeft: '30px' }}>
-        
-        {/* 左侧垂直轴线 */}
-        <div style={{ position: 'absolute', left: '8px', top: '10px', bottom: '0', width: '2px', background: 'var(--card-border)', borderRadius: '2px' }} />
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {historyData.events.map((event, index) => {
-            const isExpanded = expandedEvents.includes(event.id);
-            
-            return (
-              <div key={event.id} style={{ position: 'relative' }}>
-                
-                {/* 时间轴圆点 */}
-                <div style={{ position: 'absolute', left: '-29px', top: '20px', width: '14px', height: '14px', borderRadius: '50%', background: 'var(--primary-color)', border: '3px solid var(--bg-color)', zIndex: 1 }} />
-
-                <div style={{ border: '1px solid var(--card-border)', borderRadius: '8px', overflow: 'hidden', background: 'rgba(128,128,128,0.06)' }}>
-                  
-                  {/* 卡片头部：点击折叠/展开 */}
-                  <div 
-                    onClick={() => toggleEvent(event.id)}
-                    style={{ padding: '16px 20px', background: isExpanded ? 'rgba(128, 128, 128, 0.1)' : 'transparent', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.2s' }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <strong style={{ color: 'var(--primary-color)', fontSize: '15px' }}>
-                        {event.name || `事件 ${index + 1}`}
-                      </strong>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                        ⏳ {event.startTime || '未记录时间'} {event.lifeStage && `· ${event.lifeStage}`}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); removeHistoryEvent(event.id); }}
-                        style={{ border: 'none', background: 'transparent', color: 'var(--danger-color)', cursor: 'pointer', fontSize: '12px' }}>
-                        删除
-                      </button>
-                      <span style={{ color: 'var(--primary-color)', fontSize: '13px', fontWeight: 600 }}>{isExpanded ? '收起 ▲' : '展开 ▼'}</span>
-                    </div>
-                  </div>
-
-                  {/* 卡片主体：展开时显示全部表单 */}
-                  {isExpanded && (
-                    <div style={{ padding: '20px', borderTop: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                      
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                        <TextField label="事件名称" value={event.name} onChange={v => updateHistoryEvent(event.id, 'name', v)} />
-                        <TextField label="发生时间" value={event.startTime} onChange={v => updateHistoryEvent(event.id, 'startTime', v)} placeholder="例如：公元 2020 年 / 某年秋季" />
-                        <TextField label="结束时间" value={event.endTime} onChange={v => updateHistoryEvent(event.id, 'endTime', v)} />
-                        <TextField label="人物当时年龄" value={event.age} onChange={v => updateHistoryEvent(event.id, 'age', v)} />
-                        <TextField label="人生阶段" value={event.lifeStage} onChange={v => updateHistoryEvent(event.id, 'lifeStage', v)} placeholder="童年、青春期、成年早期..." />
-                        <TextField label="发生地点" value={event.location} onChange={v => updateHistoryEvent(event.id, 'location', v)} />
-                        <div style={{ gridColumn: '1 / -1' }}>
-                          <TextField label="相关人物" value={event.relatedPeople} onChange={v => updateHistoryEvent(event.id, 'relatedPeople', v)} />
-                        </div>
-                      </div>
-
-                      {/* ✅ 防白屏：加了 Array.isArray 检查 */}
-                      <TagGroup
-                        label="事件领域（可多选）"
-                        options={['资源冲击', '关系扰动', '地位评价', '意义扰动', '控制失效', '机会变化', '慢性压力', '存在转变']}
-                        selected={Array.isArray(event.domain) ? event.domain : []}
-                        onChange={v => updateHistoryEvent(event.id, 'domain', v)}
+                  {/* ================= 模块 05：人物故事线（合并 05 经历 / 06 初始状态 / 07 运行态与成长） ================= */}
+                  {currentModule.id === 'storyline' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                      <WorldExtractPanel
+                        title="人物故事线 · AI 提取"
+                        worldId={selectedWorldId}
+                        page="character-building"
+                        outcome={characterOutcome}
+                        onFill={setExtractResult}
+                        description={fillDescription}
+                        onDescriptionChange={setFillDescription}
                       />
-
-                      <RadioGroup label="事件极性" options={['威胁', '奖赏', '扩张', '稳定', '腐化']} value={event.polarity || ''} onChange={v => updateHistoryEvent(event.id, 'polarity', v)} />
-                      <RadioGroup label="事件强度" options={['低', '中', '高']} value={event.intensity || ''} onChange={v => updateHistoryEvent(event.id, 'intensity', v)} />
-
-                      <TextArea label="事件经过与客观事实描述" value={event.facts || ''} onChange={v => updateHistoryEvent(event.id, 'facts', v)} rows={4} placeholder="只记录事件发生了什么..." />
-                      <TextArea label="事件自定义补充" value={event.custom || ''} onChange={v => updateHistoryEvent(event.id, 'custom', v)} rows={2} />
-
-                      <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px' }}>
-                        <h4 style={{ margin: '0 0 16px', color: 'var(--primary-color)', fontSize: '14px' }}>B. 事件认知与行为反应</h4>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                          
-                          <div>
-                            <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>B1. 事件认知</strong>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '12px' }}>
-                              <TextArea label="人物如何理解这件事" value={event.cognition || ''} onChange={v => updateHistoryEvent(event.id, 'cognition', v)} />
-                              <TextArea label="人物赋予事件的意义" value={event.meaning || ''} onChange={v => updateHistoryEvent(event.id, 'meaning', v)} />
-                              <TextField label="意义性质" value={event.meaningType || ''} onChange={v => updateHistoryEvent(event.id, 'meaningType', v)} placeholder="例如：损失、背叛、机会、转折..." />
-                              <TextField label="判断确定程度" value={event.certainty || ''} onChange={v => updateHistoryEvent(event.id, 'certainty', v)} placeholder="确信、怀疑、矛盾、无法判断..." />
-                            </div>
-                            <div style={{ marginTop: '12px' }}>
-                              <TextArea label="认知补充" value={event.cognitionCustom || ''} onChange={v => updateHistoryEvent(event.id, 'cognitionCustom', v)} />
-                            </div>
-                          </div>
-
-                          <div>
-                            <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>B2. 归因对象</strong>
-                            <div style={{ marginTop: '12px' }}>
-                              <TagGroup label="人物认为事件主要由什么造成（可多选）" options={['自身', '他人', '家庭', '组织或制度', '社会环境', '外部偶然因素', '无法确定']} selected={Array.isArray(event.attribution) ? event.attribution : []} onChange={v => updateHistoryEvent(event.id, 'attribution', v)} />
-                            </div>
-                            <div style={{ marginTop: '12px' }}>
-                              <TextField label="自定义归因" value={event.attributionCustom || ''} onChange={v => updateHistoryEvent(event.id, 'attributionCustom', v)} />
-                            </div>
-                          </div>
-
-                          <div>
-                            <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>B3. 情绪与心理反应</strong>
-                            <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                              <TagGroup label="主要情绪（可多选）" options={['恐惧', '愤怒', '悲伤', '羞耻', '内疚', '焦虑', '喜悦', '兴奋', '释然', '麻木', '厌恶', '困惑']} selected={Array.isArray(event.emotions) ? event.emotions : []} onChange={v => updateHistoryEvent(event.id, 'emotions', v)} />
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                                <TextField label="情绪持续时间" value={event.emotionDuration || ''} onChange={v => updateHistoryEvent(event.id, 'emotionDuration', v)} />
-                                <TextField label="心理冲击程度" value={event.psychologicalImpact || ''} onChange={v => updateHistoryEvent(event.id, 'psychologicalImpact', v)} />
-                              </div>
-                              <TextArea label="长期反复出现的情绪反应" value={event.recurringEmotion || ''} onChange={v => updateHistoryEvent(event.id, 'recurringEmotion', v)} />
-                              <TextArea label="情绪反应补充" value={event.emotionCustom || ''} onChange={v => updateHistoryEvent(event.id, 'emotionCustom', v)} />
-                            </div>
-                          </div>
-
-                          <div>
-                            <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>B4. 行为反应</strong>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '12px' }}>
-                              <TextArea label="第一反应" value={event.firstReaction || ''} onChange={v => updateHistoryEvent(event.id, 'firstReaction', v)} />
-                              <TextArea label="实际采取的行动" value={event.actualAction || ''} onChange={v => updateHistoryEvent(event.id, 'actualAction', v)} />
-                              <TextArea label="防御或回避方式" value={event.defenseAvoidance || ''} onChange={v => updateHistoryEvent(event.id, 'defenseAvoidance', v)} />
-                              <TextArea label="主动对抗方式" value={event.confrontation || ''} onChange={v => updateHistoryEvent(event.id, 'confrontation', v)} />
-                              <TextArea label="是否寻求帮助及其方式" value={event.helpSeeking || ''} onChange={v => updateHistoryEvent(event.id, 'helpSeeking', v)} />
-                              <TextArea label="最终应对方式" value={event.finalResponse || ''} onChange={v => updateHistoryEvent(event.id, 'finalResponse', v)} />
-                            </div>
-                            <div style={{ marginTop: '12px' }}>
-                              <TextArea label="行为补充" value={event.behaviorCustom || ''} onChange={v => updateHistoryEvent(event.id, 'behaviorCustom', v)} />
-                            </div>
-                          </div>
-
-                          <div>
-                            <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>B5. 事件结果与后续影响</strong>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '12px' }}>
-                              <TextArea label="直接结果" value={event.directResult || ''} onChange={v => updateHistoryEvent(event.id, 'directResult', v)} />
-                              <TextArea label="对现实生活的影响" value={event.lifeImpact || ''} onChange={v => updateHistoryEvent(event.id, 'lifeImpact', v)} />
-                              <TextArea label="对关系的影响" value={event.relationshipImpact || ''} onChange={v => updateHistoryEvent(event.id, 'relationshipImpact', v)} />
-                              <TextArea label="对价值观与信念的影响" value={event.beliefImpact || ''} onChange={v => updateHistoryEvent(event.id, 'beliefImpact', v)} />
-                              <TextField label="是否形成长期影响" value={event.longTermImpact || ''} onChange={v => updateHistoryEvent(event.id, 'longTermImpact', v)} />
-                              <TextArea label="相关后续事件" value={event.followUpEvents || ''} onChange={v => updateHistoryEvent(event.id, 'followUpEvents', v)} />
-                            </div>
-                            <div style={{ marginTop: '12px' }}>
-                              <TextArea label="结果补充" value={event.resultCustom || ''} onChange={v => updateHistoryEvent(event.id, 'resultCustom', v)} />
-                            </div>
-                          </div>
-
-                        </div>
-                      </div>
-             {/* ✅ 新增：完成按钮 */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px', paddingTop: '16px', borderTop: '1px dashed var(--card-border)' }}>
-              <button 
-                type="button" 
-                onClick={() => toggleEvent(event.id)} 
-                style={{ padding: '8px 24px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-              >
-                ✅ 完成并收起
-              </button>
-            </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          
-          {historyData.events.length === 0 && (
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', padding: '24px' }}>
-              暂无生命事件记录，点击“添加事件”开始建立人物时间线。
-            </p>
-          )}
-        </div>
-      </div>
-    </CollapsibleSection>
-
-    {/* C. 历史沉积与人格轨迹 */}
-    <CollapsibleSection
-      title="C. 历史沉积与人格轨迹"
-      open={openDepositsSection}
-      onToggle={() => setOpenDepositsSection((v) => !v)}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div>
-          <h4 style={{ fontSize: '14px', color: 'var(--text-main)' }}>C1. 反复出现的经历模式</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <TextArea label="反复出现的事件类型" value={historyData.deposits.repeatedPatterns || ''} onChange={v => updateDeposit('repeatedPatterns', v)} />
-            <TextArea label="反复出现的关系模式" value={historyData.deposits.relationshipPatterns || ''} onChange={v => updateDeposit('relationshipPatterns', v)} />
-            <TextArea label="反复出现的现实困境" value={historyData.deposits.recurringDifficulties || ''} onChange={v => updateDeposit('recurringDifficulties', v)} />
-            <TextArea label="反复出现的机会与奖励" value={historyData.deposits.opportunitiesAndRewards || ''} onChange={v => updateDeposit('opportunitiesAndRewards', v)} />
-            <TextArea label="长期压力来源" value={historyData.deposits.chronicStress || ''} onChange={v => updateDeposit('chronicStress', v)} />
-            <TextArea label="人物对这些模式的认识" value={historyData.deposits.historicalUnderstanding || ''} onChange={v => updateDeposit('historicalUnderstanding', v)} />
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px' }}>
-          <h4 style={{ fontSize: '14px', color: 'var(--text-main)' }}>C2. 历史形成的心理与行为沉积</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <TextArea label="核心信念" value={historyData.deposits.coreBeliefs || ''} onChange={v => updateDeposit('coreBeliefs', v)} />
-            <TextArea label="长期执念" value={historyData.deposits.longTermObsession || ''} onChange={v => updateDeposit('longTermObsession', v)} />
-            <TextArea label="心理边界" value={historyData.deposits.psychologicalBoundaries || ''} onChange={v => updateDeposit('psychologicalBoundaries', v)} />
-            <TextArea label="防御倾向" value={historyData.deposits.defenseTendencies || ''} onChange={v => updateDeposit('defenseTendencies', v)} />
-            <TextArea label="行为习惯" value={historyData.deposits.behavioralHabits || ''} onChange={v => updateDeposit('behavioralHabits', v)} />
-            <TextArea label="关系模式" value={historyData.deposits.relationshipModels || ''} onChange={v => updateDeposit('relationshipModels', v)} />
-            <div style={{ gridColumn: '1 / -1' }}>
-              <TextArea label="风险判断方式" value={historyData.deposits.riskJudgment || ''} onChange={v => updateDeposit('riskJudgment', v)} />
-            </div>
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ fontSize: '14px', color: 'var(--text-main)' }}>C3. 人格轨迹漂移</h4>
-            <button type="button" onClick={addTrajectory}
-              style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-              + 添加变化记录
-            </button>
-          </div>
-
-          {historyData.deposits.trajectory.map((item, index) => (
-            <div key={item.id} style={{ border: '1px solid var(--card-border)', borderRadius: '6px', padding: '16px', marginTop: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <strong style={{ color: 'var(--primary-color)', fontSize: '13px' }}>轨迹记录 {index + 1}</strong>
-                <button type="button" onClick={() => removeTrajectory(item.id)}
-                  style={{ border: 'none', background: 'none', color: 'var(--danger-color)', cursor: 'pointer' }}>删除</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <TextField label="发生时间/人生阶段" value={item.period || ''} onChange={v => updateTrajectory(item.id, 'period', v)} />
-                <TextField label="相关经历" value={item.relatedExperience || ''} onChange={v => updateTrajectory(item.id, 'relatedExperience', v)} />
-                <TextArea label="变化前的状态" value={item.beforeState || ''} onChange={v => updateTrajectory(item.id, 'beforeState', v)} />
-                <TextArea label="变化后的状态" value={item.afterState || ''} onChange={v => updateTrajectory(item.id, 'afterState', v)} />
-                <TextArea label="行为模式变化" value={item.behaviorChange || ''} onChange={v => updateTrajectory(item.id, 'behaviorChange', v)} />
-                <TextArea label="动力倾向变化" value={item.engineChange || ''} onChange={v => updateTrajectory(item.id, 'engineChange', v)} />
-                <TextArea label="长期保持稳定的部分" value={item.stableParts || ''} onChange={v => updateTrajectory(item.id, 'stableParts', v)} />
-                <TextArea label="人物对自身变化的理解" value={item.selfUnderstanding || ''} onChange={v => updateTrajectory(item.id, 'selfUnderstanding', v)} />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ fontSize: '14px', color: 'var(--text-main)' }}>C4. 当前仍然存在的历史影响</h4>
-            <button type="button" onClick={addCurrentInfluence}
-              style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-              + 添加历史影响
-            </button>
-          </div>
-
-          {historyData.deposits.currentInfluences.map((item, index) => (
-            <div key={item.id} style={{ border: '1px solid var(--card-border)', borderRadius: '6px', padding: '16px', marginTop: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <strong style={{ color: 'var(--primary-color)', fontSize: '13px' }}>历史影响 {index + 1}</strong>
-                <button type="button" onClick={() => removeCurrentInfluence(item.id)}
-                  style={{ border: 'none', background: 'none', color: 'var(--danger-color)', cursor: 'pointer' }}>删除</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <TextField label="影响领域" value={item.domain || ''} onChange={v => updateCurrentInfluence(item.id, 'domain', v)} />
-                <TextField label="来源事件" value={item.sourceEvent || ''} onChange={v => updateCurrentInfluence(item.id, 'sourceEvent', v)} />
-                <TextArea label="当前表现" value={item.currentManifestation || ''} onChange={v => updateCurrentInfluence(item.id, 'currentManifestation', v)} />
-                <TextField label="是否仍在持续" value={item.isOngoing || ''} onChange={v => updateCurrentInfluence(item.id, 'isOngoing', v)} placeholder="持续 / 间歇出现 / 已结束" />
-                <TextField label="是否发生改变" value={item.hasChanged || ''} onChange={v => updateCurrentInfluence(item.id, 'hasChanged', v)} />
-                <TextArea label="人物当前对此的看法" value={item.currentView || ''} onChange={v => updateCurrentInfluence(item.id, 'currentView', v)} />
-              </div>
-                
-            </div>
-          ))}
-        </div>
-      </div>
-    </CollapsibleSection>
-  </div>
-)}
-
-{/* ================= 模块 07：运行态与成长 ================= */}
-          {currentModule.id === 'growth' && (() => {
-            const baselineEngines = (seedLayerRef.current?.engines?.ovtde || {}) as Record<string, any>
-            const currentEngines = (ovtdeData || {}) as Record<string, any>
-            const baselineValue = (key: string) => Number(baselineEngines?.[key]?.val ?? 0)
-            const currentValue = (key: string) => Number(currentEngines?.[key]?.val ?? 0)
-            const enterRuntime = (module: string) => {
-              if (stateLayer !== 'runtime') {
-                switchStateLayer('runtime')
-              }
-              setActiveModule(module)
-            }
-            return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <WorldExtractPanel
-                  title="运行态与成长 · AI 提取"
-                  worldId={selectedWorldId}
-                  page="character-building"
-                  outcome={characterOutcome}
-                  onFill={setExtractResult}
-                  description={fillDescription}
-                  onDescriptionChange={setFillDescription}
-                />
-                <div className="glass-card" style={{ padding: '24px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '18px', flexWrap: 'wrap' }}>
-                    <div style={{ maxWidth: '720px' }}>
-                      <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--text-main)' }}>种子是底色，运行态才是此刻的人</h3>
-                      <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.8, color: 'var(--text-muted)' }}>
-                        02–04 不再是一组永不变化的静态答案。种子记录长期倾向与初始条件；运行态记录人物在经历中形成的当前版本。
-                        事件不会直接改写人物，真正进入运行态的是人物对事件的认知、归因、情绪与选择。主色调可以保持稳定，也可以缓慢漂移。
-                      </p>
-                    </div>
-                    <div style={{ padding: '8px 12px', borderRadius: '20px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.1)', fontSize: '12px', color: 'var(--text-main)' }}>
-                      当前层：{stateLayer === 'seed' ? '种子设定' : `运行态 v${runtimeInfo.version}`}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '18px' }}>
-                    <button type="button" onClick={() => enterRuntime('engines')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整五引擎当前值</button>
-                    <button type="button" onClick={() => enterRuntime('mechanism')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整防御机制</button>
-                    <button type="button" onClick={() => enterRuntime('sandbox')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整现实条件</button>
-                    <button type="button" onClick={() => enterRuntime('basic')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-main)', cursor: 'pointer' }}>调整观念印记</button>
-                    <button type="button" onClick={() => setActiveModule('history')} style={{ padding: '8px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.1)', color: 'var(--text-main)', cursor: 'pointer' }}>先回 05 记录经历 →</button>
-                  </div>
-                </div>
-
-                <CollapsibleSection
-                  title="主色调"
-                  hint="主色调是长期底色，不是唯一引擎。允许其他引擎随情境升高，但不要轻易失去主色调。"
-                  open={openMainColor}
-                  onToggle={() => setOpenMainColor((v) => !v)}
-                >
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {Object.keys(ENGINE_LABELS).map((key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setRuntimeInfo((prev) => ({ ...prev, main_color: key }))}
-                        style={{
-                          padding: '10px 14px', borderRadius: '8px', cursor: 'pointer',
-                          border: runtimeInfo.main_color === key ? '1px solid var(--text-main)' : '1px solid var(--card-border)',
-                          background: runtimeInfo.main_color === key ? 'rgba(128,128,128,0.18)' : 'transparent',
-                          color: 'var(--text-main)', textAlign: 'left',
+                      <CharacterStorylineProfile
+                        events={historyData.events}
+                        deposits={historyData.deposits}
+                        storyline={storylineData}
+                        onEntryPointChange={(entryPoint) => setStorylineData((prev) => ({ ...prev, entryPoint }))}
+                        onEventFieldChange={updateHistoryEvent}
+                        onAddEvent={addHistoryEvent}
+                        onRemoveEvent={removeHistoryEvent}
+                        onOpenGlobalEvents={() => void loadGlobalEvents()}
+                        onDepositFieldChange={updateDeposit}
+                        onAddTrajectory={addTrajectory}
+                        onUpdateTrajectory={updateTrajectory}
+                        onRemoveTrajectory={removeTrajectory}
+                        onAddCurrentInfluence={addCurrentInfluence}
+                        onUpdateCurrentInfluence={updateCurrentInfluence}
+                        onRemoveCurrentInfluence={removeCurrentInfluence}
+                        initialData={initialData}
+                        initialGoals={initialGoals}
+                        initialResources={initialResources}
+                        relations={normalizeRelations(charData.relationships)}
+                        onInitialFieldChange={updateInitial}
+                        onAddInitialGoal={addInitialGoal}
+                        onUpdateInitialGoal={updateInitialGoal}
+                        onRemoveInitialGoal={removeInitialGoal}
+                        onAddInitialResource={addInitialResource}
+                        onUpdateInitialResource={updateInitialResource}
+                        onRemoveInitialResource={removeInitialResource}
+                        runtimeInfo={runtimeInfo}
+                        growthReason={growthReason}
+                        growthEvents={growthEvents}
+                        ovtdeData={ovtdeData}
+                        baselineEngines={seedLayerRef.current?.engines?.ovtde || {}}
+                        engineLabels={ENGINE_LABELS}
+                        stateLayer={stateLayer}
+                        onRuntimeFieldChange={(patch) => setRuntimeInfo((prev) => ({ ...prev, ...patch }))}
+                        onGrowthReasonChange={setGrowthReason}
+                        onGrowthEventsChange={setGrowthEvents}
+                        onRuntimeSave={handleRuntimeSave}
+                        onEnterRuntime={(moduleId) => {
+                          if (stateLayer !== 'runtime') switchStateLayer('runtime')
+                          setActiveModule(moduleId)
                         }}
-                      >
-                        <strong style={{ display: 'block', fontSize: '13px' }}>{key} · {ENGINE_LABELS[key]}</strong>
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>种子 {baselineValue(key)} → 当前 {currentValue(key)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title="种子 vs 当前运行态"
-                  open={openSeedVsRuntime}
-                  onToggle={() => setOpenSeedVsRuntime((v) => !v)}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    {Object.keys(ENGINE_LABELS).map((key) => {
-                      const before = baselineValue(key)
-                      const after = currentValue(key)
-                      const delta = after - before
-                      return (
-                        <div key={key} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 92px', gap: '14px', alignItems: 'center' }}>
-                          <div style={{ fontSize: '12px', color: 'var(--text-main)' }}>{key} · {ENGINE_LABELS[key]}</div>
-                          <div style={{ position: 'relative', height: '10px', borderRadius: '999px', background: 'rgba(128,128,128,0.16)', overflow: 'hidden' }}>
-                            <div style={{ position: 'absolute', inset: 0, width: `${Math.max(0, Math.min(100, before))}%`, background: 'rgba(128,128,128,0.45)' }} />
-                            <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(0, Math.min(100, after))}%`, borderRight: '2px solid var(--text-main)' }} />
-                          </div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right' }}>
-                            {before} → {after} {delta !== 0 ? `(${delta > 0 ? '+' : ''}${delta})` : ''}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <p style={{ margin: '14px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>浅色条 = 种子基线；深色终点 = 当前运行态。</p>
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title="记录一次成长校准"
-                  hint="先把 02–04 改成“经历之后的当前值”，再填写这次变化的理由并保存。系统会写一条成长日志和状态历史，种子本身不动。"
-                  open={openGrowthCalibration}
-                  onToggle={() => setOpenGrowthCalibration((v) => !v)}
-                >
-                  <TextArea label="成长理由 / 人物如何理解与归因" value={growthReason} onChange={setGrowthReason} rows={3} placeholder="例如：韩立第一次真正面对修仙界的生死规则，他把这次经历归因为“资源与信息差决定生存”，因此秩序与扩张上升，但锚定没有消失..." />
-                  <div style={{ marginTop: '14px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>关联生命经历（可多选）</div>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', maxHeight: '180px', overflowY: 'auto' }}>
-                      {historyData.events.length === 0 && <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>还没有生命经历，先去 05 记录。</span>}
-                      {historyData.events.map((event: any) => {
-                        const selected = growthEvents.includes(event.id)
-                        return (
-                          <label key={event.id} style={{ display: 'flex', gap: '6px', alignItems: 'center', padding: '6px 10px', borderRadius: '16px', border: selected ? '1px solid var(--text-main)' : '1px solid var(--card-border)', fontSize: '12px', color: 'var(--text-main)', cursor: 'pointer' }}>
-                            <input type="checkbox" checked={selected} onChange={() => setGrowthEvents((prev) => selected ? prev.filter((id) => id !== event.id) : [...prev, event.id])} />
-                            {event.name || '未命名经历'}
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '10px', marginTop: '18px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => void handleRuntimeSave()} style={{ padding: '9px 18px', borderRadius: '7px', background: 'var(--primary-color)', color: 'var(--primary-text)', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
-                      保存运行态并记录成长
-                    </button>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>只有发生变化时才会新增日志。</span>
-                  </div>
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title="成长日志"
-                  extra={
-                    onNavigate ? (
-                      <button type="button" onClick={() => onNavigate('events')} style={{ padding: '6px 10px', borderRadius: '6px', background: 'transparent', color: 'var(--text-main)', border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: '12px' }}>
-                        大动作修改 → 去事件管理
-                      </button>
-                    ) : undefined
-                  }
-                  open={openGrowthLog}
-                  onToggle={() => setOpenGrowthLog((v) => !v)}
-                >
-                  {runtimeInfo.growth_log.length === 0 ? (
-                    <p style={{ margin: '12px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>还没有成长校准。人物会保持种子状态，直到你确认第一次变化。</p>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
-                      {[...runtimeInfo.growth_log].reverse().map((entry) => (
-                        <div key={entry.id} style={{ padding: '14px 16px', borderRadius: '8px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.06)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                            <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>{entry.reason || '成长校准'}</strong>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{new Date(entry.at).toLocaleString()} · 主色调 {entry.main_color}</span>
-                          </div>
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
-                            {entry.changed_modules?.map((item: string) => <span key={item} style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '10px', background: 'rgba(128,128,128,0.14)', color: 'var(--text-muted)' }}>{item}</span>)}
-                            {Object.entries(entry.engine_deltas || {}).map(([key, delta]: [string, any]) => <span key={key} style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--card-border)', color: 'var(--text-main)' }}>{key} {Number(delta) > 0 ? '+' : ''}{delta}</span>)}
-                          </div>
-                          {entry.source_event_ids?.length > 0 && (
-                            <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
-                              关联经历：{entry.source_event_ids.map((id: string) => historyData.events.find((event: any) => event.id === id)?.name || id).join('、')}
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                        onNavigate={onNavigate}
+                      />
                     </div>
                   )}
-                </CollapsibleSection>
-              </div>
-            )
-          })()}
-
-{/* ================= 模块 06：人物初始状态 ================= */}
-{currentModule.id === 'initial' && (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-  <WorldExtractPanel
-    title="人物初始状态 · AI 提取"
-    worldId={selectedWorldId}
-    page="character-building"
-    outcome={characterOutcome}
-    onFill={setExtractResult}
-    description={fillDescription}
-    onDescriptionChange={setFillDescription}
-  />
-    <div className="glass-card" style={{ padding: '24px' }}>
-      <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--primary-color)' }}>人物初始状态</h3>
-      <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.7 }}>
-        本模块记录人物进入世界模拟时的当前状态。它是一个状态快照，不是人物的永久人格定义。
-        所有信息均为人物当前状态的独立记录，不自动从前六个模块推算。
-      </p>
-    </div>
-
-    {/* A. 内部状态 */}
-    <CollapsibleSection
-      title="A. 内部状态"
-      open={openInitialInternal}
-      onToggle={() => setOpenInitialInternal((v) => !v)}
-    >
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>1. 当前能量</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <TextField label="当前能量状态" value={initialData.energyState} onChange={v => updateInitial('energyState', v)} placeholder="例如：充足、一般、偏低、枯竭..." />
-            <TextField label="状态表现描述" value={initialData.energyDescription} onChange={v => updateInitial('energyDescription', v)} />
-            <TextArea label="主要能量消耗来源" value={initialData.energyConsumption} onChange={v => updateInitial('energyConsumption', v)} />
-            <TextArea label="能量补充来源" value={initialData.energyRecovery} onChange={v => updateInitial('energyRecovery', v)} />
-          </div>
-        </div>
-
-        <div>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>2. 当前压力</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <TextField label="当前压力状态" value={initialData.pressureState} onChange={v => updateInitial('pressureState', v)} />
-            <TextField label="压力持续时间" value={initialData.pressureDuration} onChange={v => updateInitial('pressureDuration', v)} />
-            <TextArea label="主要压力来源" value={initialData.pressureSource} onChange={v => updateInitial('pressureSource', v)} />
-            <TextArea label="压力对行为的影响" value={initialData.pressureImpact} onChange={v => updateInitial('pressureImpact', v)} />
-          </div>
-        </div>
-
-        <div>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>3. 当前负荷</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <TextField label="当前负荷状态" value={initialData.loadState} onChange={v => updateInitial('loadState', v)} />
-            <TextField label="是否超负荷" value={initialData.isOverloaded} onChange={v => updateInitial('isOverloaded', v)} placeholder="未超负荷 / 接近上限 / 已超负荷" />
-            <TextArea label="当前承担的责任" value={initialData.responsibilities} onChange={v => updateInitial('responsibilities', v)} />
-            <TextArea label="任务数量或复杂程度" value={initialData.taskComplexity} onChange={v => updateInitial('taskComplexity', v)} />
-            <div style={{ gridColumn: '1 / -1' }}>
-              <TextArea label="负荷来源" value={initialData.loadSource} onChange={v => updateInitial('loadSource', v)} />
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>4. 当前情绪</h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <TagGroup
-              label="主要情绪（可多选）"
-              options={['平静', '愉悦', '兴奋', '期待', '焦虑', '恐惧', '愤怒', '悲伤', '失望', '羞耻', '内疚', '厌倦', '麻木', '困惑']}
-              selected={initialData.primaryEmotion}
-              onChange={v => updateInitial('primaryEmotion', v)}
-            />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <TextField label="次要情绪" value={initialData.secondaryEmotion} onChange={v => updateInitial('secondaryEmotion', v)} />
-              <TextField label="情绪持续时间" value={initialData.emotionDuration} onChange={v => updateInitial('emotionDuration', v)} />
-              <TextArea label="情绪触发来源" value={initialData.emotionTrigger} onChange={v => updateInitial('emotionTrigger', v)} />
-              <TextArea label="情绪表现方式" value={initialData.emotionManifestation} onChange={v => updateInitial('emotionManifestation', v)} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </CollapsibleSection>
-
-    {/* B. 行动状态 */}
-    <CollapsibleSection
-      title="B. 行动状态"
-      open={openInitialAction}
-      onToggle={() => setOpenInitialAction((v) => !v)}
-    >
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>1. 当前主要困境</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <TextArea label="当前主要困境" value={initialData.mainDilemma} onChange={v => updateInitial('mainDilemma', v)} />
-            <TextField label="困境所属领域" value={initialData.dilemmaDomain} onChange={v => updateInitial('dilemmaDomain', v)} />
-            <TextArea label="困境形成原因" value={initialData.dilemmaCause} onChange={v => updateInitial('dilemmaCause', v)} />
-            <TextField label="困境发展程度" value={initialData.dilemmaProgress} onChange={v => updateInitial('dilemmaProgress', v)} />
-            <TextField label="人物是否意识到困境" value={initialData.dilemmaAwareness} onChange={v => updateInitial('dilemmaAwareness', v)} />
-            <TextArea label="人物当前应对方式" value={initialData.dilemmaResponse} onChange={v => updateInitial('dilemmaResponse', v)} />
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>2. 当前主要目标</h4>
-            <button type="button" onClick={addInitialGoal}
-              style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-              + 添加目标
-            </button>
-          </div>
-
-          {initialGoals.map((goal, index) => (
-            <div key={goal.id} style={{ border: '1px solid var(--card-border)', borderRadius: '6px', padding: '16px', marginTop: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <strong style={{ fontSize: '13px', color: 'var(--primary-color)' }}>目标 {index + 1}</strong>
-                <button type="button" onClick={() => removeInitialGoal(goal.id)}
-                  style={{ border: 'none', background: 'none', color: 'var(--danger-color)', cursor: 'pointer' }}>删除</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <TextField label="目标内容" value={goal.name} onChange={v => updateInitialGoal(goal.id, 'name', v)} />
-                <TextField label="优先级" value={goal.priority} onChange={v => updateInitialGoal(goal.id, 'priority', v)} placeholder="主要目标 / 次要目标 / 暂缓目标" />
-                <TextArea label="目标形成原因" value={goal.reason} onChange={v => updateInitialGoal(goal.id, 'reason', v)} />
-                <TextArea label="希望实现的结果" value={goal.expectedResult} onChange={v => updateInitialGoal(goal.id, 'expectedResult', v)} />
-                <TextArea label="当前采取的行动" value={goal.currentAction} onChange={v => updateInitialGoal(goal.id, 'currentAction', v)} />
-                <TextArea label="当前阻碍" value={goal.obstacles} onChange={v => updateInitialGoal(goal.id, 'obstacles', v)} />
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <TextArea label="自定义补充" value={goal.custom} onChange={v => updateInitialGoal(goal.id, 'custom', v)} />
-                </div>
-              </div>
-            </div>
-          ))}
-          {initialGoals.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>暂无目标记录，点击上方添加。</p>}
-        </div>
-
-        <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '20px' }}>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>3. 当前主导引擎</h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <RadioGroup label="当前主导引擎" options={['O', 'V', 'T', 'D', 'E']} value={initialData.primaryEngine} onChange={v => updateInitial('primaryEngine', v)} />
-            <RadioGroup label="次要引擎" options={['无明确次要引擎', 'O', 'V', 'T', 'D', 'E']} value={initialData.secondaryEngine} onChange={v => updateInitial('secondaryEngine', v)} />
-            <RadioGroup label="引擎运行关系" options={['单引擎主导', '双引擎交替主导（振荡）', '多引擎平衡', '其他/自定义']} value={initialData.engineRelation} onChange={v => updateInitial('engineRelation', v)} />
-            <TextArea label="当前引擎运行表现" value={initialData.engineManifestation} onChange={v => updateInitial('engineManifestation', v)} />
-            <TextArea label="当前引擎的触发因素" value={initialData.engineTrigger} onChange={v => updateInitial('engineTrigger', v)} />
-            <TextArea label="引擎运行自定义补充" value={initialData.engineCustom} onChange={v => updateInitial('engineCustom', v)} />
-          </div>
-        </div>
-      </div>
-    </CollapsibleSection>
-
-    {/* C. 外部状态 */}
-    <CollapsibleSection
-      title="C. 外部状态"
-      open={openInitialExternal}
-      onToggle={() => setOpenInitialExternal((v) => !v)}
-    >
-
-      <div style={{ borderBottom: '1px dashed var(--card-border)', paddingBottom: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>1. 当前关系状态</h4>
-          <button type="button" onClick={addInitialRelation}
-            style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-            + 添加关系
-          </button>
-        </div>
-
-        {initialRelations.map((rel, index) => (
-          <div key={rel.id} style={{ border: '1px solid var(--card-border)', borderRadius: '6px', padding: '16px', marginTop: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <strong style={{ fontSize: '13px', color: 'var(--primary-color)' }}>关系对象 {index + 1}</strong>
-              <button type="button" onClick={() => removeInitialRelation(rel.id)}
-                style={{ border: 'none', background: 'none', color: 'var(--danger-color)', cursor: 'pointer' }}>删除</button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <TextField label="关系对象" value={rel.person} onChange={v => updateInitialRelation(rel.id, 'person', v)} />
-              <TextField label="关系类型" value={rel.type} onChange={v => updateInitialRelation(rel.id, 'type', v)} placeholder="伴侣、亲属、朋友、同事、敌对者..." />
-              <TextField label="关系性质" value={rel.nature} onChange={v => updateInitialRelation(rel.id, 'nature', v)} />
-              <TextField label="关系稳定性" value={rel.stability} onChange={v => updateInitialRelation(rel.id, 'stability', v)} />
-              <TextArea label="主要冲突" value={rel.conflict} onChange={v => updateInitialRelation(rel.id, 'conflict', v)} />
-              <TextArea label="关系支持" value={rel.support} onChange={v => updateInitialRelation(rel.id, 'support', v)} />
-              <TextArea label="人物主观感受" value={rel.subjectiveFeeling} onChange={v => updateInitialRelation(rel.id, 'subjectiveFeeling', v)} />
-              <TextArea label="自定义补充" value={rel.custom} onChange={v => updateInitialRelation(rel.id, 'custom', v)} />
-            </div>
-          </div>
-        ))}
-        {initialRelations.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>暂无关系记录。</p>}
-      </div>
-
-      <div style={{ paddingTop: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h4 style={{ fontSize: '14px', color: 'var(--primary-color)' }}>2. 当前资源状态</h4>
-          <button type="button" onClick={addInitialResource}
-            style={{ padding: '6px 12px', background: 'var(--primary-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-            + 添加资源
-          </button>
-        </div>
-
-        {initialResources.map((resource, index) => (
-          <div key={resource.id} style={{ border: '1px solid var(--card-border)', borderRadius: '6px', padding: '16px', marginTop: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <strong style={{ fontSize: '13px', color: 'var(--primary-color)' }}>资源 {index + 1}</strong>
-              <button type="button" onClick={() => removeInitialResource(resource.id)}
-                style={{ border: 'none', background: 'none', color: 'var(--danger-color)', cursor: 'pointer' }}>删除</button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <TextField label="资源名称" value={resource.name} onChange={v => updateInitialResource(resource.id, 'name', v)} />
-              <TextArea label="当前拥有的资源" value={resource.owned} onChange={v => updateInitialResource(resource.id, 'owned', v)} />
-              <TextArea label="可调用的外部资源" value={resource.external} onChange={v => updateInitialResource(resource.id, 'external', v)} />
-              <TextArea label="资源限制" value={resource.limitation} onChange={v => updateInitialResource(resource.id, 'limitation', v)} />
-              <TextField label="当前最紧缺的资源" value={resource.scarcity} onChange={v => updateInitialResource(resource.id, 'scarcity', v)} />
-              <TextField label="资源稳定性" value={resource.stability} onChange={v => updateInitialResource(resource.id, 'stability', v)} />
-              <div style={{ gridColumn: '1 / -1' }}>
-                <TextArea label="资源对当前行动的影响" value={resource.impact} onChange={v => updateInitialResource(resource.id, 'impact', v)} />
-                <div style={{ marginTop: '12px' }}>
-                  <TextArea label="自定义补充" value={resource.custom} onChange={v => updateInitialResource(resource.id, 'custom', v)} />
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-        {initialResources.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>暂无资源记录。</p>}
-      </div>
-    </CollapsibleSection>
-
-              {/* D. 初始状态快照元信息 */}
-              <CollapsibleSection
-                title="D. 初始状态快照信息"
-                open={openInitialSnapshot}
-                onToggle={() => setOpenInitialSnapshot((v) => !v)}
-              >
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                  <TextField label="状态记录名称" value={initialData.snapshotName} onChange={v => updateInitial('snapshotName', v)} placeholder="例如：故事开始时 / 第一章初始状态" />
-                  <TextField label="状态记录时间" value={initialData.snapshotTime} onChange={v => updateInitial('snapshotTime', v)} placeholder="填写故事内时间或现实记录时间" />
-                  <TextField label="人物所处人生阶段" value={initialData.lifeStage} onChange={v => updateInitial('lifeStage', v)} />
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <TextArea label="当前状态总体描述" value={initialData.overallDescription} onChange={v => updateInitial('overallDescription', v)} rows={3} />
-                    <div style={{ marginTop: '12px' }}>
-                      <TextArea label="自定义备注" value={initialData.snapshotNotes} onChange={v => updateInitial('snapshotNotes', v)} rows={2} />
-                    </div>
-                  </div>
-                </div>
-              </CollapsibleSection>
-            </div>
-          )}
-
         </section>
       </main>
              {/* ✅ 全局事件导入弹窗 */}

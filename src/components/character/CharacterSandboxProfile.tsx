@@ -20,24 +20,24 @@ import {
   SANDBOX_ORDER,
   SANDBOX_STATUS_OPTIONS,
   ENGINE_LINK_ROLE_OPTIONS,
-  RN_RELATION_FIELDS,
   type SandboxId,
   type SandboxFieldDef,
 } from '../../character/sandboxProfile'
+import { type RelationRecord } from '../../character/relationships'
 import { useState } from 'react'
 import { MultiPicker, RadioPicker, TextField, TextArea, RecordEditor } from './CharacterInputs'
 
 export interface CharacterSandboxProfileProps {
   /** `reality_conditions` 的当前状态。 */
   data: Record<string, any>
+  /** 统一人物关系数据源（来自 `basic_profile.relationships`），供 RN / IN 引用，不重复填写。 */
+  relations: RelationRecord[]
   /** 修改主题字段；`store` 指明字段存放位置。 */
   onFieldChange: (boxId: string, fieldKey: string, value: any, store: SandboxFieldDef['store']) => void
   /** 修改主题整体状态。 */
   onStatusChange: (boxId: string, status: string) => void
   /** 修改某组结构化记录。 */
   onRecordsChange: (boxId: string, recordsKey: string, records: Record<string, any>[]) => void
-  /** 修改 RN 动态关系对象列表。 */
-  onRelationsChange: (boxId: string, relations: Record<string, any>[]) => void
   /** 修改某个引擎在该主题中的关联。 */
   onEngineLinkChange: (boxId: string, engineKey: string, field: string, value: any) => void
   /** 当前展开的主题。 */
@@ -232,10 +232,57 @@ function MatrixOverview({
   )
 }
 
-/** RN 动态关系对象列表的字段结构见 `sandboxProfile.ts` 的 `RN_RELATION_FIELDS`。 */
+/** 引用展示统一关系数据（只读，不重复填写）。 */
+function RelationReferenceList({
+  title, hint, relations, emptyHint, columns,
+}: {
+  title: string
+  hint: string
+  relations: RelationRecord[]
+  emptyHint: string
+  columns: Array<'name' | 'relationType' | 'trust' | 'intimacy' | 'socialRelation' | 'organization'>
+}) {
+  const fieldLabel: Record<string, string> = {
+    name: '关系对象',
+    relationType: '关系类型',
+    trust: '信任程度',
+    intimacy: '亲密程度',
+    socialRelation: '社会关系',
+    organization: '组织关联',
+  }
+  const valueOf = (record: RelationRecord, key: string): string => {
+    const value = record[key as keyof RelationRecord]
+    if (Array.isArray(value)) return value.join('、')
+    if (value === true) return '是'
+    if (value === false) return '否'
+    return value || '未填写'
+  }
+  const detailColumns = columns.filter((column) => column !== 'name')
+
+  return (
+    <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '14px' }}>
+      <h4 style={{ margin: '0 0 6px', fontSize: '13px', color: 'var(--text-main)' }}>{title}</h4>
+      <p style={{ margin: '0 0 10px', fontSize: '12px', color: 'var(--text-muted)' }}>{hint}</p>
+      {relations.length === 0 ? (
+        <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{emptyHint}</p>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {relations.map((item) => (
+            <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12px', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.05)' }}>
+              <strong style={{ color: 'var(--text-main)' }}>{item.name || '未命名'}</strong>
+              <span style={{ color: 'var(--text-muted)', textAlign: 'right' }}>
+                {detailColumns.map((column) => `${fieldLabel[column]}：${valueOf(item, column)}`).join(' · ')}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function CharacterSandboxProfile({
-  data, onFieldChange, onStatusChange, onRecordsChange, onRelationsChange, onEngineLinkChange, activeSandbox, onActiveSandboxChange,
+  data, relations, onFieldChange, onStatusChange, onRecordsChange, onEngineLinkChange, activeSandbox, onActiveSandboxChange,
 }: CharacterSandboxProfileProps) {
   const [overviewOpen, setOverviewOpen] = useState(false)
   const jumpTo = (id: SandboxId) => {
@@ -344,17 +391,27 @@ export default function CharacterSandboxProfile({
                 {/* 关联基础资料提示 */}
                 {id === 'AN' && (
                   <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
-                    教育背景直接关联基础填写模块中的教育经历，不重复录入；工作履历可关联基础填写中的职业与组织信息，也允许补充历史经历。
+                    教育背景直接关联基础填写模块中的教育经历，不重复录入。本区只记录人物真正掌握的能力、技能熟练度与独立完成事务的经验；职业身份与社会地位见 03 IN，行动方式见 04 L4。
                   </p>
                 )}
                 {id === 'IN' && (
                   <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
-                    社会身份与职业身份、组织归属直接关联基础填写模块，不重复录入；此处补充组织内部职位、决策权限、管理范围与资源调用权限。
+                    社会身份、职业身份与组织归属直接关联基础填写模块，不重复录入。本区只记录人物在社会结构中的位置与权力：阶层、影响力、话语权、职位与资源调用权限；能力本身见 03 AN。
+                  </p>
+                )}
+                {id === 'PN' && (
+                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+                    本区只描述长期生存条件：身体、睡眠、饮食、经济、住房与资源。日常如何分配与恢复精力见 04 L1，如何承受消耗与恢复见 04 L2；稳定的个人偏好（喜欢阅读、饮茶、独处等）见 01 基础档案，不重复填写。
                   </p>
                 )}
                 {id === 'RN' && (
                   <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
-                    核心信任对象可直接关联人物管理中的已有角色；下方动态关系对象列表继续保留，可添加或编辑。
+                    核心信任对象直接引用 01「人物关系」中标记为「核心」的关系，此处只展示引用结果，不重复填写。
+                  </p>
+                )}
+                {id === 'MN' && (
+                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+                    本区记录价值观、人生目标与不可妥协的原则，回答「什么对人物重要」。观念本身（例如忠诚是什么）见 01 思想与观念印记，判断标准见 04 B，实际行为倾向见 04 C，不重复填写。
                   </p>
                 )}
 
@@ -367,26 +424,41 @@ export default function CharacterSandboxProfile({
                   ))}
                 </div>
 
-                {/* 结构化记录 */}
-                {meta.records.map((record) => (
-                  <RecordEditor
-                    key={record.key}
-                    title={record.label}
-                    records={Array.isArray(box.records?.[record.key]) ? box.records[record.key] : []}
-                    fields={record.fields}
-                    onChange={(records) => onRecordsChange(id, record.key, records)}
-                  />
-                ))}
+                {/* 结构化记录：人脉资源改为引用统一关系数据，不重复填写。 */}
+                {meta.records.map((record) => {
+                  if (id === 'IN' && record.key === 'connections') return null
+                  return (
+                    <RecordEditor
+                      key={record.key}
+                      title={record.label}
+                      records={Array.isArray(box.records?.[record.key]) ? box.records[record.key] : []}
+                      fields={record.fields}
+                      onChange={(records) => onRecordsChange(id, record.key, records)}
+                    />
+                  )
+                })}
 
-                {/* RN 动态关系对象列表 */}
+                {/* RN 核心信任对象：引用统一关系数据中标记为「核心」的关系 */}
                 {id === 'RN' && (
-                  <RecordEditor
-                    title="动态关系对象列表"
-                    records={Array.isArray(box.relations) ? box.relations : []}
-                    fields={RN_RELATION_FIELDS}
-                    onChange={(relations) => onRelationsChange(id, relations)}
-                    addLabel="+ 添加关系"
-                    emptyHint="暂无关系对象，点击上方添加。"
+                  <RelationReferenceList
+                    title="核心信任对象（引用统一关系数据）"
+                    hint="核心关系在「人物关系」中统一记录，此处仅引用标记为「核心」的关系，不重复填写。"
+                    relations={relations.filter((item) => item.isCore)}
+                    emptyHint="暂无标记为核心的核心关系，请在「人物关系」中勾选「是」。"
+                    columns={['name', 'relationType', 'trust']}
+                  />
+                )}
+
+                {/* IN 人脉资源：引用统一关系数据中具有合作 / 组织关联的关系 */}
+                {id === 'IN' && (
+                  <RelationReferenceList
+                    title="人脉资源（引用统一关系数据）"
+                    hint="人脉在「人物关系」中统一记录，此处引用具有合作关系或组织关联的关系。"
+                    relations={relations.filter((item) =>
+                      item.relationType === '盟友' || item.relationType === '长期合伙人'
+                      || item.socialRelation === '利益合作' || item.socialRelation === '组织隶属')}
+                    emptyHint="暂无人脉关系，请在「人物关系」中添加并设置社会关系。"
+                    columns={['name', 'socialRelation', 'organization']}
                   />
                 )}
 

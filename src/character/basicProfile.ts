@@ -14,6 +14,8 @@
  *   供既有 AI 上下文与旧数据继续读取。
  */
 
+import { normalizeRelations } from './relationships'
+
 export type BasicProfile = Record<string, any>
 
 /** 通用多值 / 单值字符串数组的安全化。 */
@@ -591,6 +593,9 @@ export const BASIC_PROFILE_EMPTY: BasicProfile = {
   spouse: '',
   intimateRelations: [],
 
+  // 人物关系：统一数据源，供 03 核心信任 / 03 人脉资源 / 06 当前关系状态引用
+  relationships: [],
+
   // 3.1 所属世界（世界 ID 由页面顶层状态承载，这里保存绑定方式）
   worldBinding: '',
 
@@ -750,7 +755,7 @@ const ARRAY_KEYS = [
 ]
 
 /** 需要保留为对象数组的键。 */
-const RECORD_KEYS = ['orgs', 'educationExperiences', 'languages', 'familyMembers', 'commonItems']
+const RECORD_KEYS = ['orgs', 'educationExperiences', 'languages', 'familyMembers', 'commonItems', 'relationships']
 
 /**
  * 把旧档案 / 后端返回的 `basic_profile` 归一化为新结构。
@@ -778,6 +783,9 @@ export function normalizeBasicProfile(raw: unknown, fallbackName = ''): BasicPro
   for (const key of RECORD_KEYS) {
     next[key] = asRecordArray(next[key])
   }
+
+  // 2.1 人物关系：统一数据源，按关系对象名称去重合并，避免跨模块重复记录。
+  next.relationships = normalizeRelations(next.relationships)
 
   // 3. 字符串字段安全化。
   const STRING_KEYS = Object.keys(BASIC_PROFILE_EMPTY).filter(

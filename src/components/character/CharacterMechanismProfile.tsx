@@ -147,6 +147,12 @@ export default function CharacterMechanismProfile({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.7 }}>
+        本区描述人物<strong>常态如何运作</strong>，不重复测量性格：内在动力见 02 OVTDE，稳定性格特征见 02 大五人格，
+        判断标准见 04 B 认知与判断偏好，欲望与品格倾向见 04 C。这里只填写「人物通常怎样做」，
+        不要填写「自律程度高」「做事认真」这类性格标签，避免与人格维度重复。
+        其中 L4 只记录人物通常如何把能力转化为行动，能力本身见 03 AN，社会地位见 03 IN，不重复填写。
+      </p>
       {/* L0-L7 层级卡片 */}
       {MECHANISM_LAYERS.map((layer) => {
         const isOpen = activeLayer === layer.id

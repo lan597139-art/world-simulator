@@ -28,8 +28,6 @@ import {
   EDUCATION_TYPE_OPTIONS,
   EYE_COLOR_OPTIONS,
   EYE_SHAPE_OPTIONS,
-  FAMILY_RELATION_OPTIONS,
-  FAMILY_RELATION_STATUS_OPTIONS,
   FAMILY_STRUCTURE_OPTIONS,
   GROWTH_ENVIRONMENT_OPTIONS,
   HABIT_OPTIONS,
@@ -57,6 +55,8 @@ import {
 } from '../../character/basicProfile'
 import { listLocations, listOrganizations } from '../../api/structure'
 import { resolveMediaUrl } from '../../api/media'
+import CharacterRelationsProfile from './CharacterRelationsProfile'
+import { normalizeRelations, type RelationRecord } from '../../character/relationships'
 
 export interface CharacterBasicProfileProps {
   data: BasicProfile
@@ -558,13 +558,10 @@ export default function CharacterBasicProfile({
   }
   const removeLanguage = (index: number) => update('languages', languages.filter((_, i) => i !== index))
 
-  // 家庭成员
-  const familyMembers: Record<string, any>[] = Array.isArray(data.familyMembers) ? data.familyMembers : []
-  const addFamilyMember = () => update('familyMembers', [...familyMembers, { targetId: '', targetName: '', relationType: '', relationStatus: '正常', note: '' }])
-  const updateFamilyMember = (index: number, key: string, value: any) => {
-    update('familyMembers', familyMembers.map((item, i) => (i === index ? { ...item, [key]: value } : item)))
-  }
-  const removeFamilyMember = (index: number) => update('familyMembers', familyMembers.filter((_, i) => i !== index))
+  // 人物关系：统一数据源，存放于 `basic_profile.relationships`
+  // 03 RN / 03 IN / 06 的关系信息都引用这里，不再各自维护一份。
+  const relations: RelationRecord[] = normalizeRelations(data.relationships)
+  const updateRelations = (next: RelationRecord[]) => update('relationships', next)
 
   // 常用物品
   const commonItems: Record<string, any>[] = Array.isArray(data.commonItems) ? data.commonItems : []
@@ -687,7 +684,9 @@ export default function CharacterBasicProfile({
           <SelectField label="婚恋状态" options={MARITAL_STATUS_OPTIONS} value={data.maritalStatus} onChange={(v) => update('maritalStatus', v)} allowCustom placeholder="选择或自定义状态" />
           <TextField label="配偶 / 伴侣" value={data.spouse} onChange={(v) => update('spouse', v)} placeholder="优先从人物库选择" />
         </FieldGrid>
-        <TagPicker label="重要亲密关系对象" options={[]} selected={data.intimateRelations} onChange={(v) => update('intimateRelations', v)} hint="优先关联人物库中已有人物，避免重复创建。" />
+        <p style={{ margin: '0', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+          亲密关系与家庭成员统一在下方「人物关系」中记录，此处不再重复填写，避免与 03、06 的关系信息冲突。
+        </p>
       </Section>
 
       {/* 3.1 所属世界 */}
@@ -874,22 +873,31 @@ export default function CharacterBasicProfile({
           <TagPicker label="成长环境" options={GROWTH_ENVIRONMENT_OPTIONS} selected={data.growthEnvironment} onChange={(v) => update('growthEnvironment', v)} />
         </FieldGrid>
         <TextArea label="成长环境说明" value={data.growthEnvironmentNote} onChange={(v) => update('growthEnvironmentNote', v)} placeholder="补充说明" rows={2} />
-        <RecordList
-          label="重要家庭成员"
-          items={familyMembers}
-          onAdd={addFamilyMember}
-          onRemove={removeFamilyMember}
-          addLabel="添加家庭成员"
-          hint="优先关联人物库中已有人物。"
-          renderItem={(item, index) => (
-            <FieldGrid columns={3}>
-              <TextField label="关系对象" value={item.targetName} onChange={(v) => updateFamilyMember(index, 'targetName', v)} placeholder="人物名称，可关联人物库" />
-              <SelectField label="关系类型" options={FAMILY_RELATION_OPTIONS} value={item.relationType} onChange={(v) => updateFamilyMember(index, 'relationType', v)} allowCustom placeholder="选择关系" />
-              <SelectField label="当前关系状态" options={FAMILY_RELATION_STATUS_OPTIONS} value={item.relationStatus} onChange={(v) => updateFamilyMember(index, 'relationStatus', v)} allowCustom placeholder="选择或自定义状态" />
-              <TextArea label="补充说明" value={item.note} onChange={(v) => updateFamilyMember(index, 'note', v)} placeholder="选填" rows={2} />
-            </FieldGrid>
+        <div style={{ borderTop: '1px dashed var(--card-border)', paddingTop: '14px' }}>
+          <h4 style={{ margin: '0 0 8px', fontSize: '13px', color: 'var(--text-main)' }}>家庭成员（引用统一关系数据）</h4>
+          <p style={{ margin: '0 0 10px', fontSize: '12px', color: 'var(--text-muted)' }}>
+            家庭成员在「人物关系」中统一记录，此处仅展示引用结果，不重复填写。
+          </p>
+          {relations.filter((item) => item.relationType === '亲属' || item.socialRelation === '血缘亲属').length === 0 ? (
+            <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>暂无家庭成员记录，请在下方「人物关系」中添加。</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {relations
+                .filter((item) => item.relationType === '亲属' || item.socialRelation === '血缘亲属')
+                .map((item) => (
+                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12px', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--card-border)', background: 'rgba(128,128,128,0.05)' }}>
+                    <strong style={{ color: 'var(--text-main)' }}>{item.name || '未命名'}</strong>
+                    <span style={{ color: 'var(--text-muted)' }}>{item.relationType || '亲属'} · {item.relationStatus || '状态未定'}</span>
+                  </div>
+                ))}
+            </div>
           )}
-        />
+        </div>
+      </Section>
+
+      {/* 人物关系：统一数据源 */}
+      <Section title="人物关系 · 统一数据源" subtitle="供 03 核心信任、03 人脉资源、06 当前关系状态引用">
+        <CharacterRelationsProfile relations={relations} onChange={updateRelations} />
       </Section>
 
       {/* 7. 人物简介 */}
