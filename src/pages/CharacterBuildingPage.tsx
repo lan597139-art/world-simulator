@@ -413,7 +413,8 @@ useEffect(() => {
           setHistoryData({ events: safeEvents, deposits: nextDeposits });
 
           // 7.1 故事线组织信息：优先使用已保存的 storyline；旧档案没有时按生命事件自动生成节点引用。
-          const loadedStoryline = normalizeStoryline(data.storyline)
+          // 组织信息随 life_history 一同存储（同一 JSON 列），无需改动数据库表结构。
+          const loadedStoryline = normalizeStoryline(raw.storyline)
           if (loadedStoryline.nodes.length > 0) {
             setStorylineData(loadedStoryline)
           } else {
@@ -1221,7 +1222,12 @@ useEffect(() => {
         defense_mechanisms: normalizeMechanismData(mechanismData),
         reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
-        life_history: { ...historyData, events: updatedEvents }, // 使用同步后的数据
+        life_history: {
+          ...historyData,
+          events: updatedEvents, // 使用同步后的数据
+          // 故事线组织信息（节点引用 + 进入模拟的位置）随节点状态一同存储，不新增表字段。
+          storyline: normalizeStoryline(storylineData),
+        },
         initial_state: {
           initialData,
           initialGoals,
@@ -1229,8 +1235,6 @@ useEffect(() => {
           initialRelations: normalizeRelations(charData.relationships),
           initialResources,
         },
-        // 故事线只保存组织信息（节点引用 + 进入模拟的位置）；底层事件、初始状态与运行记录仍分开存储。
-        storyline: normalizeStoryline(storylineData),
         persona_type: personaType,
         ...(characterId && characterId !== 'new' ? {} : { idempotency_key: crypto.randomUUID() }),
       };
