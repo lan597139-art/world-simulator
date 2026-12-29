@@ -10,7 +10,7 @@ import CharacterBigFiveProfile from '../components/character/CharacterBigFivePro
 import CharacterSandboxProfile from '../components/character/CharacterSandboxProfile'
 import CharacterMechanismProfile from '../components/character/CharacterMechanismProfile'
 import CharacterQualitiesProfile from '../components/character/CharacterQualitiesProfile'
-import CharacterStorylineProfile from '../components/character/CharacterStorylineProfile'
+import CharacterLifelineProfile from '../components/character/CharacterLifelineProfile'
 import { useExtractFill } from '../worldExtract/useExtractFill'
 import { useExtractCatalog } from '../worldExtract/catalog'
 import { combineOutcomes } from '../worldExtract/apply'
@@ -18,12 +18,16 @@ import type { ExtractResult } from '../api/worldLibrary'
 import { BASIC_PROFILE_EMPTY, normalizeBasicProfile } from '../character/basicProfile'
 import { collectLegacyRelations, normalizeRelations } from '../character/relationships'
 import {
-  ENTRY_BEFORE_FIRST,
-  buildStorylineNodes,
-  emptyStoryline,
-  normalizeStoryline,
-  type StorylineData,
-} from '../character/storylineProfile'
+  buildNodesFromEvents,
+  emptyLifeSpan,
+  emptyLifeline,
+  normalizeLifeSpan,
+  normalizeLifeline,
+  type LifeSpan,
+  type LifelineData,
+  type TimelineNode,
+} from '../character/lifeline'
+import { buildSeedBase, buildSnapshot, defaultCursorTime } from '../character/lifelineState'
 import {
   createInitialDominance,
   createInitialEngineProfile,
@@ -215,14 +219,6 @@ const CHARACTER_MODULES = [
 const cloneLayer = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
 
 
-const ENGINE_LABELS: Record<string, string> = {
-  V: '锚定 / 安全',
-  O: '秩序 / 可控',
-  D: '动能 / 突破',
-  E: '扩张 / 资源',
-  T: '超越 / 意义',
-}
-
 const TIME_PRESETS = [
   { id: 'poverty', name: '极度时间贫困', desc: '除工作外几乎没有私人时间' }, { id: 'redundancy', name: '极度时间冗余', desc: '每天大量时间无所事事' },
   { id: 'night_owl', name: '昼夜颠倒', desc: '夜间工作者、夜行动物' }, { id: 'racing', name: '分秒必争', desc: '精确到分钟的时间安排' },
@@ -381,13 +377,37 @@ useEffect(() => {
           depositsBaselineRef.current = deepClone(nextDeposits)
           setHistoryData({ events: safeEvents, deposits: nextDeposits });
 
-          // 7.1 故事线组织信息：优先使用已保存的 storyline；旧档案没有时按生命事件自动生成节点引用。
+          // 7.1 人物生命线：优先使用已保存的 life_span / lifeline；旧档案没有时从生命事件迁移。
           // 组织信息随 life_history 一同存储（同一 JSON 列），无需改动数据库表结构。
-          const loadedStoryline = normalizeStoryline(raw.storyline)
-          if (loadedStoryline.nodes.length > 0) {
-            setStorylineData(loadedStoryline)
+          setLifeSpanData(normalizeLifeSpan(raw.life_span))
+
+          const loadedLifeline = normalizeLifeline(raw.lifeline)
+          if (loadedLifeline.nodes.length > 0) {
+            setLifelineData(loadedLifeline)
           } else {
-            setStorylineData({ nodes: buildStorylineNodes(safeEvents), entryPoint: ENTRY_BEFORE_FIRST })
+            // 旧档案迁移：把 life_history.events 的全部原文字段转换为生命线节点，不丢任何数据。
+            const migrated = buildNodesFromEvents(safeEvents)
+            const entryTime = defaultCursorTime(
+              normalizeLifeSpan(raw.life_span),
+              migrated,
+            )
+            setLifelineData({ nodes: migrated, entryTime, snapshots: {} })
+          }
+          // 旧档案若使用 storyline.entryPoint（节点 ID / 首前 / 末后），映射为具体时间。
+          if (!raw.lifeline && raw.storyline) {
+            const oldEntry = typeof raw.storyline.entryPoint === 'string' ? raw.storyline.entryPoint : ''
+            const nodes = Array.isArray(raw.storyline.nodes) ? raw.storyline.nodes : []
+            let mappedEntry = ''
+            if (oldEntry === '__before_first__') mappedEntry = normalizeLifeSpan(raw.life_span).birthTime
+            else if (oldEntry === '__after_last__') mappedEntry = defaultCursorTime(normalizeLifeSpan(raw.life_span), buildNodesFromEvents(safeEvents))
+            else {
+              const ref = nodes.find((item: any) => item && (item.id === oldEntry || item.eventId === oldEntry))
+              if (ref) {
+                const hit = loadedLifeline.nodes.find((node) => node.sourceEventId === ref.eventId || node.title === (ref.label || ''))
+                mappedEntry = hit?.eventTime || ref.timeLabel || ''
+              }
+            }
+            if (mappedEntry) setLifelineData((prev) => ({ ...prev, entryTime: mappedEntry }))
           }
         }
 
@@ -452,8 +472,10 @@ useEffect(() => {
   const [growthEvents, setGrowthEvents] = useState<string[]>([])
   const seedLayerRef = useRef<CharacterLayer | null>(null)
   const runtimeLayerRef = useRef<CharacterLayer | null>(null)
-  // 故事线组织信息：节点引用与「进入模拟的位置」。底层事件仍存于 life_history，二者分开存储。
-  const [storylineData, setStorylineData] = useState<StorylineData>(emptyStoryline)
+  // 人物生命线：完整生命范围（life_span）与故事线组织信息（lifeline）。
+  // lifeline 的节点承载全部生命经历；事件镜像（life_history.events）仅在保存时由节点派生，保持旧读取方兼容。
+  const [lifeSpanData, setLifeSpanData] = useState<LifeSpan>(emptyLifeSpan)
+  const [lifelineData, setLifelineData] = useState<LifelineData>(emptyLifeline)
     // ✅ 新增：用于拉取 05 的全局事件，并在弹窗中展示
   const [globalEvents, setGlobalEvents] = useState<any[]>([]);
   const [isEventImportModalOpen, setIsEventImportModalOpen] = useState(false);
@@ -479,31 +501,27 @@ useEffect(() => {
       alert("拉取失败：" + err.message);
     }
   };
-  // 选中全局事件后，一键导入到人物履历中
+  // 选中全局事件后，一键导入到生命线（作为故事节点）
   const handleImportGlobalEvent = (gEvent: any) => {
     alert("正在导入事件：" + gEvent.name);
     // 检查是否已经导入过（防止重复）
-    const isExist = historyData.events.some(e => e.source_event_id === gEvent.id);
-    if (isExist) return alert("该事件已存在于人物履历中");
+    const isExist = lifelineData.nodes.some(node => node.sourceEventId === gEvent.id);
+    if (isExist) return alert("该事件已存在于人物生命线中");
 
-        // 创建一条新的个人履历，基础信息从全局事件拿
-    const newEvent = {
-      ...createEvent(), // 用你原本的 createEvent() 初始化所有空白字段
-      id: crypto.randomUUID(),
-      name: gEvent.name,
-      startTime: gEvent.story_time || '',
-      facts: gEvent.description || '', // 客观事实
-      domain: gEvent.domain || [],
-      polarity: gEvent.polarity,
-      intensity: gEvent.intensity,
+    // 从全局事件创建一条生命线节点，基础信息来自世界事件库。
+    const newNode = createNode({
+      title: gEvent.name,
+      eventTime: gEvent.story_time || '',
+      eventDescription: gEvent.description || '',
+      domain: Array.isArray(gEvent.domain) ? gEvent.domain : [],
+      polarity: gEvent.polarity || '',
+      intensity: gEvent.intensity || '',
       location: gEvent.location_id || '',
-      source_event_id: gEvent.id // ✅ 核心：记录它关联了哪个全局事件！
-    };
+      sourceEventId: gEvent.id,
+      source: 'import',
+    });
 
-    setHistoryData(prev => ({
-      ...prev,
-      events: [...prev.events, newEvent]
-    }));
+    setLifelineData(prev => ({ ...prev, nodes: [...prev.nodes, newNode] }));
     setIsEventImportModalOpen(false);
   };
   // ✅ 01 基础档案（必须放在函数体内的最上面）
@@ -693,7 +711,7 @@ useEffect(() => {
   const [openTimeConditionSection, setOpenTimeConditionSection] = useState(false)
   // 04 C 品格倾向与行为弱点卡片折叠状态
   const [openQualitiesSection, setOpenQualitiesSection] = useState(false)
-  // 05/06/07 已合并为「人物故事线」，折叠状态由 CharacterStorylineProfile 内部管理。
+  // 05/06/07 已合并为「人物故事线」，完整生命线折叠状态由 CharacterLifelineProfile 内部管理。
     // ================= 05 生命经历与历史沉积 =================
 
   const createEvent = () => ({
@@ -812,122 +830,189 @@ useEffect(() => {
     }
   })
 
-  const updateHistoryEvent = (eventId: string, field: string, value: any) => {
-    setHistoryData(prev => ({
+  // ================= 人物生命线节点 CRUD（新模型为唯一编辑源） =================
+
+  /** 创建一条新的空节点；默认时间取当前指针位置。 */
+  const createNode = (overrides: Record<string, any> = {}): TimelineNode => ({
+    id: crypto.randomUUID(),
+    title: '',
+    eventTime: lifelineData.entryTime || defaultCursorTime(lifeSpanData, lifelineData.nodes),
+    eventEndTime: '',
+    timeUncertain: false,
+    eventCategory: '',
+    eventDescription: '',
+    domain: [],
+    polarity: '',
+    intensity: '',
+    location: '',
+    age: '',
+    lifeStage: '',
+    relatedCharacters: '',
+    knowledgeAtTheTime: '',
+    subjectiveUnderstanding: '',
+    subjectiveExperience: '',
+    laterUnderstanding: '',
+    cognitionCustom: '',
+    directResult: '',
+    lifeImpact: '',
+    relationshipImpact: '',
+    beliefImpact: '',
+    longTermImpact: '',
+    followUpEvents: '',
+    resultCustom: '',
+    stateChanges: [],
+    source: 'manual',
+    sourceEventId: '',
+    relatedNodeIds: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  })
+
+  const updateNodeField = (nodeId: string, field: string, value: any) => {
+    setLifelineData(prev => ({
       ...prev,
-      events: prev.events.map(event =>
-        event.id === eventId ? { ...event, [field]: value } : event
-      )
+      // 节点改动后清空已缓存快照：快照只是缓存，后续重新生成。
+      snapshots: {},
+      nodes: prev.nodes.map(node => node.id === nodeId ? { ...node, [field]: value, updatedAt: new Date().toISOString() } : node),
     }))
   }
 
-  const addHistoryEvent = () => {
-    setHistoryData(prev => ({
-      ...prev,
-      events: [...prev.events, createEvent()]
-    }))
+  const addNode = () => {
+    setLifelineData(prev => ({ ...prev, snapshots: {}, nodes: [...prev.nodes, createNode()] }))
   }
 
-  const removeHistoryEvent = (eventId: string) => {
-    setHistoryData(prev => ({
-      ...prev,
-      events: prev.events.filter(event => event.id !== eventId)
-    }))
+  const removeNode = (nodeId: string) => {
+    setLifelineData(prev => ({ ...prev, snapshots: {}, nodes: prev.nodes.filter(node => node.id !== nodeId) }))
   }
 
-  const updateDeposit = (field: string, value: any) => {
-    setHistoryData(prev => ({
-      ...prev,
-      deposits: { ...prev.deposits, [field]: value }
-    }))
+  const copyNode = (nodeId: string) => {
+    setLifelineData(prev => {
+      const index = prev.nodes.findIndex(node => node.id === nodeId)
+      if (index < 0) return prev
+      const source = prev.nodes[index]
+      const cloned = createNode({
+        ...source,
+        id: crypto.randomUUID(),
+        title: `${source.title || '未命名事件'}（副本）`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+      const next = [...prev.nodes]
+      next.splice(index + 1, 0, cloned)
+      return { ...prev, snapshots: {}, nodes: next }
+    })
   }
 
-  const addTrajectory = () => {
-    setHistoryData(prev => ({
-      ...prev,
-      deposits: {
-        ...prev.deposits,
-        trajectory: [
-          ...prev.deposits.trajectory,
-          {
-            id: crypto.randomUUID(),
-            period: '',
-            beforeState: '',
-            afterState: '',
-            relatedExperience: '',
-            behaviorChange: '',
-            engineChange: '',
-            stableParts: '',
-            selfUnderstanding: ''
-          }
-        ]
-      }
-    }))
+  const moveNode = (nodeId: string, direction: -1 | 1) => {
+    setLifelineData(prev => {
+      const index = prev.nodes.findIndex(node => node.id === nodeId)
+      const target = index + direction
+      if (index < 0 || target < 0 || target >= prev.nodes.length) return prev
+      const next = [...prev.nodes]
+      const [item] = next.splice(index, 1)
+      next.splice(target, 0, item)
+      return { ...prev, snapshots: {}, nodes: next }
+    })
   }
 
-  const updateTrajectory = (id: string, field: string, value: string) => {
-    setHistoryData(prev => ({
-      ...prev,
-      deposits: {
-        ...prev.deposits,
-        trajectory: prev.deposits.trajectory.map(item =>
-          item.id === id ? { ...item, [field]: value } : item
-        )
-      }
-    }))
+  const updateLifeSpan = (patch: Partial<LifeSpan>) => {
+    setLifeSpanData(prev => ({ ...prev, ...patch }))
+    // 出生 / 死亡时间与阶段范围变化会改变年龄与时间键，清空旧快照。
+    setLifelineData(prev => (prev.snapshots && Object.keys(prev.snapshots).length > 0 ? { ...prev, snapshots: {} } : prev))
   }
 
-  const removeTrajectory = (id: string) => {
-    setHistoryData(prev => ({
-      ...prev,
-      deposits: {
-        ...prev.deposits,
-        trajectory: prev.deposits.trajectory.filter(item => item.id !== id)
-      }
-    }))
-  }
+  /** 新节点 → 旧事件镜像，供 biography / multipath 等旧读取方使用，保存时派生。 */
+  const nodeToLegacyEvent = (node: TimelineNode) => ({
+    id: node.id,
+    name: node.title,
+    startTime: node.eventTime,
+    endTime: node.eventEndTime,
+    age: node.age,
+    lifeStage: node.lifeStage,
+    location: node.location,
+    relatedPeople: node.relatedCharacters,
+    domain: node.domain,
+    polarity: node.polarity,
+    intensity: node.intensity,
+    facts: node.eventDescription,
+    cognition: node.subjectiveUnderstanding,
+    cognitionCustom: node.cognitionCustom,
+    attribution: [],
+    emotions: [],
+    directResult: node.directResult,
+    lifeImpact: node.lifeImpact,
+    relationshipImpact: node.relationshipImpact,
+    beliefImpact: node.beliefImpact,
+    longTermImpact: node.longTermImpact,
+    followUpEvents: node.followUpEvents,
+    resultCustom: node.resultCustom,
+    source: node.source,
+    source_event_id: node.sourceEventId,
+    createdAt: node.createdAt,
+    updatedAt: node.updatedAt,
+  })
 
-  const addCurrentInfluence = () => {
-    setHistoryData(prev => ({
-      ...prev,
-      deposits: {
-        ...prev.deposits,
-        currentInfluences: [
-          ...prev.deposits.currentInfluences,
-          {
-            id: crypto.randomUUID(),
-            domain: '',
-            sourceEvent: '',
-            currentManifestation: '',
-            isOngoing: '',
-            hasChanged: '',
-            currentView: ''
-          }
-        ]
-      }
-    }))
-  }
+  /** 旧事件字段值 → 新生命线节点（AI 提取 / 导入时使用，保证新模型为唯一编辑源）。 */
+  const legacyValuesToNode = (values: Record<string, any>, overrides: Record<string, any> = {}): TimelineNode => createNode({
+    title: values.name || values.title || '',
+    eventTime: values.startTime || values.eventTime || '',
+    eventEndTime: values.endTime || '',
+    timeUncertain: Boolean(values.timeUncertain),
+    eventCategory: values.eventCategory || '',
+    eventDescription: values.facts || values.eventDescription || '',
+    domain: Array.isArray(values.domain) ? values.domain : [],
+    polarity: values.polarity || '',
+    intensity: values.intensity || '',
+    location: values.location || '',
+    age: values.age || '',
+    lifeStage: values.lifeStage || '',
+    relatedCharacters: values.relatedPeople || values.relatedCharacters || '',
+    knowledgeAtTheTime: values.knowledgeAtTheTime || '',
+    subjectiveUnderstanding: values.cognition || values.subjectiveUnderstanding || '',
+    subjectiveExperience: values.subjectiveExperience || '',
+    laterUnderstanding: values.laterUnderstanding || '',
+    cognitionCustom: values.cognitionCustom || '',
+    directResult: values.directResult || '',
+    lifeImpact: values.lifeImpact || '',
+    relationshipImpact: values.relationshipImpact || '',
+    beliefImpact: values.beliefImpact || '',
+    longTermImpact: values.longTermImpact || '',
+    followUpEvents: values.followUpEvents || '',
+    resultCustom: values.resultCustom || '',
+    source: overrides.source || values.source || 'manual',
+    sourceEventId: overrides.sourceEventId || values.sourceEventId || values.source_event_id || '',
+    ...overrides,
+  })
 
-  const updateCurrentInfluence = (id: string, field: string, value: string) => {
-    setHistoryData(prev => ({
-      ...prev,
-      deposits: {
-        ...prev.deposits,
-        currentInfluences: prev.deposits.currentInfluences.map(item =>
-          item.id === id ? { ...item, [field]: value } : item
-        )
-      }
-    }))
-  }
+  // 种子基础底色：由稳定种子字段构造，作为任意时点状态还原的起点（未发生变化的字段从这里继承）。
+  const seedBase = buildSeedBase(
+    { ovtde: ovtdeData, dominance },
+    mechanismData,
+    sandboxData,
+    individualData,
+  )
 
-  const removeCurrentInfluence = (id: string) => {
-    setHistoryData(prev => ({
+  /** 从当前时间指针进入模拟：还原该时点状态并作为模拟起点快照缓存，再切换到运行态。 */
+  const handleEnterSimulation = () => {
+    const cursor = lifelineData.entryTime || defaultCursorTime(lifeSpanData, lifelineData.nodes)
+    if (!cursor) {
+      alert('请先在生命线上选择一个时点，再进入模拟。')
+      return
+    }
+    const snapshot = buildSnapshot({
+      lifeSpan: lifeSpanData,
+      cursorTime: cursor,
+      nodes: lifelineData.nodes,
+      seed: seedBase,
+    })
+    setLifelineData((prev) => ({
       ...prev,
-      deposits: {
-        ...prev.deposits,
-        currentInfluences: prev.deposits.currentInfluences.filter(item => item.id !== id)
-      }
+      entryTime: cursor,
+      // 快照只是缓存，真实数据源始终是节点与种子；修改历史节点后重新生成。
+      snapshots: { ...prev.snapshots, [String(snapshot.timeKey)]: snapshot },
     }))
+    switchStateLayer('runtime')
   }
 
 
@@ -977,72 +1062,15 @@ useEffect(() => {
     snapshotNotes: ''
   })
 
-  const updateInitial = (field: string, value: any) => {
-    setInitialData(prev => ({ ...prev, [field]: value }))
-  }
-
   // 当前人物的多个目标
   const [initialGoals, setInitialGoals] = useState<
     { id: string; name: string; priority: string; reason: string; expectedResult: string; currentAction: string; obstacles: string; custom: string }[]
   >([])
 
-  const addInitialGoal = () => {
-    setInitialGoals(prev => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        name: '',
-        priority: '',
-        reason: '',
-        expectedResult: '',
-        currentAction: '',
-        obstacles: '',
-        custom: ''
-      }
-    ])
-  }
-
-  const updateInitialGoal = (id: string, field: string, value: string) => {
-    setInitialGoals(prev => prev.map(item =>
-      item.id === id ? { ...item, [field]: value } : item
-    ))
-  }
-
-  const removeInitialGoal = (id: string) => {
-    setInitialGoals(prev => prev.filter(item => item.id !== id))
-  }
-
   // 当前资源
   const [initialResources, setInitialResources] = useState<
     { id: string; name: string; owned: string; external: string; limitation: string; scarcity: string; stability: string; impact: string; custom: string }[]
   >([])
-
-  const addInitialResource = () => {
-    setInitialResources(prev => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        name: '',
-        owned: '',
-        external: '',
-        limitation: '',
-        scarcity: '',
-        stability: '',
-        impact: '',
-        custom: ''
-      }
-    ])
-  }
-
-  const updateInitialResource = (id: string, field: string, value: string) => {
-    setInitialResources(prev => prev.map(item =>
-      item.id === id ? { ...item, [field]: value } : item
-    ))
-  }
-
-  const removeInitialResource = (id: string) => {
-    setInitialResources(prev => prev.filter(item => item.id !== id))
-  }
 
   const currentModule = CHARACTER_MODULES.find(item => item.id === activeModule)!
 
@@ -1098,7 +1126,13 @@ useEffect(() => {
         main_color: runtimeInfo.main_color,
         reason: growthReason.trim() || '作者校准当前运行态',
         source_event_ids: growthEvents,
-        life_history: historyData,
+        life_history: {
+          deposits: historyData.deposits,
+          // 事件镜像由生命线节点派生，保证运行态保存后生命线与事件镜像一致。
+          events: lifelineData.nodes.map((node) => nodeToLegacyEvent(node)),
+          life_span: normalizeLifeSpan(lifeSpanData),
+          lifeline: normalizeLifeline(lifelineData),
+        },
       })
       runtimeLayerRef.current = {
         engines: view.runtime.engines || {},
@@ -1139,24 +1173,26 @@ useEffect(() => {
     // 所属世界允许「独立存在 / 不绑定世界」，因此除人物名称外不强制选择世界。
 
     try {
-      // ✅ 1. 先找出那些在 03 里自建、还没同步到 05 的本地事件（未绑定世界时不做跨世界同步）
-      const localEvents = selectedWorldId ? historyData.events.filter((e: any) => !e.source_event_id) : [];
-      let updatedEvents = [...historyData.events];
+      // ✅ 1. 从生命线节点派生事件镜像，再找出尚未同步到 05 世界事件库的本地节点。
+      const mirroredEvents = lifelineData.nodes.map((node) => nodeToLegacyEvent(node));
+      const localNodes = selectedWorldId ? lifelineData.nodes.filter((node) => !node.sourceEventId) : [];
+      let updatedEvents = [...mirroredEvents];
+      const sourceEventIdByNodeId: Record<string, string> = {};
 
-      if (localEvents.length > 0) {
-        console.log(`发现 ${localEvents.length} 个未同步的本地事件，准备同步到 05 仓库...`);
+      if (localNodes.length > 0) {
+        console.log(`发现 ${localNodes.length} 个未同步的本地节点，准备同步到 05 仓库...`);
         
-        for (const le of localEvents) {
+        for (const node of localNodes) {
           // 构造全局事件数据
           const newGlobalEvent = {
             world_id: selectedWorldId,
-            name: le.name,
-            description: le.facts || '暂无描述',
-            story_time: le.startTime || '',
-            domain: le.domain || [],
-            polarity: le.polarity || '稳定',
-            intensity: le.intensity || '中',
-            location_id: le.location || '',
+            name: node.title,
+            description: node.eventDescription || '暂无描述',
+            story_time: node.eventTime || '',
+            domain: node.domain || [],
+            polarity: node.polarity || '稳定',
+            intensity: node.intensity || '中',
+            location_id: node.location || '',
             participants: characterId && characterId !== 'new' ? [characterId] : [],
             storyline: '副线', // 默认归类为副线
             scale: '微观' // 默认归类为微观
@@ -1171,15 +1207,20 @@ useEffect(() => {
 
           if (evRes.ok) {
             const createdEvent = await evRes.json();
-            // 把生成好的全局事件 ID 记下来，回填给 03 的这件事
-            updatedEvents = updatedEvents.map((e: any) => 
-              e.id === le.id ? { ...e, source_event_id: createdEvent.id } : e
+            // 把生成好的全局事件 ID 记下来，回填给该生命线节点
+            sourceEventIdByNodeId[node.id] = createdEvent.id;
+            updatedEvents = updatedEvents.map((e: any) =>
+              e.id === node.id ? { ...e, source_event_id: createdEvent.id } : e
             );
           }
         }
       }
 
       // ✅ 2. 同步完毕后，把带上了 source_event_id 的最新履历保存进人物档案
+      // 生命线节点是编辑的唯一真实源；事件镜像在保存时派生，保持旧读取方兼容。
+      const syncedNodes = lifelineData.nodes.map((node) =>
+        sourceEventIdByNodeId[node.id] ? { ...node, sourceEventId: sourceEventIdByNodeId[node.id] } : node
+      )
       const characterData = {
         world_id: selectedWorldId, 
         name: charData.name,
@@ -1188,11 +1229,17 @@ useEffect(() => {
         defense_mechanisms: normalizeMechanismData(mechanismData),
         reality_conditions: normalizeSandboxData(sandboxData),
         thought_imprints: individualData,
+        // 生命线节点是编辑的唯一真实源；事件镜像在保存时派生，保持旧读取方兼容。
         life_history: {
-          ...historyData,
-          events: updatedEvents, // 使用同步后的数据
-          // 故事线组织信息（节点引用 + 进入模拟的位置）随节点状态一同存储，不新增表字段。
-          storyline: normalizeStoryline(storylineData),
+          // 历史沉积字段保留，作为派生依据的原始记录。
+          deposits: historyData.deposits,
+          events: updatedEvents, // 使用同步后的镜像数据
+          // 完整生命范围与生命线组织信息（节点 + 时间指针）随同一 JSON 列存储，不新增表字段。
+          life_span: normalizeLifeSpan(lifeSpanData),
+          lifeline: {
+            ...normalizeLifeline(lifelineData),
+            nodes: syncedNodes,
+          },
         },
         initial_state: {
           initialData,
@@ -1536,13 +1583,13 @@ useEffect(() => {
   useArrayExtractFill(
     'history',
     (formKey) => formKey.startsWith('events.'),
-    (values) => ({ ...createEvent(), ...values }),
+    (values) => legacyValuesToNode(values),
     (item) => {
-      setHistoryData((prev) => {
+      setLifelineData((prev) => {
         const sig = JSON.stringify(Object.entries(item).filter(([, v]) => !isEmptyValue(v)))
-        const exists = prev.events.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
+        const exists = prev.nodes.some((g: any) => JSON.stringify(Object.entries(g).filter(([, v]) => !isEmptyValue(v))) === sig)
         if (exists) return prev
-        return { ...prev, events: [...prev.events, item as any] }
+        return { ...prev, nodes: [...prev.nodes, item as any] }
       })
     },
     arrayAppliedVersions.events,
@@ -1938,48 +1985,27 @@ return (
                         description={fillDescription}
                         onDescriptionChange={setFillDescription}
                       />
-                      <CharacterStorylineProfile
-                        events={historyData.events}
-                        deposits={historyData.deposits}
-                        storyline={storylineData}
-                        onEntryPointChange={(entryPoint) => setStorylineData((prev) => ({ ...prev, entryPoint }))}
-                        onEventFieldChange={updateHistoryEvent}
-                        onAddEvent={addHistoryEvent}
-                        onRemoveEvent={removeHistoryEvent}
-                        onOpenGlobalEvents={() => void loadGlobalEvents()}
-                        onDepositFieldChange={updateDeposit}
-                        onAddTrajectory={addTrajectory}
-                        onUpdateTrajectory={updateTrajectory}
-                        onRemoveTrajectory={removeTrajectory}
-                        onAddCurrentInfluence={addCurrentInfluence}
-                        onUpdateCurrentInfluence={updateCurrentInfluence}
-                        onRemoveCurrentInfluence={removeCurrentInfluence}
-                        initialData={initialData}
-                        initialGoals={initialGoals}
-                        initialResources={initialResources}
+                      <CharacterLifelineProfile
+                        lifeSpan={lifeSpanData}
+                        onLifeSpanChange={updateLifeSpan}
+                        lifeline={lifelineData}
+                        onEntryTimeChange={(entryTime) => setLifelineData((prev) => ({ ...prev, entryTime }))}
+                        onNodeFieldChange={updateNodeField}
+                        onAddNode={addNode}
+                        onRemoveNode={removeNode}
+                        onCopyNode={copyNode}
+                        onMoveNode={moveNode}
+                        onImportGlobalEvents={() => void loadGlobalEvents()}
                         relations={normalizeRelations(charData.relationships)}
-                        onInitialFieldChange={updateInitial}
-                        onAddInitialGoal={addInitialGoal}
-                        onUpdateInitialGoal={updateInitialGoal}
-                        onRemoveInitialGoal={removeInitialGoal}
-                        onAddInitialResource={addInitialResource}
-                        onUpdateInitialResource={updateInitialResource}
-                        onRemoveInitialResource={removeInitialResource}
-                        runtimeInfo={runtimeInfo}
-                        growthReason={growthReason}
-                        growthEvents={growthEvents}
-                        ovtdeData={ovtdeData}
-                        baselineEngines={seedLayerRef.current?.engines?.ovtde || {}}
-                        engineLabels={ENGINE_LABELS}
-                        stateLayer={stateLayer}
-                        onRuntimeFieldChange={(patch) => setRuntimeInfo((prev) => ({ ...prev, ...patch }))}
-                        onGrowthReasonChange={setGrowthReason}
-                        onGrowthEventsChange={setGrowthEvents}
-                        onRuntimeSave={handleRuntimeSave}
-                        onEnterRuntime={(moduleId) => {
-                          if (stateLayer !== 'runtime') switchStateLayer('runtime')
-                          setActiveModule(moduleId)
-                        }}
+                        seedPersonality={seedBase.personality}
+                        seedMotivation={seedBase.motivation}
+                        seedAbilities={seedBase.abilities}
+                        seedCognition={seedBase.cognition}
+                        seedGoals={seedBase.goals}
+                        seedSocialIdentity={seedBase.socialIdentity}
+                        seedResources={seedBase.resources}
+                        seedOther={seedBase.other}
+                        onEnterSimulation={handleEnterSimulation}
                         onNavigate={onNavigate}
                       />
                     </div>

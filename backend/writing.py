@@ -20,6 +20,7 @@ from ai_engine import ai_config_status, ai_error_message, get_client, get_model
 from common import fail, get_world, world_now
 from database import get_db
 import access
+from lifeline_util import empty_life_history
 from reference_guard import delete_entity
 import writing_context
 import writing_prompts
@@ -1092,7 +1093,7 @@ def approve_draft(draft_id: str, request: Request, payload: dict | None = None, 
             defense_mechanisms=None,
             reality_conditions=None,
             thought_imprints=None,
-            life_history={"events": [], "deposits": {}},
+            life_history=empty_life_history(),
             initial_state=None,
         )
         db.add(entity)

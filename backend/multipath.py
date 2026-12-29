@@ -24,6 +24,7 @@ from ai_engine import run_branch_simulation, run_direction_suggestions
 from common import fail, get_or_404, parse_datetime, utcnow
 from database import get_db
 import access
+from lifeline_util import append_lifeline_node
 from axis_objects import effective_objects, aggregate_axis
 
 router = APIRouter()
@@ -845,31 +846,21 @@ def _append_actions(snapshot: dict, actions: list, event: models.Event, deposits
         if not char:
             continue
         history = char.get("life_history")
-        if isinstance(history, list):
-            history = {"events": history, "deposits": {}}
-        if not isinstance(history, dict):
-            history = {"events": [], "deposits": {}}
-        events_list = history.get("events")
-        if not isinstance(events_list, list):
-            events_list = []
-        events_list.append(
-            {
-                "id": str(uuid.uuid4()),
-                "name": f"分支推演：{event.name}",
-                "startTime": event.story_time or "未知时间",
-                "facts": f"当时我采取了行动：{action.get('action') or ''}",
-                "cognition": action.get("cognition_reason") or "由分支推演生成。",
-                "lifeImpact": f"事件结果：{action.get('status') or '无具体结果'}",
-                "domain": event.domain or [],
-                "polarity": event.polarity,
-                "intensity": event.intensity,
-                "engine": action.get("engine"),
-                "engine_label": action.get("engine_label"),
-                "source": "branch_simulation",
-                "distortion_meta": {"source": "branch_simulation", "branch_only": True},
-            }
-        )
-        history["events"] = events_list
+        history = append_lifeline_node(history or {}, {
+            "id": str(uuid.uuid4()),
+            "title": f"分支推演：{event.name}",
+            "eventTime": event.story_time or "未知时间",
+            "eventDescription": f"当时我采取了行动：{action.get('action') or ''}",
+            "subjectiveUnderstanding": action.get("cognition_reason") or "由分支推演生成。",
+            "lifeImpact": f"事件结果：{action.get('status') or '无具体结果'}",
+            "domain": event.domain or [],
+            "polarity": event.polarity,
+            "intensity": event.intensity,
+            "source": "branch_simulation",
+            "relatedNodeIds": [],
+            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "updatedAt": datetime.now(timezone.utc).isoformat(),
+        })
         char["life_history"] = history
         applied += 1
 

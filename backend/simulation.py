@@ -5,6 +5,7 @@ from datetime import datetime
 import models
 from database import get_db
 import access
+from lifeline_util import append_lifeline_node
 from ai_engine import run_simulation
 from sqlalchemy.orm.attributes import flag_modified # ✅ 核心：强制更新 JSON 字段
 
@@ -144,29 +145,28 @@ def simulate_event(payload: dict, request: Request, db: Session = Depends(get_db
         ).first()
         
         if char:
-            print(f"✅ 找到人物 {char.name}，正在写入履历...")
-            history_data = char.life_history or {"events": [], "deposits": {}}
-            if isinstance(history_data, list):
-                history_data = {"events": history_data, "deposits": {}}
-                
-            events_list = history_data.get("events", [])
-            events_list.append({
+            print(f"✅ 找到人物 {char.name}，正在写入生命线...")
+            history_data = char.life_history or {}
+            # 模拟产生的新经历写入生命线节点，并同步事件镜像。
+            history_data = append_lifeline_node(history_data, {
                 "id": str(uuid.uuid4()),
-                "name": f"推演事件：{event.name}",
-                "startTime": event.story_time or "未知时间",
-                "facts": f"当时我采取了行动：{action_desc}",
-                "cognition": "由世界推演引擎生成。",
+                "title": f"推演事件：{event.name}",
+                "eventTime": event.story_time or "未知时间",
+                "eventDescription": f"当时我采取了行动：{action_desc}",
+                "subjectiveUnderstanding": "由世界推演引擎生成。",
                 "lifeImpact": f"事件结果：{act.get('status', '无具体结果')}",
                 "domain": event.domain or [],
                 "polarity": event.polarity,
-                "intensity": event.intensity
+                "intensity": event.intensity,
+                "source": "simulation",
+                "createdAt": datetime.utcnow().isoformat(),
+                "updatedAt": datetime.utcnow().isoformat(),
             })
-            history_data["events"] = events_list
             char.life_history = history_data
             
-            # ✅ 核心修复 2：强制 SQLAlchemy 更新 JSON 字段
+            # ✅ 强制 SQLAlchemy 更新 JSON 字段
             flag_modified(char, "life_history")
-            print(f"✅ 履历写入完成，当前该人物共有 {len(events_list)} 条经历。")
+            print(f"✅ 生命线写入完成，当前该人物共有 {len(history_data.get('lifeline', {}).get('nodes', []))} 条经历。")
         else:
             print(f"❌ 未找到名字为 {char_name} 的人物！")
 

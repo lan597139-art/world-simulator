@@ -93,6 +93,7 @@ MODULES = [
     "m081_world_character_references",
     "m082_story_pages",
     "m083_world_background_seed_cleanup",
+    "m084_character_lifeline",
 ]
 
 
