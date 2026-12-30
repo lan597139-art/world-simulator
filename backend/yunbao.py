@@ -355,8 +355,8 @@ def _seed_prompt(db: Session, row: models.PersonalPersona) -> str:
     engines = char.engines if isinstance(char.engines, dict) else {}
     defense = char.defense_mechanisms if isinstance(char.defense_mechanisms, dict) else {}
     reality = char.reality_conditions if isinstance(char.reality_conditions, dict) else {}
-    imprints = char.thought_imprints if isinstance(char.thought_imprints, list) else []
-    history = char.life_history if isinstance(char.life_history, list) else []
+    imprints = _list_field(char.thought_imprints, 'imprints')
+    history = _list_field(char.life_history, 'events')
     initial = char.initial_state if isinstance(char.initial_state, dict) else {}
     runtime = char.runtime_state if isinstance(char.runtime_state, dict) else {}
     lines = ["完整人物种子（云宝的真正底色，不是装饰性设定）："]
@@ -386,12 +386,22 @@ def _seed_prompt(db: Session, row: models.PersonalPersona) -> str:
     if reality:
         lines.append("现实承载条件：" + json_dumps_short(reality))
     if imprints:
-        lines.append("思想钢印：" + "；".join(str(item) for item in imprints[:20]))
+        imprint_bits = []
+        for item in imprints[:20]:
+            if isinstance(item, dict):
+                text = item.get('thoughts') or item.get('principles') or item.get('taboos') or item.get('level') or ''
+                if text:
+                    imprint_bits.append(str(text)[:120])
+            else:
+                imprint_bits.append(str(item)[:120])
+        lines.append("思想钢印：" + "；".join(imprint_bits))
     if history:
         rows = []
         for item in history[:20]:
             if isinstance(item, dict):
-                rows.append(" · ".join(str(item.get(key) or "") for key in ("date", "title", "content") if item.get(key)))
+                keys = ("date", "title", "content", "name", "facts", "cognition",
+                        "eventTime", "eventDescription", "subjectiveUnderstanding")
+                rows.append(" · ".join(str(item.get(key) or "") for key in keys if item.get(key)))
             else:
                 rows.append(str(item))
         lines.append("生命经历与历史沉积：" + "；".join(rows))
@@ -440,6 +450,17 @@ def _world_prompt(db: Session) -> str:
         ))
     lines.append("这些世界、人物、关系和经历都属于你本人；回答时要承认它们是你的人生与工作现场，不得把自己当作与它们无关的普通 AI。")
     return "\n".join(lines)
+
+
+def _list_field(value, key: str) -> list:
+    """兼容两种存储形态：旧的直接列表，或新的 `{key: [...]}` 字典。"""
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        inner = value.get(key)
+        if isinstance(inner, list):
+            return inner
+    return []
 
 
 def json_dumps_short(value) -> str:
