@@ -706,7 +706,7 @@ export default function SettingsPage({
 
           {section === 'about' && (
             <>
-              <Panel title={tr(lang, '关于世界模拟器', 'About World Simulator')} subtitle={tr(lang, '一个把世界、人物、叙事与云宝工作台放在同一处的本地创作系统。', 'A local creation system bringing worlds, characters, narrative and Yunbao together.')}>
+              <Panel title={tr(lang, '关于世界模拟器', 'About World Simulator')} subtitle={tr(lang, '一个把世界、人物、叙事与云宝 AI 放在同一处的本地创作系统。', 'A local creation system bringing worlds, characters, narrative and Yunbao AI together.')}>
                 <div className="settings-about-mark">W</div>
                 <div className="settings-kv-grid">
                   <div><span>{tr(lang, '产品版本', 'Product version')}</span><strong>{about?.version || '1.0.0'}</strong></div>
@@ -714,7 +714,7 @@ export default function SettingsPage({
                   <div><span>{tr(lang, '当前账号', 'Current account')}</span><strong>{data.profile.display_name} · {data.profile.is_owner ? tr(lang, '开发者', 'Owner') : tr(lang, '普通用户', 'Member')}</strong></div>
                   <div><span>{tr(lang, '数据位置', 'Data location')}</span><strong>{tr(lang, '本机 SQLite', 'Local SQLite')}</strong></div>
                 </div>
-                <p style={{ fontSize: 11, lineHeight: 1.9, color: 'var(--text-muted)', marginBottom: 0 }}>{lang === 'zh' ? (about?.description || '游戏、文学、日记与云宝工作台一体化的世界创作系统。') : 'A world creation system integrating games, literature, journals and Yunbao.'}</p>
+                <p style={{ fontSize: 11, lineHeight: 1.9, color: 'var(--text-muted)', marginBottom: 0 }}>{lang === 'zh' ? (about?.description || '游戏、文学、日记与云宝 AI 一体化的世界创作系统。') : 'A world creation system integrating games, literature, journals and Yunbao.'}</p>
               </Panel>
               <Panel title={tr(lang, '帮助与文档', 'Help & docs')} subtitle={tr(lang, '遇到权限、数据或 AI 接入问题时，先查看这些说明。', 'Start here for permission, data or AI access questions.')}>
                 <div className="settings-link-list">

@@ -119,9 +119,7 @@ def world_readable(world: models.World, user_id: str, db: Session | None = None)
         return True
     if world_role(world, user_id, db) != "none":
         return True
-    # 云宝工作台是开发者共享的全局人格工作区：普通用户可只读访问，
-    # 写入仍由 world_writable（owner / editor）限制。
-    return bool(world.is_product_workspace and world.product_scene == "yunbao")
+    return False
 
 
 def world_writable(world: models.World, user_id: str, db: Session | None = None) -> bool:
@@ -162,8 +160,6 @@ def accessible_world_ids(db: Session, request: Request) -> list[str]:
         or_(
             models.World.owner_id == user_id,
             models.World.is_official.is_(True),
-            (models.World.is_product_workspace.is_(True)
-             & (models.World.product_scene == "yunbao")),
             (models.World.owner_id.is_(None) & (user_id == "local")),
             models.World.id.in_(
                 db.query(models.WorldCollaborator.world_id).filter(

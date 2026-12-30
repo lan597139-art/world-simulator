@@ -36,7 +36,7 @@ function collectTabs(product: ProductKey, productConfig: ProductConfig, lang: La
       if (creationProduct && !workSelected && WORK_GATED_MODULES.has(item.module)) continue
       // 世界种子编辑是世界层操作；作品内不重复出现该入口，避免与世界库入口叠加。
       if (workSelected && item.page === 'world-building') continue
-      const page = item.page === 'overview' || (product === 'yunbao' && item.page === 'yunbao') ? 'workspace-home' : item.page
+      const page = item.page === 'overview' ? 'workspace-home' : item.page
       if (page === 'workspace-home' || HIDDEN_PAGES.has(page)) continue
       if (primaryNav.some((row) => row.page === page)) continue
       const fallback = cleanLabel(item.label)

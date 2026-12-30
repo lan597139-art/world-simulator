@@ -85,19 +85,6 @@ function withAuthHeader(url: string, init?: RequestInit): RequestInit | undefine
   }
 }
 
-function withYunbaoHeader(url: string, init?: RequestInit): RequestInit | undefined {
-  try {
-    if (sessionStorage.getItem('ws.yunbaoWorkspace') !== '1') return init
-    const path = new URL(url, window.location.origin).pathname
-    if (!path.startsWith('/api/')) return init
-    const headers = new Headers(init?.headers)
-    headers.set('X-Yunbao-Workspace', '1')
-    return { ...init, headers }
-  } catch {
-    return init
-  }
-}
-
 function withLanguageHeader(url: string, init?: RequestInit): RequestInit | undefined {
   try {
     const path = new URL(url, window.location.origin).pathname
@@ -111,7 +98,7 @@ function withLanguageHeader(url: string, init?: RequestInit): RequestInit | unde
 }
 
 function withRequestHeaders(url: string, init?: RequestInit): RequestInit | undefined {
-  return withLanguageHeader(url, withAuthHeader(url, withYunbaoHeader(url, withAiHeaders(url, init))))
+  return withLanguageHeader(url, withAuthHeader(url, withAiHeaders(url, init)))
 }
 
 export function installApiOriginBridge() {

@@ -5,13 +5,13 @@
  * 不再在本文件硬编码——侧边栏与面包屑消费同一份定义，避免双轨漂移。
  *
  * 结构：创作与体验（创作中心 / 探索 / 广场）/ 创作管理 / 账户服务，
- * 底部固定工具入口：云宝工作台（开发者）、设置、语言切换。
+ * 底部固定工具入口：设置、语言切换。
  * 「个人中心」已按信息架构规划移入侧栏个人入口，不再占业务区域。
  *
  * 平铺导航：取消分组上下级选择，创作管理、账户服务等全部条目平铺展示，
  * 与面包屑共用同一 GLOBAL_NAV 定义，避免双轨漂移。
  */
-import { ChevronLeft, Cloud, Palette, PanelLeftClose } from 'lucide-react'
+import { ChevronLeft, Palette, PanelLeftClose } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { GLOBAL_NAV, TOOL_NAV } from '../../navigation/globalNav'
@@ -87,8 +87,6 @@ export default function CreationCenterSidebar({
 
   // 平铺导航：取消分组上下级选择，全部条目平铺展示。
   const toolItems: Array<{ key: PageKey; label: string; icon: LucideIcon | null }> = [
-    // 云宝工作台对普通用户开放只读访问，导航中始终可见。
-    ...([{ key: 'yunbao' as PageKey, label: lang === 'zh' ? '云宝工作台' : 'Yunbao Workspace', icon: Cloud }]),
     ...TOOL_NAV.map((item) => ({ key: item.key, label: lang === 'zh' ? item.label.zh : item.label.en, icon: item.icon })),
   ]
 
@@ -169,13 +167,11 @@ export default function CreationCenterSidebar({
         </div>
         <div className="cc-nav-group">
           {toolItems.map((item) => {
-            const isYunbao = item.key === 'yunbao'
             const Icon = item.icon
             return renderNavItem(
               item.key,
               item.label,
               Icon ? <Icon className="cc-nav-icon" aria-hidden="true" strokeWidth={1.6} /> : null,
-              isYunbao ? <small>{lang === 'zh' ? '开发者' : 'Dev'}</small> : undefined,
             )
           })}
           <button

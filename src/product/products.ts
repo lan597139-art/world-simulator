@@ -1,13 +1,12 @@
 import type { ProductConfig, ProductKey, ProductMatrix } from './types'
 
-export const PRODUCT_KEYS: ProductKey[] = ['game', 'literature', 'companion', 'diary', 'yunbao']
+export const PRODUCT_KEYS: ProductKey[] = ['game', 'literature', 'companion', 'diary']
 
 export const PRODUCT_LABELS: Record<ProductKey, string> = {
   game: '游戏创作',
   literature: '文学创作',
   companion: '虚拟角色',
   diary: '日记与传记',
-  yunbao: '云宝工作台',
 }
 
 export const PRODUCT_SHORT: Record<ProductKey, string> = {
@@ -15,7 +14,6 @@ export const PRODUCT_SHORT: Record<ProductKey, string> = {
   literature: '文学',
   companion: '角色',
   diary: '日记',
-  yunbao: '云宝',
 }
 
 export const PRODUCT_ICONS: Record<ProductKey, string> = {
@@ -23,7 +21,6 @@ export const PRODUCT_ICONS: Record<ProductKey, string> = {
   literature: '📖',
   companion: '💬',
   diary: '📔',
-  yunbao: '☁',
 }
 
 export const PRODUCT_DESCRIPTIONS: Record<ProductKey, string> = {
@@ -31,7 +28,6 @@ export const PRODUCT_DESCRIPTIONS: Record<ProductKey, string> = {
   literature: '人物关系、事件、故事线、平行空间与写作。',
   companion: '私人角色、长期记忆、私聊与群聊。',
   diary: '独立日记、人生经历、来源标签与传记。',
-  yunbao: '云宝的完整专业工作台：游戏、文学、日记与传记的全部能力。',
 }
 
 const nav = (title: string, items: [string, string][]) => ({
@@ -71,31 +67,10 @@ const MODULE_LABELS: Record<string, string> = {
 }
 
 /**
- * 云宝工作台导航的唯一分组定义。
- * 分组与顺序同时用于产品配置、总览卡片和分组上方导航，避免多处漂移。
+ * 云宝人物种子等云宝专属页面保留在底层能力中，由悬浮球等入口直达，
+ * 不再作为独立产品工作台的导航分组。
  */
-export const YUNBAO_WORKSPACE_NAV_GROUPS = [
-  nav('世界与设定', [
-    ['world-building', '世界建设配置'],
-    ['world-structure', '世界结构'],
-    ['world-data', '世界设定'],
-  ]),
-  nav('人物与关系', [
-    ['character-management', '人物管理'],
-    ['relationships', '关系与组织'],
-    ['chat', 'AI 角色聊天'],
-  ]),
-  nav('历程与记录', [
-    ['events', '事件管理'],
-    ['timeline', '时间线'],
-    ['diary', '日记与传记'],
-  ]),
-  nav('人格与记忆', [
-    ['personas', '云宝人格编辑器'],
-    ['yunbao-seed', '人物种子编辑器'],
-    ['memories', '记忆管理'],
-  ]),
-]
+const YUNBAO_GLOBAL_PAGES = new Set<string>(['personas', 'yunbao-seed', 'memories'])
 
 function config(
   key: ProductKey,
@@ -111,9 +86,9 @@ function config(
     short: PRODUCT_SHORT[key],
     icon: PRODUCT_ICONS[key],
     description: PRODUCT_DESCRIPTIONS[key],
-    home: key === 'game' ? 'world-management' : key === 'literature' ? 'world-management' : key === 'companion' ? 'character-management' : key === 'yunbao' ? 'yunbao' : 'diary',
-    auto_workspace: key === 'companion' || key === 'diary' || key === 'yunbao',
-    workspace_name: key === 'companion' ? '虚拟角色空间' : key === 'diary' ? '人生记录空间' : key === 'yunbao' ? '云宝领域' : null,
+    home: key === 'game' || key === 'literature' ? 'world-management' : key === 'companion' ? 'character-management' : 'diary',
+    auto_workspace: key === 'companion' || key === 'diary',
+    workspace_name: key === 'companion' ? '虚拟角色空间' : key === 'diary' ? '人生记录空间' : null,
     allowed_modules: allowed,
     nav_groups: navGroups,
     modes,
@@ -131,58 +106,7 @@ function config(
   }
 }
 
-/**
- * 云宝工作台导航白名单：只控制导航展示。
- * 底层页面与功能不删除；未展示的旧入口仍可按既有逻辑访问。
- */
-export const YUNBAO_VISIBLE_PAGES = new Set<string>([
-  'workspace-home',
-  'world-building',
-  'world-structure',
-  'world-data',
-  'character-management',
-  'relationships',
-  'chat',
-  'events',
-  'timeline',
-  'diary',
-  'personas',
-  'yunbao-seed',
-  'memories',
-])
-
-/** 云宝工作台明确要求隐藏且禁止直达的模块。 */
-export const YUNBAO_HIDDEN_PAGES = new Set<string>([
-  'world-management',
-  'simulation',
-  'storyline',
-  'writing',
-  'multipath',
-  'companion-runtime',
-  'information-sources',
-])
-
-export function navigationConfig(config: ProductConfig): ProductConfig {
-  if (config.key !== 'yunbao') return config
-  const navGroups = config.nav_groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => YUNBAO_VISIBLE_PAGES.has(item.page)),
-    }))
-    .filter((group) => group.items.length > 0)
-  return {
-    ...config,
-    nav_groups: navGroups,
-    permissions: {
-      ...config.permissions,
-      world_management: false,
-      storyline: false,
-      simulation: false,
-      writing: false,
-      information_sources: false,
-    },
-  }
-}
+export { YUNBAO_GLOBAL_PAGES }
 
 export const FALLBACK_PRODUCTS: ProductConfig[] = [
   config('game', [
@@ -296,12 +220,7 @@ export const FALLBACK_PRODUCTS: ProductConfig[] = [
     'character-management': 'light', events: 'life', timeline: 'life',
     simulation: 'hidden', writing: 'biography', chat: 'hidden', relationships: 'life',
     personas: 'hidden',
-  }),
-  config('yunbao', YUNBAO_WORKSPACE_NAV_GROUPS, {
-    'character-management': 'full', events: 'narrative', timeline: 'world',
-    simulation: 'full', writing: 'narrative', chat: 'npc', relationships: 'world',
-    personas: 'full',
-  }, ['yunbao', 'workspace-home']),
+  })
 ]
 
 export const FALLBACK_MATRIX: ProductMatrix = {
@@ -313,7 +232,7 @@ export const FALLBACK_MATRIX: ProductMatrix = {
 }
 
 export function normalizeProduct(value: string | null | undefined): ProductKey {
-  return value === 'literature' || value === 'companion' || value === 'diary' || value === 'yunbao' ? value : 'game'
+  return value === 'literature' || value === 'companion' || value === 'diary' ? value : 'game'
 }
 
 export function getStoredProduct(): ProductKey {

@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BookOpen,
   Clock3,
-  Cloud,
   Gamepad2,
   Heart,
   MessageCircle,
@@ -11,8 +10,6 @@ import {
   PenLine,
   Play,
   Quote,
-  ShieldCheck,
-  Sparkles,
 } from 'lucide-react'
 import { API_ORIGIN } from '../api/config'
 import * as journal from '../api/journal'
@@ -20,7 +17,6 @@ import * as infoSources from '../api/informationSources'
 import * as storylineApi from '../api/storyline'
 import * as writingApi from '../api/writing'
 import * as chatApi from '../api/chat'
-import { getYunbao, listYunbaoMemories, listYunbaoThreads, type YunbaoProfile } from '../api/yunbao'
 import type { ProductKey } from '../product/types'
 import '../styles/product-workspace.css'
 
@@ -120,9 +116,6 @@ export default function ProductWorkspaceHome({
   const [bios, setBios] = useState<journal.UserBiography[]>([])
   const [sources, setSources] = useState<infoSources.InformationSource[]>([])
   const [journalStats, setJournalStats] = useState<Record<string, number>>({})
-  const [yunbaoProfile, setYunbaoProfile] = useState<YunbaoProfile | null>(null)
-  const [yunbaoThreads, setYunbaoThreads] = useState<Array<{ id: string; title: string; message_count?: number; updated_at?: string }>>([])
-  const [yunbaoMemories, setYunbaoMemories] = useState<Array<{ id: string; content: string; importance?: number; kind?: string }>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -142,9 +135,6 @@ export default function ProductWorkspaceHome({
     setBios([])
     setSources([])
     setJournalStats({})
-    setYunbaoProfile(null)
-    setYunbaoThreads([])
-    setYunbaoMemories([])
 
     const run = async () => {
       try {
@@ -192,30 +182,6 @@ export default function ProductWorkspaceHome({
           setPeople(peopleRows)
           setBios(bioRows)
           setSources(sourceRows)
-        } else if (product === 'yunbao') {
-          const [profile, chars, evs, storyRows, overviewRows, peopleRows, bioRows, sourceRows, threadRows, memoryRows] = await Promise.all([
-            getYunbao(),
-            fetchJson<CharacterLite[]>('/characters').catch(() => []),
-            fetchJson<EventLite[]>('/events').catch(() => []),
-            writingApi.listStories().catch(() => []),
-            journal.getJournalOverview().catch(() => ({})),
-            journal.listJournalPeople().catch(() => []),
-            journal.listUserBiographies().catch(() => []),
-            infoSources.listInformationSources({ product: 'diary' }).catch(() => []),
-            listYunbaoThreads().catch(() => []),
-            listYunbaoMemories().catch(() => []),
-          ])
-          if (!alive) return
-          setYunbaoProfile(profile)
-          setCharacters(chars)
-          setEvents(evs)
-          setStories(storyRows)
-          setJournalStats(overviewRows)
-          setPeople(peopleRows)
-          setBios(bioRows)
-          setSources(sourceRows)
-          setYunbaoThreads(threadRows)
-          setYunbaoMemories(memoryRows)
         }
       } catch (err: any) {
         if (alive) setError(String(err?.message || err))
@@ -227,20 +193,18 @@ export default function ProductWorkspaceHome({
     return () => { alive = false }
   }, [product, activeWorldId])
 
-  if (loading && (product === 'companion' || product === 'diary' || product === 'yunbao')) {
+  if (loading && (product === 'companion' || product === 'diary')) {
     return <div className="pwh-page"><div className="pwh-loading">正在整理工作区数据…</div></div>
   }
 
   const shared = {
     product, lang, worlds, activeWorld, activeWorldId, displayWorldName, characters, events, stories,
     storyProjects, threads, activeThread, memories, entries, people, bios, sources, journalStats,
-    yunbaoProfile, yunbaoThreads, yunbaoMemories,
     error, onNavigate, onSwitchProduct, onEnterWorld, onNewWorld, onOpenWorldBuilding,
   }
   if (product === 'game') return <GameHome {...shared} />
   if (product === 'literature') return <LiteratureHome {...shared} />
   if (product === 'companion') return <CompanionHome {...shared} />
-  if (product === 'yunbao') return <YunbaoHome {...shared} />
   return <DiaryHome {...shared} />
 }
 
@@ -263,9 +227,6 @@ type HomeShared = {
   bios: journal.UserBiography[]
   sources: infoSources.InformationSource[]
   journalStats: Record<string, number>
-  yunbaoProfile: YunbaoProfile | null
-  yunbaoThreads: Array<{ id: string; title: string; message_count?: number; updated_at?: string }>
-  yunbaoMemories: Array<{ id: string; content: string; importance?: number; kind?: string }>
   error: string
   onNavigate: (page: string) => void
   onSwitchProduct: (product: ProductKey) => void
@@ -538,157 +499,6 @@ function CompanionHome({ lang, characters, threads, activeThread, memories, erro
             <ActionButton onClick={() => onNavigate('diary')}><NotebookPen size={13} />{lang === 'zh' ? '把对话存为日记' : 'Save to diary'}</ActionButton>
           </div>
         </aside>
-      </div>
-    </div>
-  )
-}
-
-function YunbaoHome({ lang, worlds, characters, events, stories, people, journalStats, yunbaoProfile, yunbaoThreads, yunbaoMemories, error, onNavigate, onSwitchProduct }: HomeShared) {
-  const profile = yunbaoProfile
-  const realWorlds = worlds.filter((world) => !world.is_product_workspace)
-  const gameWorlds = realWorlds.filter((world) => world.product_scene === 'game')
-  const literatureWorlds = realWorlds.filter((world) => world.product_scene === 'literature')
-  const gameWorldIds = new Set(gameWorlds.map((world) => world.id))
-  const literatureWorldIds = new Set(literatureWorlds.map((world) => world.id))
-  const gameEvents = events.filter((event) => gameWorldIds.has(event.world_id || ''))
-  const literatureEvents = events.filter((event) => literatureWorldIds.has(event.world_id || ''))
-  const recentWorlds = [...realWorlds].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 3)
-  const recentWorks = [...stories].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).slice(0, 4)
-  const traits = profile?.traits || []
-  const tools = profile?.tools || []
-  const growth = profile?.growth_experience || []
-  const canEdit = Boolean(profile?.can_edit)
-  const latestThread = yunbaoThreads[0]
-  const latestMemory = yunbaoMemories[0]
-
-  return (
-    <div className="pwh-page pwh-page--yunbao">
-      <div className="pwh-lead">
-        <div>
-          <h2>{lang === 'zh' ? '云宝总览' : 'Yunbao overview'}</h2>
-          <p>{lang === 'zh' ? '一个入口查看云宝的人格状态、跨产品资产与最近工作。人格、工作和记忆仍然彼此隔离。' : 'One place for Yunbao persona state, cross-product assets and recent work.'}</p>
-        </div>
-        <div className="pwh-pills">
-          <span className="pwh-pill"><i className="pwh-dot" />{lang === 'zh' ? '云宝领域已连接' : 'Yunbao space ready'}</span>
-          <span className="pwh-pill">{profile?.current_state?.label || profile?.active_state || (lang === 'zh' ? '状态读取中' : 'Loading state')}</span>
-        </div>
-      </div>
-      <ErrorLine error={error} />
-
-      <div className="yb-hero">
-        <article className="pwh-card yb-identity">
-          <div className="yb-avatar" aria-hidden="true"><Cloud size={30} strokeWidth={1.35} /></div>
-          <div className="yb-identity-copy">
-            <span className="pwh-kicker">YUNBAO / CORE PERSONA</span>
-            <h3>{profile?.name || (lang === 'zh' ? '云宝' : 'Yunbao')}</h3>
-            <p>{profile?.identity || (lang === 'zh' ? '云宝是独立于伴侣产品的全局人格与专业工作台。' : 'Yunbao is a global persona and professional workspace, separate from companion products.')}</p>
-            <div className="yb-badges">
-              <span className={`yb-badge${canEdit ? ' is-owner' : ''}`}>
-                {canEdit ? <Sparkles size={11} /> : <ShieldCheck size={11} />}
-                {profile ? (canEdit ? (lang === 'zh' ? '开发者 · 可编辑' : 'Owner · Editable') : (lang === 'zh' ? '访客 · 只读' : 'Guest · Read-only')) : (lang === 'zh' ? '权限读取中' : 'Loading access')}
-              </span>
-              <span className="yb-badge">{profile?.maturity || (lang === 'zh' ? '成熟度未设置' : 'Maturity unset')}</span>
-              <span className="yb-badge">{traits.length} {lang === 'zh' ? '项特质' : 'traits'}</span>
-            </div>
-            <div className="yb-profile-meta">
-              <span><strong>{tools.length}</strong>{lang === 'zh' ? '工具' : 'tools'}</span>
-              <span><strong>{yunbaoThreads.length}</strong>{lang === 'zh' ? '人格会话' : 'threads'}</span>
-              <span><strong>{yunbaoMemories.length}</strong>{lang === 'zh' ? '长期记忆' : 'memories'}</span>
-              <span><strong>{growth.length}</strong>{lang === 'zh' ? '成长记录' : 'growth'}</span>
-            </div>
-            <div className="pwh-actions">
-              <ActionButton primary onClick={() => onNavigate('personas')}><Sparkles size={14} />{lang === 'zh' ? '人格编辑器' : 'Persona editor'}</ActionButton>
-              <ActionButton onClick={() => onNavigate('yunbao-seed')}>{lang === 'zh' ? '人物种子' : 'Seed editor'}</ActionButton>
-              <ActionButton onClick={() => onNavigate('yunbao')}>{lang === 'zh' ? '云宝档案' : 'Yunbao profile'}</ActionButton>
-            </div>
-          </div>
-        </article>
-
-        <article className="pwh-card yb-overview">
-          <SectionHead title={lang === 'zh' ? '跨产品总览' : 'Cross-product overview'} aside={<span className="yb-scope">{lang === 'zh' ? '游戏 · 文学 · 日记' : 'Game · Literature · Diary'}</span>} />
-          <div className="yb-stats">
-            <div><strong>{realWorlds.length}</strong><span>{lang === 'zh' ? '世界' : 'worlds'}</span></div>
-            <div><strong>{characters.length}</strong><span>{lang === 'zh' ? '人物' : 'characters'}</span></div>
-            <div><strong>{stories.length}</strong><span>{lang === 'zh' ? '作品' : 'works'}</span></div>
-            <div><strong>{journalStats.entries ?? 0}</strong><span>{lang === 'zh' ? '日记' : 'entries'}</span></div>
-          </div>
-          <div className="yb-recent-worlds">
-            <span className="yb-subhead">{lang === 'zh' ? '最近世界' : 'Recent worlds'}</span>
-            {recentWorlds.length === 0 ? <div className="pwh-mini-empty">{lang === 'zh' ? '还没有世界。先从一个产品开始。' : 'No worlds yet.'}</div> : recentWorlds.map((world) => (
-              <button type="button" key={world.id} onClick={() => onEnterWorld(world.id)}>
-                <span className="yb-world-dot" />
-                <span><strong>{world.name}</strong><small>{world.product_scene === 'game' ? (lang === 'zh' ? '游戏世界' : 'Game') : world.product_scene === 'literature' ? (lang === 'zh' ? '文学世界' : 'Literature') : (lang === 'zh' ? '云宝世界' : 'Yunbao')}</small></span>
-                <ArrowRight size={11} />
-              </button>
-            ))}
-          </div>
-        </article>
-      </div>
-
-      {profile && !canEdit && (
-        <div className="yb-readonly">
-          <ShieldCheck size={14} />
-          <span>{lang === 'zh' ? '当前账号只能查看云宝工作台。所有写入、编辑与状态切换仅限开发者「兰哆哆」。' : 'This account has read-only access. All edits are reserved for the developer.'}</span>
-        </div>
-      )}
-
-      <div className="yb-cap-grid">
-        <button type="button" className="pwh-card yb-cap" onClick={() => onSwitchProduct('game')}>
-          <span className="yb-cap-icon"><Gamepad2 size={19} strokeWidth={1.5} /></span>
-          <span className="yb-cap-copy"><strong>{lang === 'zh' ? '游戏创作' : 'Game creation'}</strong><small>{gameWorlds.length} {lang === 'zh' ? '个世界' : 'worlds'} · {gameEvents.length} {lang === 'zh' ? '个事件' : 'events'}</small></span>
-          <ArrowRight size={13} />
-        </button>
-        <button type="button" className="pwh-card yb-cap" onClick={() => onSwitchProduct('literature')}>
-          <span className="yb-cap-icon"><BookOpen size={19} strokeWidth={1.5} /></span>
-          <span className="yb-cap-copy"><strong>{lang === 'zh' ? '文学创作' : 'Literature creation'}</strong><small>{literatureWorlds.length} {lang === 'zh' ? '个世界' : 'worlds'} · {literatureEvents.length} {lang === 'zh' ? '个事件' : 'events'}</small></span>
-          <ArrowRight size={13} />
-        </button>
-        <button type="button" className="pwh-card yb-cap" onClick={() => onSwitchProduct('diary')}>
-          <span className="yb-cap-icon"><NotebookPen size={19} strokeWidth={1.5} /></span>
-          <span className="yb-cap-copy"><strong>{lang === 'zh' ? '日记与传记' : 'Diary & biography'}</strong><small>{journalStats.entries ?? 0} {lang === 'zh' ? '篇日记' : 'entries'} · {people.length} {lang === 'zh' ? '位人物' : 'people'}</small></span>
-          <ArrowRight size={13} />
-        </button>
-      </div>
-
-      <div className="yb-lower">
-        <article className="pwh-card yb-works-card">
-          <SectionHead title={lang === 'zh' ? '最近作品' : 'Recent works'} aside={<button type="button" className="pwh-link" onClick={() => onNavigate('writing')}>{lang === 'zh' ? '写作工作台' : 'Writing'}<ArrowRight size={11} /></button>} />
-          {recentWorks.length === 0 ? <div className="pwh-mini-empty">{lang === 'zh' ? '还没有写作作品。' : 'No works yet.'}</div> : (
-            <div className="yb-work-list">
-              {recentWorks.map((work) => (
-                <button type="button" key={work.id} onClick={() => onNavigate('writing')}>
-                  <span className="yb-work-mark" />
-                  <span><strong>{work.title || (lang === 'zh' ? '无标题作品' : 'Untitled')}</strong><small>{work.word_count.toLocaleString()} {lang === 'zh' ? '字' : 'words'} · {shortDate(work.updated_at)}</small></span>
-                  <span className={`yb-work-status${work.status === 'published' ? ' is-live' : ''}`}>{work.status === 'published' ? (lang === 'zh' ? '已发布' : 'Live') : (lang === 'zh' ? '草稿' : 'Draft')}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </article>
-
-        <article className="pwh-card yb-persona-card">
-          <SectionHead title={lang === 'zh' ? '人格状态' : 'Persona state'} aside={<button type="button" className="pwh-link" onClick={() => onNavigate('personas')}>{lang === 'zh' ? '编辑' : 'Edit'}<ArrowRight size={11} /></button>} />
-          <div className="yb-state-block">
-            <span className="yb-state-name">{profile?.current_state?.label || profile?.active_state || (lang === 'zh' ? '未读取' : 'Unknown')}</span>
-            <p>{profile?.current_state?.description || (lang === 'zh' ? '人格状态决定云宝在对话与工作时的表达重心。' : 'State shapes how Yunbao speaks and works.')}</p>
-          </div>
-          <div className="yb-trait-list">
-            {traits.length === 0 ? <span className="pwh-mini-empty">{lang === 'zh' ? '尚未设置特质。' : 'No traits yet.'}</span> : traits.slice(0, 5).map((trait) => <span key={trait}>{trait}</span>)}
-          </div>
-          <div className="yb-card-foot"><span>{profile?.version_id ? (lang === 'zh' ? '人格版本已绑定' : 'Version bound') : (lang === 'zh' ? '人格版本未绑定' : 'No version')}</span><ActionButton onClick={() => onNavigate('yunbao-seed')}>{lang === 'zh' ? '查看种子' : 'Seed'}</ActionButton></div>
-        </article>
-
-        <article className="pwh-card yb-memory-card">
-          <SectionHead title={lang === 'zh' ? '对话与记忆' : 'Chats & memories'} aside={<button type="button" className="pwh-link" onClick={() => onNavigate('memories')}>{lang === 'zh' ? '全部记忆' : 'All'}<ArrowRight size={11} /></button>} />
-          <div className="yb-thread">
-            <MessageCircle size={14} />
-            <div><strong>{latestThread?.title || (lang === 'zh' ? '还没有云宝会话' : 'No Yunbao thread')}</strong><span>{latestThread ? `${latestThread.message_count || 0} ${lang === 'zh' ? '条消息' : 'messages'} · ${shortDate(latestThread.updated_at)}` : (lang === 'zh' ? '在云宝档案中开始对话' : 'Start from the profile')}</span></div>
-          </div>
-          <div className="yb-memory-quote">
-            {latestMemory ? <><Quote size={13} /><p>{latestMemory.content.slice(0, 110)}{latestMemory.content.length > 110 ? '…' : ''}</p></> : <p className="pwh-mini-empty">{lang === 'zh' ? '还没有长期记忆。' : 'No long-term memories yet.'}</p>}
-          </div>
-          <div className="yb-card-foot"><span>{yunbaoThreads.length} {lang === 'zh' ? '个会话' : 'threads'} · {yunbaoMemories.length} {lang === 'zh' ? '条记忆' : 'memories'}</span><ActionButton onClick={() => onNavigate('yunbao')}>{lang === 'zh' ? '进入云宝档案' : 'Open profile'}</ActionButton></div>
-        </article>
       </div>
     </div>
   )

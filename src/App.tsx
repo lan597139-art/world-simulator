@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Cloud, Menu, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import './App.css'
 import './styles/creation-center.css'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -19,14 +19,13 @@ import { useIsNarrow } from './hooks/useMediaQuery'
 import { buildBreadcrumb } from './navigation/navRegistry'
 import CreationCenterSidebar, { type HomeNavTarget } from './components/creation-center/CreationCenterSidebar'
 import CreationCenterTopbar from './components/creation-center/CreationCenterTopbar'
-import YunbaoGroupNav from './components/creation-center/YunbaoGroupNav'
 import ProductWorkspaceNav from './components/workspace/ProductWorkspaceNav'
 import type { WorkScene } from './api/creativeWorks'
 import { getSettings, updateSettings } from './api/settings'
 import { applyDocumentLanguage, hasStoredLanguage, loadLanguage, saveLanguage, type Lang } from './i18n'
 import { applyExperience } from './utils/experience'
 import { ensureProductWorkspace, fetchProductMatrix } from './api/productConfig'
-import { FALLBACK_MATRIX, getStoredProduct, navigationConfig, productByKey, storeProduct, YUNBAO_HIDDEN_PAGES } from './product/products'
+import { FALLBACK_MATRIX, getStoredProduct, productByKey, storeProduct, YUNBAO_GLOBAL_PAGES } from './product/products'
 import { localizedProduct, NAV_GROUP_EN, PAGE_LABELS_EN } from './product/labels'
 import type { ProductConfig, ProductKey, ProductMatrix } from './product/types'
 import type { CreationAssetKey, CreationScene, CreationToolKey } from './pages/CreationCenterPage'
@@ -71,7 +70,6 @@ const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const WorksPage = lazy(() => import('./pages/WorksPage'))
 const SpiritEconomyPage = lazy(() => import('./pages/SpiritEconomyPage'))
-const YunbaoOverviewPage = lazy(() => import('./components/creation-center/YunbaoOverviewPage'))
 
 import type { PageKey } from './navigation/types'
 export type { PageKey }
@@ -139,7 +137,6 @@ function pageLabel(key: PageKey, dict: Record<string, string>, lang: string): st
     settings: '设置中心',
     'community-social': '广场',
     'spirit-economy': '灵果资源',
-    yunbao: '云宝工作台',
     memories: '记忆管理',
     'companion-runtime': '人格运行',
     'information-sources': '信息来源管理',
@@ -155,7 +152,7 @@ const initialProduct = getStoredProduct()
 const hasWorkbenchLink = ['product', 'page', 'world'].some((key) => initialParams.has(key))
 const profilePathMatch = window.location.pathname.match(/^\/users\/([^/]+)\/?$/)
 const initialProfileUser = profilePathMatch ? decodeURIComponent(profilePathMatch[1]) : (initialParams.get('user') || '')
-const WORKSPACE_PRODUCTS: ProductKey[] = ['game', 'literature', 'companion', 'diary', 'yunbao']
+const WORKSPACE_PRODUCTS: ProductKey[] = ['game', 'literature', 'companion', 'diary']
 const CREATION_PRODUCTS: ProductKey[] = ['game', 'literature']
 const usesWorkspaceShell = (key: ProductKey) => WORKSPACE_PRODUCTS.includes(key)
 const creationLanding = (key: ProductKey): PageKey =>
@@ -171,7 +168,7 @@ const initialPage: PageKey = initialProfileUser
     : 'home'
 const WORLD_FREE_PAGES: PageKey[] = [
   'home', 'user-center', 'community', 'community-reader', 'community-social', 'settings', 'workspace-home', 'overview', 'world-management', 'world-building', 'diary',
-  'information-sources', 'personas', 'yunbao-seed', 'memories', 'companion-runtime', 'yunbao',
+  'information-sources', 'personas', 'yunbao-seed', 'memories', 'companion-runtime',
   'creator-assets', 'works', 'spirit-economy', 'user-profile',
 ]
 
@@ -198,11 +195,7 @@ export default function App() {
     !initialWorldId && !WORLD_FREE_PAGES.includes(initialPage) && !isGlobalPage(initialPage) ? fallbackHome : initialPage
   )
   const [product, setProduct] = useState<ProductKey>(initialProduct)
-  useEffect(() => {
-    if (product === 'yunbao') sessionStorage.setItem('ws.yunbaoWorkspace', '1')
-    else sessionStorage.removeItem('ws.yunbaoWorkspace')
-  }, [product])
-  
+
   useEffect(() => {
     if (activePage !== 'community-reader') return
     setReaderWorkId((prev) => prev || sessionStorage.getItem('ws.readerWork') || new URLSearchParams(window.location.search).get('work') || '')
@@ -211,7 +204,7 @@ export default function App() {
   const [productMatrix, setProductMatrix] = useState<ProductMatrix>(FALLBACK_MATRIX)
   const [productError, setProductError] = useState('')
   const productConfig = productByKey(productMatrix.products, product)
-  const navigationProductConfig = useMemo(() => navigationConfig(productConfig), [productConfig])
+  const navigationProductConfig = productConfig
   const [selectedWorldId, setSelectedWorldId] = useState<string | null>(null)
   const [creatingWorld, setCreatingWorld] = useState(false)
   const [prefillParentWorldId, setPrefillParentWorldId] = useState('')
@@ -249,8 +242,6 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1' } catch { return false }
   })
-  const [navAutoHidden, setNavAutoHidden] = useState(false)
-  const navHiddenRef = useRef(false)
   const autoCollapseRef = useRef(false)
   const restoreOnWideRef = useRef(false)
   const contentScrollRef = useRef<HTMLDivElement>(null)
@@ -314,43 +305,6 @@ export default function App() {
     return () => media.removeEventListener?.('change', apply)
   }, [])
 
-  useEffect(() => {
-    navHiddenRef.current = false
-    setNavAutoHidden(false)
-    if (isGlobalPage(activePage) || product !== 'yunbao') return
-    const el = contentScrollRef.current
-    if (!el) {
-      setNavAutoHidden(false)
-      return
-    }
-    let lastTop = el.scrollTop
-    let frame = 0
-    const applyHidden = (next: boolean) => {
-      if (navHiddenRef.current === next) return
-      navHiddenRef.current = next
-      setNavAutoHidden(next)
-    }
-    const onScroll = () => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        const top = el.scrollTop
-        const delta = top - lastTop
-        lastTop = top
-        if (top <= 24) {
-          applyHidden(false)
-          return
-        }
-        if (delta > 10 && top > 72) applyHidden(true)
-        else if (delta < -8) applyHidden(false)
-      })
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      el.removeEventListener('scroll', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [product, activePage])
 
   const activePageRef = useRef(activePage)
 
@@ -497,8 +451,6 @@ export default function App() {
     const next = productByKey(productMatrix.products, nextKey)
     setProductError('')
     storeProduct(nextKey)
-    if (nextKey === 'yunbao') sessionStorage.setItem('ws.yunbaoWorkspace', '1')
-    else sessionStorage.removeItem('ws.yunbaoWorkspace')
     setProduct(nextKey)
     setNavStack([])
     setCreatingWorld(false)
@@ -543,11 +495,8 @@ export default function App() {
 
   const openProductPage = (nextKey: ProductKey, page: PageKey) => {
     const next = productByKey(productMatrix.products, nextKey)
-    const nextNavigation = navigationConfig(next)
     setProductError('')
     storeProduct(nextKey)
-    if (nextKey === 'yunbao') sessionStorage.setItem('ws.yunbaoWorkspace', '1')
-    else sessionStorage.removeItem('ws.yunbaoWorkspace')
     setProduct(nextKey)
     setNavStack([])
     setCreatingWorld(false)
@@ -556,9 +505,8 @@ export default function App() {
     setWritingSeedEventIds([])
     const current = allWorldsList.find((item) => item.id === currentWorldId)
     if (currentWorldId && (!current || current.product_scene !== nextKey)) clearProductWorld()
-    const blocked = nextKey === 'yunbao' && YUNBAO_HIDDEN_PAGES.has(page)
     if (page === 'workspace-home' && usesWorkspaceShell(nextKey)) setActivePage(creationLanding(nextKey))
-    else if (!blocked && nextNavigation.allowed_modules.includes(page)) setActivePage(page)
+    else if (next.allowed_modules.includes(page)) setActivePage(page)
   }
 
   const handleHomeNav = (target: HomeNavTarget) => {
@@ -626,10 +574,6 @@ export default function App() {
       window.setTimeout(() => document.querySelector('.cc-page-scroll')?.scrollTo({ top: 0 }), 0)
       return
     }
-    if (target === 'yunbao') {
-      openYunbao()
-      return
-    }
     setNavStack([])
     setActivePage('home')
   }
@@ -674,12 +618,6 @@ export default function App() {
   const handleUserUpdated = (nextUser: AuthUser) => {
     setAuthUser(nextUser)
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(nextUser))
-  }
-
-  const openYunbao = () => {
-    setFocusCharacterId(null)
-    setFocusYunbao(false)
-    openProductPage('yunbao', 'workspace-home')
   }
 
   const openCenterChat = (worldId: string, characterId?: string) => {
@@ -730,12 +668,9 @@ export default function App() {
       if (product === 'game' || product === 'literature') { setActivePage('world-management'); return }
       return
     }
-    if (product === 'yunbao' && activePage === 'yunbao') {
-      setActivePage('workspace-home')
-      return
-    }
-    const hiddenByProduct = product === 'yunbao' && YUNBAO_HIDDEN_PAGES.has(activePage)
-    if (hiddenByProduct || !navigationProductConfig.allowed_modules.includes(activePage)) {
+    // 云宝人格 / 人物种子 / 记忆为全局页面，任何产品下都可直达。
+    const allowedByProduct = YUNBAO_GLOBAL_PAGES.has(activePage) || navigationProductConfig.allowed_modules.includes(activePage)
+    if (!allowedByProduct) {
       setActivePage(usesWorkspaceShell(product) ? creationLanding(product) : navigationProductConfig.home as PageKey)
       return
     }
@@ -925,7 +860,6 @@ export default function App() {
   const isWorks = activePage === 'works'
   const isGlobalShell = isHome || isUserCenter || isCommunity || isCommunitySocial || isSpirit || isSettings || isCreatorAssets || isWorks
   const isProductWorkspace = !isGlobalShell && usesWorkspaceShell(product)
-  const isYunbaoWorkspace = isProductWorkspace && product === 'yunbao'
 
   const crumbs = buildBreadcrumb({ page: activePage, product, productConfig, lang })
 
@@ -988,7 +922,7 @@ export default function App() {
         {isHome ? (
           <nav className="navigation" style={{ flex: 1, overflowY: 'auto', padding: '0 1rem' }}>
             <div style={{ fontSize: 10, letterSpacing: '0.12em', color: 'var(--sidebar-text-muted)', padding: '0 0.5rem 10px' }}>{lang === 'zh' ? '四大创作产品' : 'Four creation products'}</div>
-            {productMatrix.products.filter((item) => item.key !== 'yunbao').map((item) => (
+            {productMatrix.products.map((item) => (
               <button
                 key={item.key}
                 type="button"
@@ -1092,7 +1026,6 @@ export default function App() {
           className="sidebar-reveal-tab"
           onClick={() => {
             setSidebarCollapsed(false)
-            setNavAutoHidden(false)
           }}
           title={lang === 'zh' ? '展开侧边栏' : 'Expand sidebar'}
           aria-label={lang === 'zh' ? '展开侧边栏' : 'Expand sidebar'}
@@ -1111,39 +1044,7 @@ export default function App() {
       )}
 
       <main className={`main-area${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: 'transparent', overflow: 'hidden', }}>
-        {isYunbaoWorkspace && (
-          <>
-            <header className="yb-pinned-nav">
-              <nav className="yb-pinned-tabs" aria-label="云宝工作台置顶导航">
-                <button
-                  type="button"
-                  className={`yb-pinned-tab${activePage === 'workspace-home' ? ' is-active' : ''}`}
-                  onClick={() => navigate('workspace-home')}
-                >
-                  <Cloud size={14} strokeWidth={1.7} aria-hidden="true" />
-                  云宝领域
-                </button>
-                <button
-                  type="button"
-                  className={`yb-pinned-tab${activePage === 'personas' ? ' is-active' : ''}`}
-                  onClick={() => navigate('personas')}
-                >
-                  <Sparkles size={14} strokeWidth={1.7} aria-hidden="true" />
-                  人格编辑器
-                </button>
-              </nav>
-            </header>
-            <YunbaoGroupNav
-              lang={lang}
-              activePage={activePage}
-              hidden={navAutoHidden}
-              onNavigate={(page) => navigate(page as PageKey)}
-            />
-          </>
-        )}
-
-              {!isYunbaoWorkspace && (
-                (isProductWorkspace || isGlobalShell) ? (
+                {(isProductWorkspace || isGlobalShell) ? (
                     <CreationCenterTopbar
                       lang={lang}
                       page={isProductWorkspace ? 'workspace' : isUserCenter ? 'identity' : isCommunity ? 'community' : isCommunitySocial ? 'community-social' : isSpirit ? 'spirit-economy' : isCreatorAssets ? 'assets' : isWorks ? 'works' : 'home'}
@@ -1152,7 +1053,7 @@ export default function App() {
                       navOpen={sidebarDrawerOpen}
                       onNavigate={(page) => navigate(page as PageKey)}
                     >
-                      {isProductWorkspace && !isYunbaoWorkspace && (
+                      {isProductWorkspace && (
                         <ProductWorkspaceNav
                           lang={lang}
                           product={product}
@@ -1200,7 +1101,7 @@ export default function App() {
                     </div>
                   </header>
                 )
-              )}
+              }
 
         <div className="main-area-body">
           <div className="main-area-body-inner">
@@ -1214,11 +1115,6 @@ export default function App() {
                 ...(isGlobalShell || isProductWorkspace ? { padding: 0, maxWidth: 'none' } : {}),
               }}
             >
-          {!isGlobalShell && product === 'yunbao' && authUser && !authUser.is_owner && (
-            <div className="pw-access-note">
-              云宝工作台当前为只读访问。你可以查看世界、人物、日记与创作数据；所有编辑、删除与状态切换仅限开发者「兰哆哆」。
-            </div>
-          )}
           <ErrorBoundary key={`${product}:${activePage}:${currentWorldId}`} onReset={() => setActivePage(usesWorkspaceShell(product) ? creationLanding(product) : productConfig.home as PageKey)}>
           <Suspense fallback={<PageLoading label={lang === 'zh' ? '加载中…' : 'Loading…'} />}>
           {activePage === 'home' ? (
@@ -1278,13 +1174,11 @@ export default function App() {
               onOpenChat={openCenterChat}
               onOpenRelationships={() => openCenterGamePage('relationships')}
               onOpenEvents={() => openCenterGamePage('events')}
-              onOpenMemories={() => openProductPage('yunbao', 'memories')}
+              onOpenMemories={() => navigate('memories')}
               onOpenSimulation={() => openCenterGamePage('simulation')}
               onOpenReader={openReader}
             />
-          ) : activePage === 'workspace-home' && isYunbaoWorkspace ? (
-            <YunbaoOverviewPage onNavigate={(page) => navigate(page as PageKey)} />
-          ) : activePage === 'workspace-home' && (product === 'companion' || product === 'diary' || product === 'yunbao') ? (
+          ) : activePage === 'workspace-home' && (product === 'companion' || product === 'diary') ? (
             <ProductWorkspaceHome
               product={product}
               lang={lang}
@@ -1307,7 +1201,6 @@ export default function App() {
           ) : activePage === 'world-management' ? (
             <WorldsPage 
               lang={lang} dict={dict} product={product}
-              readOnly={product === 'yunbao' && !!authUser && !authUser.is_owner}
               currentWorldId={currentWorldId}
               onEnterWorld={handleEnterWorld}
               onOpenWorldBuilding={(id, parentId) => openWorldBuilding(id, parentId)}
@@ -1330,10 +1223,8 @@ export default function App() {
               productMode={productConfig.modes['character-management'] || 'full'}
               onBack={() => { setFocusCharacterId(null); setFocusYunbao(false); goBack(); }}
               onNavigate={(page) => navigate(page as PageKey)}
-              onOpenYunbaoEditor={() => openProductPage('yunbao', 'personas')}
+              onOpenYunbaoEditor={() => navigate('personas')}
               showYunbaoEntry={false}
-              hidePageHeader={product === 'yunbao'}
-              readOnly={product === 'yunbao' && !!authUser && !authUser.is_owner}
             />
                      ) : activePage === 'world-data' ? (
             <WorldDataPage worldId={currentWorldId} />
@@ -1390,7 +1281,7 @@ export default function App() {
           ) : activePage === 'memories' ? (
             <MemoryPage />
           ) : activePage === 'companion-runtime' ? (
-            <CompanionRuntimePage onOpenPersonas={openYunbao} />
+            <CompanionRuntimePage onOpenPersonas={() => navigate('personas')} />
           ) : activePage === 'information-sources' ? (
             <InformationSourcesPage worldId={currentWorldId} />
           ) : activePage === 'events' ? (
@@ -1444,7 +1335,7 @@ export default function App() {
         onClose={() => setAiAccessOpen(false)}
         onSaved={() => setHasPersonalAi(hasPersonalAiKey())}
       />
-      <AIAssistantPanel product={product} onNavigate={(page) => { if (page === 'personas') openYunbao(); else navigate(page as PageKey) }} onOpenYunbao={openYunbao} />
+      <AIAssistantPanel product={product} onNavigate={(page) => navigate(page as PageKey)} onOpenPersona={() => navigate('personas')} />
       
       <UnifiedDesignStudio
         lang={lang}

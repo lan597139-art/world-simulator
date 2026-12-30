@@ -46,7 +46,6 @@ const EXTRA_GROUP: Partial<Record<PageKey, { zh: string; en: string }>> = {
   'yunbao-seed': { zh: '人格与记忆', en: 'Persona & Memory' },
   'information-sources': { zh: '经历与来源', en: 'Experience & Sources' },
   'workspace-home': { zh: '工作区总览', en: 'Workspace Overview' },
-  yunbao: { zh: '云宝工作台', en: 'Yunbao Workspace' },
   'world-background': { zh: '背景', en: 'Background' },
   'world-map': { zh: '地图', en: 'Maps' },
   'world-works': { zh: '作品', en: 'Works' },

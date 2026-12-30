@@ -8,14 +8,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-PRODUCT_KEYS = ("game", "literature", "companion", "diary", "yunbao")
+PRODUCT_KEYS = ("game", "literature", "companion", "diary")
 
 PRODUCT_LABELS = {
     "game": "游戏创作",
     "literature": "文学创作",
     "companion": "虚拟角色",
     "diary": "日记与传记",
-    "yunbao": "云宝工作台",
 }
 
 PRODUCT_SHORT = {
@@ -23,7 +22,6 @@ PRODUCT_SHORT = {
     "literature": "文学",
     "companion": "角色",
     "diary": "日记",
-    "yunbao": "云宝",
 }
 
 PRODUCT_ICONS = {
@@ -31,7 +29,6 @@ PRODUCT_ICONS = {
     "literature": "📖",
     "companion": "💬",
     "diary": "📔",
-    "yunbao": "☁",
 }
 
 PRODUCT_DESCRIPTIONS = {
@@ -39,7 +36,6 @@ PRODUCT_DESCRIPTIONS = {
     "literature": "人物关系、事件、故事线、平行空间与写作。",
     "companion": "私人角色、长期记忆、私聊与群聊。",
     "diary": "独立日记、人生经历、来源标签与传记。",
-    "yunbao": "云宝的完整专业工作台：游戏、文学、日记与传记的全部能力。",
 }
 
 # 模块是底层能力的稳定标识；page 是前端现有页面键。
@@ -67,7 +63,6 @@ MODULES = {
     "time-machine": {"label": "时光机", "page": "time-machine", "description": "快照与回溯"},
     "archive": {"label": "归档库", "page": "archive", "description": "已归档内容"},
     "trash": {"label": "回收站", "page": "trash", "description": "可恢复的删除内容"},
-    "yunbao": {"label": "云宝工作台", "page": "yunbao", "description": "云宝的完整专业工作台"},
     "yunbao-seed": {"label": "云宝人物种子", "page": "yunbao-seed", "description": "人格动力、防御、承载条件、思想钢印、生命经历与运行态"},
     "personas": {"label": "云宝 · 个人 AI 人格", "page": "personas", "description": "唯一全局 AI 身份、三种常态、独立会话与记忆"},
     "memories": {"label": "记忆管理", "page": "memories", "description": "按人格隔离的长期记忆"},
@@ -118,30 +113,6 @@ MODES = {
         "relationships": "life",
         "personas": "hidden",
     },
-    "yunbao": {
-        "overview": "full",
-        "world-management": "full",
-        "world-building": "full",
-        "world-structure": "full",
-        "world-data": "full",
-        "character-management": "full",
-        "events": "narrative",
-        "timeline": "world",
-        "simulation": "full",
-        "storyline": "full",
-        "multipath": "full",
-        "writing": "narrative",
-        "chat": "npc",
-        "relationships": "world",
-        "personas": "full",
-        "yunbao-seed": "full",
-        "memories": "full",
-        "companion-runtime": "full",
-        "information-sources": "full",
-        "time-machine": "full",
-        "archive": "full",
-        "trash": "full",
-    },
 }
 
 
@@ -179,12 +150,6 @@ NAV_GROUPS = {
         _nav("经历与来源", ["relationships", "events", "timeline", "writing", "information-sources"]),
         _nav("数据安全", ["time-machine", "archive", "trash"]),
     ],
-    "yunbao": [
-        _nav("云宝的世界", ["yunbao", "overview", "world-management", "world-building", "world-structure", "world-data"]),
-        _nav("人物与关系", ["character-management", "relationships", "chat", "events"]),
-        _nav("创作与叙事", ["timeline", "simulation", "storyline", "writing", "multipath", "diary"]),
-        _nav("长期与安全", ["personas", "yunbao-seed", "memories", "companion-runtime", "information-sources", "time-machine", "archive", "trash"]),
-    ],
 }
 
 # 同一模块在不同产品导航中的业务化命名（底层能力不变）。
@@ -212,13 +177,6 @@ NAV_LABEL_OVERRIDES = {
         "timeline": "06 人生时间线",
         "writing": "08 传记写作",
     },
-    "yunbao": {
-        "personas": "云宝人格编辑器",
-        "yunbao-seed": "人物种子编辑器",
-        "yunbao": "云宝工作台",
-        "world-management": "世界库",
-        "character-management": "人物管理",
-    },
 }
 
 # 导航之外的合法子页面权限。
@@ -227,7 +185,6 @@ EXTRA_ALLOWED = {
     "literature": {"world-building", "multipath", "writing", "world-data", "chat"},
     "companion": {"personas", "memories", "companion-runtime"},
     "diary": set(),
-    "yunbao": {"yunbao"},
 }
 
 AUTO_WORKSPACE = {
@@ -235,13 +192,11 @@ AUTO_WORKSPACE = {
     "literature": False,
     "companion": True,
     "diary": True,
-    "yunbao": True,
 }
 
 WORKSPACE_NAME = {
     "companion": "虚拟角色空间",
     "diary": "人生记录空间",
-    "yunbao": "云宝领域",
 }
 
 HOME_PAGE = {
@@ -249,14 +204,13 @@ HOME_PAGE = {
     "literature": "world-management",
     "companion": "character-management",
     "diary": "diary",
-    "yunbao": "yunbao",
 }
 
 
 def normalize_product(product: Optional[str]) -> str:
     value = str(product or "game").strip().lower()
     if value not in PRODUCT_KEYS:
-        raise ValueError("product 只能是 game/literature/companion/diary/yunbao")
+        raise ValueError("product 只能是 game/literature/companion/diary")
     return value
 
 

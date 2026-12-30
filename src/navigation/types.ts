@@ -13,7 +13,6 @@ export type PageKey =
   | 'settings'
   | 'community-social'
   | 'spirit-economy'
-  | 'yunbao'
   | 'workspace-home'
   | 'overview'
   | 'world-management'

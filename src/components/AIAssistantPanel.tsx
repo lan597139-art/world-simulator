@@ -88,7 +88,7 @@ const PAGE_LABELS: Record<string, string> = {
   archive: '归档库',
   trash: '回收站',
   'time-machine': '时光机',
-  personas: '云宝工作台',
+  personas: '云宝人格',
   memories: '记忆管理',
   'companion-runtime': '人格运行',
   'information-sources': '信息来源管理',
@@ -247,11 +247,11 @@ function actionTone(type: string) {
 
 export default function AIAssistantPanel({
   onNavigate,
-  onOpenYunbao,
+  onOpenPersona,
   product = 'game',
 }: {
   onNavigate?: (page: string) => void
-  onOpenYunbao?: () => void
+  onOpenPersona?: () => void
   product?: string
 }) {
   const state = useSyncExternalStore(subscribeAssistant, getAssistantState, getAssistantState)
@@ -805,9 +805,9 @@ export default function AIAssistantPanel({
             </div>
             <button
               type="button"
-              onClick={() => { setOpen(false); onOpenYunbao?.() }}
-              title="在 03 人物管理中查看云宝人格"
-              style={{ border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-muted)', cursor: onOpenYunbao ? 'pointer' : 'default', fontSize: '10px', padding: '3px 6px', borderRadius: 6, whiteSpace: 'nowrap' }}
+              onClick={() => { setOpen(false); onOpenPersona?.() }}
+              title="查看云宝 AI 人格"
+              style={{ border: '1px solid var(--card-border)', background: 'transparent', color: 'var(--text-muted)', cursor: onOpenPersona ? 'pointer' : 'default', fontSize: '10px', padding: '3px 6px', borderRadius: 6, whiteSpace: 'nowrap' }}
             >
               查看 AI 人格
             </button>

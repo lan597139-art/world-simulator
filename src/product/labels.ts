@@ -12,7 +12,7 @@ export const PAGE_LABELS_EN: Partial<Record<PageKey, string>> = {
   writing: '08 Writing', 'time-machine': 'Time Machine',
   'creator-assets': 'Creator Assets', works: 'My Works', personas: 'Yunbao Personas',
   'yunbao-seed': 'Persona Seed Editor', settings: 'Settings Center',
-  'spirit-economy': 'Spirit Fruit', yunbao: 'Yunbao Workspace', memories: 'Memory',
+  'spirit-economy': 'Spirit Fruit', memories: 'Memory',
   'companion-runtime': 'Persona Runtime', 'information-sources': 'Information Sources',
   diary: 'Diary & Biography', 'workspace-home': 'Workspace Overview', multipath: 'Multipath Sandbox',
 }
@@ -22,7 +22,6 @@ export const PRODUCT_EN: Record<string, { label: string; short: string; descript
   literature: { label: 'Literature', short: 'Literature', description: 'Relationships, events, storylines, parallel worlds and writing.' },
   companion: { label: 'Virtual Companion', short: 'Companion', description: 'Private characters, long-term memory, private and group chat.' },
   diary: { label: 'Diary & Biography', short: 'Diary', description: 'Private journals, life events, source tags and biography.' },
-  yunbao: { label: 'Yunbao Workspace', short: 'Yunbao', description: 'The full professional workspace for games, literature, diary and biography.' },
 }
 
 export const NAV_GROUP_EN: Record<string, string> = {

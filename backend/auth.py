@@ -171,16 +171,6 @@ async def auth_middleware(request: Request, call_next):
             if request.headers.get("accept-language", "").lower().startswith("en"):
                 detail = english_detail(detail, 401)
             return JSONResponse(status_code=401, content={"detail": detail})
-        if (
-            request.headers.get("x-yunbao-workspace") == "1"
-            and request.method not in {"GET", "HEAD", "OPTIONS"}
-            and not user.is_owner
-            and not (request.method == "POST" and request.url.path == "/api/products/yunbao/workspace")
-        ):
-            detail = "云宝工作台仅开发者可编辑，当前账号为只读"
-            if request.headers.get("accept-language", "").lower().startswith("en"):
-                detail = "Yunbao Workspace is owner-editable; this account is read-only"
-            return JSONResponse(status_code=403, content={"detail": detail})
         request.state.user_id = user.id
         from sanctions import active_sanction
         ban = active_sanction(db, user.id, "ban")

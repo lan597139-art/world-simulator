@@ -78,19 +78,6 @@ def main_test():
     write = client.post(f"/api/worlds/{official_id}/maps", json={"name": "x"}, headers=headers)
     check("普通用户写官方世界被拒", write.status_code in (403, 404), write.status_code)
 
-    # 3) 云宝工作台对普通用户只读可达。
-    ws = client.get("/api/products/yunbao/workspace", headers=headers)
-    check("普通用户可取云宝工作空间", ws.status_code == 200 and ws.json().get("world"), ws.text[:300])
-    yunbao_world = ws.json()["world"]["id"]
-    yw = client.get(f"/api/worlds/{yunbao_world}", headers=headers)
-    check("普通用户可读云宝世界", yw.status_code == 200 and yw.json().get("product_scene") == "yunbao", yw.text[:300])
-    yunbao_works = client.get(f"/api/worlds/{yunbao_world}/works", headers=headers)
-    check("普通用户可读云宝世界作品", yunbao_works.status_code == 200, yunbao_works.text[:300])
-
-    # 4) 云宝工作台写入仍受限（普通用户不能修改云宝世界本体）。
-    yw_write = client.patch(f"/api/worlds/{yunbao_world}", json={"name": "改名字"}, headers=headers)
-    check("普通用户写云宝世界被拒", yw_write.status_code in (403, 404), yw_write.status_code)
-
     print(f"\n===== {passed} passed, {failed} failed")
     raise SystemExit(1 if failed else 0)
 

@@ -28,7 +28,7 @@ PAGES = {
     "home", "overview", "world-management", "world-building", "world-data", "world-structure",
     "character-management", "relationships", "events", "timeline", "simulation",
     "multipath", "writing", "archive", "trash", "time-machine", "chat", "personas",
-    "yunbao", "yunbao-seed", "memories", "companion-runtime", "information-sources", "diary", "storyline",
+    "yunbao-seed", "memories", "companion-runtime", "information-sources", "diary", "storyline",
 }
 
 PAGE_LABELS = {

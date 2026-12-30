@@ -147,9 +147,9 @@ export default function WorldsPage({
   }
 
   const sceneLabels: Record<string, string> = lang === 'zh'
-    ? { game: '游戏创作', literature: '文学创作', companion: 'AI 伴侣', diary: '日记与传记', yunbao: '云宝工作台' }
-    : { game: 'Game Creation', literature: 'Literature', companion: 'AI Companion', diary: 'Diary & Biography', yunbao: 'Yunbao Workspace' }
-  const filteredWorlds = worlds.filter((w) => (w.is_official || w.product_scene === product) && (product === 'yunbao' || !w.is_product_workspace))
+    ? { game: '游戏创作', literature: '文学创作', companion: 'AI 伴侣', diary: '日记与传记' }
+    : { game: 'Game Creation', literature: 'Literature', companion: 'AI Companion', diary: 'Diary & Biography' }
+  const filteredWorlds = worlds.filter((w) => (w.is_official || w.product_scene === product) && !w.is_product_workspace)
 
   // 平行世界关系（M072）：展示关系徽标与父世界名称。
   const worldNameById = new Map(worlds.map((w) => [w.id, w.name]))
