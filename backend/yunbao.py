@@ -368,7 +368,19 @@ def _seed_prompt(db: Session, row: models.PersonalPersona) -> str:
         if value:
             lines.append(f"{label}：{str(value)[:1200]}")
     if engines:
-        lines.append("人格动力引擎：" + "；".join(f"{key}={value}" for key, value in engines.items()))
+        ovtde = engines.get("ovtde") if isinstance(engines.get("ovtde"), dict) else engines
+        engine_bits = "；".join(
+            f"{key}={value.get('val')}" if isinstance(value, dict) else f"{key}={value}"
+            for key, value in ovtde.items()
+        )
+        dom = engines.get("dominance")
+        if isinstance(dom, dict):
+            dom_engines = dom.get("engines") or dom.get("mode")
+            if isinstance(dom_engines, list) and dom_engines:
+                engine_bits += "；主导=" + "/".join(str(item) for item in dom_engines)
+            elif dom_engines:
+                engine_bits += "；主导=" + str(dom_engines)
+        lines.append("人格动力引擎：" + engine_bits)
     if defense:
         lines.append("人格运行与防御机制：" + json_dumps_short(defense))
     if reality:
