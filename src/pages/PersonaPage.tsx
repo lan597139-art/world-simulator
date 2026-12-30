@@ -1,5 +1,5 @@
 import { YunbaoProfilePanel } from '../components/YunbaoProfile'
 
-export default function PersonaPage({ onOpenSeedEditor }: { onOpenSeedEditor?: () => void }) {
-  return <YunbaoProfilePanel embedded onOpenSeedEditor={onOpenSeedEditor} />
+export default function PersonaPage() {
+  return <YunbaoProfilePanel embedded />
 }

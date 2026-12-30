@@ -1277,7 +1277,7 @@ export default function App() {
           ) : activePage === 'yunbao-seed' ? (
             <YunbaoSeedPage onBack={() => setActivePage('personas')} />
           ) : activePage === 'personas' ? (
-            <PersonaPage onOpenSeedEditor={() => navigate('yunbao-seed')} />
+            <PersonaPage />
           ) : activePage === 'memories' ? (
             <MemoryPage />
           ) : activePage === 'companion-runtime' ? (

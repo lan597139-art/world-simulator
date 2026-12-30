@@ -116,11 +116,9 @@ function Metric({ label: text, value }: { label: string; value: string }) {
 export function YunbaoProfilePanel({
   embedded = false,
   onClose,
-  onOpenSeedEditor,
 }: {
   embedded?: boolean
   onClose?: () => void
-  onOpenSeedEditor?: () => void
 }) {
   const [profile, setProfile] = useState<YunbaoProfile | null>(null)
   const [editing, setEditing] = useState(false)
@@ -306,7 +304,6 @@ export function YunbaoProfilePanel({
           </div>
         </div>
         <div style={{ display: 'flex', gap: 7 }}>
-          {profile.can_edit && onOpenSeedEditor && <button type="button" style={ghostBtn} onClick={onOpenSeedEditor}>人物种子编辑器</button>}
           {profile.can_edit && !editing && <button type="button" style={primaryBtn} onClick={startEdit}>编辑人格</button>}
           {editing && <button type="button" style={ghostBtn} onClick={() => { setEditing(false); setError('') }}>取消</button>}
           {onClose && <button type="button" style={ghostBtn} onClick={onClose}>关闭</button>}
@@ -320,7 +317,6 @@ export function YunbaoProfilePanel({
         <EditBody
           draft={draft} setDraft={setDraft} updateGrowth={updateGrowth}
           addGrowth={addGrowth} removeGrowth={removeGrowth} save={save} saveDraft={saveDraft} busy={busy}
-          onOpenSeedEditor={onOpenSeedEditor}
         />
       ) : (
         <ReadBody
@@ -415,7 +411,7 @@ function ReadBody({
 }
 
 function EditBody({
-  draft, setDraft, updateGrowth, addGrowth, removeGrowth, save, saveDraft, busy, onOpenSeedEditor,
+  draft, setDraft, updateGrowth, addGrowth, removeGrowth, save, saveDraft, busy,
 }: {
   draft: Record<string, any>
   setDraft: Dispatch<SetStateAction<Record<string, any>>>
@@ -425,7 +421,6 @@ function EditBody({
   save: () => void
   saveDraft: () => void
   busy: boolean
-  onOpenSeedEditor?: () => void
 }) {
   const growth = useMemo(
     () => (Array.isArray(draft.growth_experience) ? draft.growth_experience : []),
@@ -437,14 +432,6 @@ function EditBody({
       <div style={ownerNotice}>
         仅系统所有者可编辑。云宝昵称、三种常态定义与当前状态不在此处修改；状态只在对话框中切换。
       </div>
-      {onOpenSeedEditor && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 11px', borderRadius: 8, border: '1px solid color-mix(in srgb, var(--primary-color) 28%, var(--card-border))', background: 'color-mix(in srgb, var(--primary-color) 5%, transparent)' }}>
-          <span style={{ fontSize: 10.5, color: 'var(--text-muted)', lineHeight: 1.65 }}>
-            这里编辑人格摘要。完整的人物种子、动力结构、防御机制、思想钢印、生命经历与运行态在专用编辑器中。
-          </span>
-          <button type="button" style={primaryBtn} onClick={onOpenSeedEditor}>打开完整人物种子编辑器</button>
-        </div>
-      )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 11 }}>
         <Field label="人格成熟">
           <input style={input} value={field('maturity')} onChange={(e) => setDraft((p) => ({ ...p, maturity: e.target.value }))} />
