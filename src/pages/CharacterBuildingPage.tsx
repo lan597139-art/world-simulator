@@ -701,15 +701,15 @@ useEffect(() => {
     updateInd('imprints', individualData.imprints.filter(item => item.id !== id))
   }
 
-  // 05 日常行为模式中 A / B 区块的折叠状态
+  // 05 日常行为模式中 A 区块的折叠状态
   const [openTimeSection, setOpenTimeSection] = useState(false)
-  const [openCognitionSection, setOpenCognitionSection] = useState(false)
-  // 03 性格与内在需求 A / B 子模块折叠状态
+  // 03 性格与内在需求 A / B / C / D 子模块折叠状态
   const [openOvtdeSection, setOpenOvtdeSection] = useState(false)
   const [openBigFiveSection, setOpenBigFiveSection] = useState(false)
+  const [openCognitionSection, setOpenCognitionSection] = useState(false)
   // 03 时间条件卡片折叠状态
   const [openTimeConditionSection, setOpenTimeConditionSection] = useState(false)
-  // 04 C 品格倾向与行为弱点卡片折叠状态
+  // 03 D 品格倾向与行为弱点卡片折叠状态
   const [openQualitiesSection, setOpenQualitiesSection] = useState(false)
   // 05/06/07 已合并为「人物故事线」，完整生命线折叠状态由 CharacterLifelineProfile 内部管理。
     // ================= 05 生命经历与历史沉积 =================
@@ -1811,7 +1811,7 @@ return (
                 <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--primary-color)' }}>扩展档案</h3>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.7 }}>
                   记录人物形成的观念背景、文化影响与价值烙印。观念回答「人物认为是什么」，价值观回答「有多重要」（04 人生主题），
-                  认知偏好回答「依据什么判断」（05 日常行为模式），品格倾向回答「实际怎么做」，行为模式回答「通常怎样维护」——
+                  认知偏好回答「依据什么判断」（03 性格与内在需求），品格倾向回答「实际怎么做」（03 性格与内在需求），行为模式回答「通常怎样维护」——
                   本区只填写观念层面，不与后几层重复。
                 </p>
               </div>
@@ -1859,6 +1859,41 @@ return (
                 <CharacterBigFiveProfile
                   data={bigFiveData}
                   onChange={updateBigFive}
+                />
+              </CollapsibleSection>
+              <CollapsibleSection
+                title="C. 认知与判断偏好"
+                hint="人物通常依据什么标准理解事物、评价关系、判断结果和作出选择。八种倾向不是固定人格类型，同一人物可同时拥有多套标准，也可在不同对象上采用不同标准。"
+                open={openCognitionSection}
+                onToggle={() => setOpenCognitionSection((v) => !v)}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {COGNITION_DIRECTIONS.map((def) => (
+                    <CognitionDirectionCard
+                      key={def.id}
+                      def={def}
+                      dominant={individualData.cognitionDominant}
+                      secondary={individualData.cognitionSecondary}
+                      rare={individualData.cognitionRare}
+                      onPick={(tier) => pickCognition(def.id, tier)}
+                    />
+                  ))}
+                </div>
+                <div style={{ borderTop: '1px dashed var(--card-border)', margin: '20px 0' }}></div>
+                <TagGroup label="评价对象（可多选）" options={EVALUATION_TARGETS} selected={individualData.evaluationTargets} onChange={v => updateInd('evaluationTargets', v)} />
+                <div style={{ marginTop: '16px' }}>
+                  <TextArea label="补充说明" value={individualData.cognitionNote} onChange={v => updateInd('cognitionNote', v)} rows={2} />
+                </div>
+              </CollapsibleSection>
+              <CollapsibleSection
+                title="D. 品格倾向与行为弱点"
+                hint="品格倾向描述人物在实际欲望、选择与行为中通常表现出的倾向，与认知评价标准不同：后者判断一件事是否合理、正确或值得，本区记录人物实际呈现出的行为倾向。"
+                open={openQualitiesSection}
+                onToggle={() => setOpenQualitiesSection((v) => !v)}
+              >
+                <CharacterQualitiesProfile
+                  data={characterQualities}
+                  onChange={updateCharacterQualities}
                 />
               </CollapsibleSection>
             </div>
@@ -1924,43 +1959,6 @@ return (
                   <TextField label="休息方式" value={individualData.restStyle} onChange={v => updateInd('restStyle', v)} placeholder="如：午睡、散步；生理恢复条件见 04 L2" />
                   <div style={{ gridColumn: '1 / -1' }}><TextArea label="时间使用习惯与补充说明" value={individualData.timeCustom} onChange={v => updateInd('timeCustom', v)} rows={2} placeholder="补充时间分配细节，不与 03 PN 的作息条件重复。" /></div>
                 </div>
-              </CollapsibleSection>
-
-              <CollapsibleSection
-                title="B. 认知与判断偏好"
-                hint="人物通常依据什么标准理解事物、评价关系、判断结果和作出选择。八种倾向不是固定人格类型，同一人物可同时拥有多套标准，也可在不同对象上采用不同标准。"
-                open={openCognitionSection}
-                onToggle={() => setOpenCognitionSection((v) => !v)}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {COGNITION_DIRECTIONS.map((def) => (
-                    <CognitionDirectionCard
-                      key={def.id}
-                      def={def}
-                      dominant={individualData.cognitionDominant}
-                      secondary={individualData.cognitionSecondary}
-                      rare={individualData.cognitionRare}
-                      onPick={(tier) => pickCognition(def.id, tier)}
-                    />
-                  ))}
-                </div>
-                <div style={{ borderTop: '1px dashed var(--card-border)', margin: '20px 0' }}></div>
-                <TagGroup label="评价对象（可多选）" options={EVALUATION_TARGETS} selected={individualData.evaluationTargets} onChange={v => updateInd('evaluationTargets', v)} />
-                <div style={{ marginTop: '16px' }}>
-                  <TextArea label="补充说明" value={individualData.cognitionNote} onChange={v => updateInd('cognitionNote', v)} rows={2} />
-                </div>
-              </CollapsibleSection>
-
-              <CollapsibleSection
-                title="C. 品格倾向与行为弱点"
-                hint="品格倾向描述人物在实际欲望、选择与行为中通常表现出的倾向，与认知评价标准不同：后者判断一件事是否合理、正确或值得，本区记录人物实际呈现出的行为倾向。"
-                open={openQualitiesSection}
-                onToggle={() => setOpenQualitiesSection((v) => !v)}
-              >
-                <CharacterQualitiesProfile
-                  data={characterQualities}
-                  onChange={updateCharacterQualities}
-                />
               </CollapsibleSection>
 
               <CharacterMechanismProfile
